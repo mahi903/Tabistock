@@ -590,7 +590,287 @@ const UYUNI = (() => {
   };
 })();
 
-const MODELS = { fjord: FJ, rift: RIFT, butte: BUTTE, karst: KARST, pinnacle: PINN, cappa: CAPPA, iguazu: IGU, canyon: CANYON, uluru: ULURU, flat: FLAT, patagonia: PATA, uyuni: UYUNI };
+// ---------------- サントリーニ島：火山の島→大噴火→くずれ落ちる→三日月の島 ----------------
+const SANTO = (() => {
+  const LAND = hex("#c9b58f"), GREENC = hex("#a9b184"), CLIFF = hex("#8c5b46"), ASH = hex("#e9e2d2"), LAVA = hex("#f0703a"), SEA = [70, 132, 176], DARK = hex("#4c4a4d");
+  const pol = (x, y) => { const dx = x - 0.5, dy = (y - 0.5) * 1.05; return [Math.hypot(dx, dy), Math.atan2(dy, dx)]; };
+  const cone = (r) => (r < 0.43 ? 0.78 * Math.pow(1 - r / 0.43, 1.25) : 0) - 0.3 * ss(0.4, 0.5, r);
+  const gapA = (a) => Math.exp(-(((Math.abs(a) > Math.PI / 2 ? Math.PI - Math.abs(a) : 9) / 0.5) ** 2));   // 西側（左）の切れ目
+  const cald = (r, a) => {   // くずれたあとの形：外側の輪だけが残る
+    const rim = 0.29 + 0.02 * Math.sin(a * 3 + 1), inner = ss(rim - 0.012, rim + 0.012, r);
+    const ring = Math.min(cone(r), 0.3 - 1.2 * Math.max(0, r - 0.31));
+    return lerp(-0.34 + 0.05 * Math.sin(a * 2), lerp(ring, -0.2, gapA(a) * (r < 0.45 ? 1 : 0)), inner);
+  };
+  return {
+    key: "santorini", aria: "サントリーニ島ができるまでの立体のモデル",
+    steps: [
+      ["①海の上に、大きな火山の島", "何十万年も噴火をくり返して、ひとつの大きな火山の島ができていた。地下には、大きなマグマだまり。"],
+      ["②約3,600年前、大噴火が起きる", "地下のマグマが、軽石や火山灰になって一気に噴き出した。過去1万年で最大級の噴火のひとつ。"],
+      ["③支えを失い、島の真ん中がくずれ落ちる", "マグマが出て空っぽになった地下に、山の真ん中が落ちこんだ。このくぼみを「カルデラ」という。そこへ海水が流れこんだ。"],
+      ["④輪の形の島が残り、真ん中に新しい火山", "残ったふちが、いまのサントリーニ島。高さ300mほどの崖の上に、白い町が並ぶ。カルデラの真ん中では、新しい火山の島（ネア・カメニ）が育っている。"],
+    ],
+    size: [2.4, 2.3, 1.3], base: -0.85, view: { yaw: -0.3, pitch: 0.62 }, scale: 4.4, center: [0.5, 0.5, -0.1],
+    z: (x, y, t) => {
+      const [r, a] = pol(x, y), c = ss(1.15, 2, t);
+      const z0 = cone(r) + 0.02 * Math.sin(a * 7) * ss(0.1, 0.3, r);
+      const nea = 0.6 * ss(2.2, 3, t) * Math.exp(-((Math.hypot(x - 0.47, y - 0.52) / 0.09) ** 2));
+      return (c <= 0 ? z0 : lerp(z0, cald(r, a), c)) + nea;
+    },
+    color: (x, y, z, t) => {
+      const [r, a] = pol(x, y), c = ss(1.15, 2, t), er = ss(0.5, 1, t) * (1 - ss(2.2, 3, t));
+      if (Math.hypot(x - 0.47, y - 0.52) < 0.12 && t > 2.2 && z > -0.05) return mix(DARK, hex("#6a6763"), stripe(z, 20));
+      let col = mix(LAND, GREENC, 0.4 + 0.3 * Math.sin(a * 9 + r * 30));
+      col = mix(col, ASH, er * 0.8);
+      if (c > 0.3 && r < 0.31 && z > -0.02 && z < 0.27) col = mix(CLIFF, hex("#b89472"), stripe(z, 12));   // カルデラの崖（地層が見える）
+      if (c > 0.6 && r >= 0.29 && r < 0.335 && z > 0.2 && Math.sin(a * 23) > 0.2 && gapA(a) < 0.3) col = mix(col, [255, 255, 255], ss(2, 2.6, t));   // 崖の上の白い町
+      if (t < 1.6 && r < 0.05) col = mix(col, LAVA, ss(0.5, 1, t) * (1 - ss(1.2, 1.6, t)));
+      return col;
+    },
+    cutAt: (x, y, zz, t) => {
+      const d = Math.hypot((x - 0.5) / 0.22, (zz + 0.52) / 0.16);
+      if (d < 1) return mix(LAVA, hex("#7b6a5e"), ss(0.9, 1.5, t));
+      return zz < -0.3 ? hex("#b7a58c") : hex("#cdbc9c");
+    },
+    layers: [{ top: () => 0, color: () => SEA, alpha: () => 1 }],
+    marks: (t) => [t > 0.5 && t < 1.7 && { type: "cloud", p: [0.5, 0.5, 1.15], size: 1.9, c: "#8f8a86", a: ss(0.5, 1, t) * (1 - ss(1.3, 1.7, t)) }, t > 0.5 && t < 1.7 && { type: "cloud", p: [0.56, 0.5, 1.45], size: 1.4, c: "#a8a39d", a: ss(0.6, 1, t) * (1 - ss(1.3, 1.7, t)) }],
+    labels: (t) => [
+      t < 0.5 && { s: "火山の島", p: [0.5, 0.5, 0.95], size: 13 },
+      t < 1.5 && { s: "マグマだまり", p: [0.5, 0, -0.52], c: "#fff", halo: "#c2552f" },
+      t >= 0.5 && t < 1.5 && { s: "軽石と火山灰が噴き出す", p: [0.5, 0.5, 1.75] },
+      t >= 1.5 && t < 2.5 && { s: "カルデラ（海水が入る）", p: [0.5, 0.5, 0.08], c: "#fff", halo: "#2f6f9a" },
+      t >= 1.5 && t < 2.5 && { s: "空になった地下", p: [0.5, 0, -0.52] },
+      t >= 2.5 && { s: "サントリーニ島", p: [0.84, 0.3, 0.36], size: 12 }, t >= 2.5 && { s: "ネア・カメニ（新しい火山）", p: [0.47, 0.52, 0.5], size: 10 },
+    ],
+  };
+})();
+
+// ---------------- サンゴ礁：島のまわりの礁→島が沈む→ラグーン→輪の形の環礁 ----------------
+const REEF = (() => {
+  const ISL = hex("#7c9a62"), ROCKC = hex("#6f6a63"), SANDC = hex("#f1e6c4"), CORAL = hex("#e8c9b0"), DEEP = [52, 112, 160], LAG = [112, 204, 205];
+  const RR = 0.34;                                                         // 礁の輪の半径
+  const pol = (x, y) => Math.hypot(x - 0.5, (y - 0.5) * 1.05) * (1 + 0.05 * Math.sin(Math.atan2(y - 0.5, x - 0.5) * 3));
+  const sink = (t) => (t <= 1 ? 0.42 * ss(0, 1, t) : 0.42 + 0.36 * ss(1, 2, t));
+  const island = (r, t) => 0.7 * Math.pow(Math.max(0, 1 - r / 0.36), 1.15) - 0.02 - sink(t);
+  const reef = (r) => -0.012 - 0.5 * Math.min(1, ((r - RR) / 0.05) ** 2);
+  return {
+    key: "reef", aria: "サンゴ礁ができるまでの立体のモデル",
+    steps: [
+      ["①火山の島のまわりに、サンゴ礁ができる", "あたたかく浅い海で、島の岸にそってサンゴが育つ。これが「裾礁」。沖縄やバリ島、セブ島の多くがこの形。"],
+      ["②島がゆっくり沈み、サンゴは上へ育つ", "島は少しずつ沈むが、サンゴは光の届く浅さを保って上へ育つ。島とサンゴ礁のあいだに、浅く静かな海「ラグーン」ができる。これが「堡礁」。ボラボラ島が有名。"],
+      ["③島が沈みきり、輪の形だけが残る", "島が海の下に消えても、サンゴ礁の輪は残る。これが「環礁」。モルディブの島は、ほとんどがこの輪の上にある。"],
+    ],
+    size: [2.4, 2.3, 1.2], base: -0.75, view: { yaw: -0.28, pitch: 0.66 }, scale: 4.4, center: [0.5, 0.5, -0.1],
+    z: (x, y, t) => {
+      const r = pol(x, y), a = Math.atan2(y - 0.5, x - 0.5);
+      const lagoon = r < RR ? -0.09 - 0.03 * ss(1, 2, t) : -0.55;
+      const cay = 0.03 * ss(0.8, 2, t) * Math.max(0, Math.sin(a * 4 + 0.6)) * Math.exp(-(((r - RR) / 0.02) ** 2));   // 礁の上にできる砂の島
+      return Math.max(island(r, t), reef(r) + cay, lagoon);
+    },
+    color: (x, y, z, t) => {
+      const r = pol(x, y);
+      if (island(r, t) >= z - 0.001 && z > -0.02) return z < 0.03 ? SANDC : mix(ISL, ROCKC, ss(0.3, 0.6, z + sink(t)));
+      if (z > 0.002) return SANDC;
+      return Math.abs(r - RR) < 0.06 ? mix(CORAL, hex("#d8a98f"), 0.5 + 0.5 * Math.sin(x * 70) * Math.sin(y * 64)) : hex("#d9cfae");
+    },
+    cutAt: (x, y, zz, t) => { const r = pol(x, y); return zz <= island(r, t) + 0.01 ? (zz < -0.6 ? hex("#5c5852") : ROCKC) : CORAL; },
+    layers: [{ top: () => 0, color: (x, y) => (pol(x, y) < RR - 0.01 ? LAG : pol(x, y) < RR + 0.05 ? mix(LAG, DEEP, 0.45) : DEEP), alpha: () => 1 }],
+    lines: (t) => [t > 0.4 && t < 1.6 && { pts: [[0.5, 0, 0.5 - sink(t)], [0.5, 0, 0.2 - sink(t)]], c: INK, w: 2.6, arrow: true }],
+    labels: (t) => [
+      t < 0.5 && { s: "火山の島", p: [0.5, 0.5, 0.82], size: 13 }, t < 0.5 && { s: "サンゴ礁（裾礁）", p: [0.5, 0.1, 0.1] },
+      t >= 0.5 && t < 1.5 && { s: "ラグーン（浅く静かな海）", p: [0.5, 0.26, 0.08], c: "#175243" }, t >= 0.5 && t < 1.5 && { s: "島が沈む", p: [0.64, 0, 0.0] },
+      t >= 0.5 && t < 1.5 && { s: "サンゴ礁（堡礁）", p: [0.5, 0.88, 0.14] },
+      t >= 1.5 && { s: "環礁", p: [0.5, 0.5, 0.2], size: 13, c: "#175243" }, t >= 1.5 && { s: "沈んだ島", p: [0.5, 0, -0.45], c: "#fff", halo: "#4d4a45" }, t >= 1.5 && { s: "サンゴがつくった石灰岩", p: [0.5, 0, -0.14], size: 10 },
+    ],
+  };
+})();
+
+// ---------------- ハワイ：動かないホットスポットの上を、プレートが動く ----------------
+const HAWAII = (() => {
+  const GREENC = hex("#6f9a5c"), ROCKC = hex("#5f5a55"), LAVA = hex("#f0703a"), PLATE = hex("#8f8a84"), MANTLE = hex("#f0c7a2"), SEA = [58, 120, 168];
+  const HX = 0.8, GAP = 0.2;                                               // ホットスポットの位置、島と島の間かく
+  const shift = (t) => 0.1 + GAP * t;                                       // プレートが動いた量
+  const isles = (t) => { const out = [], s = shift(t); for (let k = 0; k < 5; k++) { const d = s - k * GAP; if (d > -0.09) out.push([HX - Math.max(0, d), d]); } return out; };   // [位置, ホットスポットを離れてからの距離]
+  const hOf = (d) => (d < 0.1 ? lerp(-0.25, 0.46, ss(-0.09, 0.1, d)) : 0.46 * (1 - 0.8 * ss(0.1, 0.72, d)) - 0.08 * ss(0.5, 0.75, d));   // 育つ → 削られて低くなる
+  return {
+    key: "hawaii", aria: "ハワイの島が一列に並ぶしくみの立体のモデル",
+    steps: [
+      ["①ホットスポットの上に、火山の島ができる", "地球の深いところから、熱い岩がわき上がってくる場所がある。これがホットスポット。その真上で、海底から火山が育って島になる。"],
+      ["②プレートが動き、島はホットスポットから離れる", "島をのせた太平洋プレートは、年に7〜10cmほど北西へ動く。離れた島は噴火が止まり、ホットスポットの上では次の火山が育ちはじめる。"],
+      ["③これをくり返して、島が一列に並ぶ", "ホットスポットは動かず、プレートだけが動くので、古い島から順に北西へ並んでいく。"],
+      ["④古い島ほど、削られて低くなる", "いちばん古いカウアイ島は約500万年前の島で、深い谷が刻まれている。いちばん新しいハワイ島は、いまも噴火が続く。その沖では、次の島になる海底火山が育っている。"],
+    ],
+    size: [3.0, 1.8, 1.25], base: -0.9, view: { yaw: -0.2, pitch: 0.55 }, scale: 4.7, center: [0.5, 0.5, -0.2],
+    z: (x, y, t) => {
+      let h = -0.34;
+      for (const [px, d] of isles(t)) { const top = hOf(d), r = Math.hypot(x - px, (y - 0.5) * 0.62) / 0.105; if (r < 1.6) h = Math.max(h, -0.34 + (top + 0.34) * Math.exp(-r * r * 1.1) * (1 + 0.1 * ss(0.3, 0.7, d) * Math.sin(Math.atan2(y - 0.5, x - px) * 7))); }
+      return h;
+    },
+    color: (x, y, z, t) => {
+      let c = z < 0 ? hex("#77726c") : mix(GREENC, ROCKC, ss(0.3, 0.55, z));
+      for (const [px, d] of isles(t)) if (d < 0.1 && Math.hypot(x - px, (y - 0.5) * 0.62) < 0.02) c = LAVA;
+      return c;
+    },
+    cutAt: (x, y, zz) => {
+      if (zz > -0.52) return PLATE;
+      const w = 0.035 + 0.05 * ss(-0.6, -0.9, zz);
+      return Math.abs(x - HX) < w ? LAVA : MANTLE;
+    },
+    layers: [{ top: () => 0, color: () => SEA, alpha: () => 1 }],
+    lines: () => [{ pts: [[0.6, 0, -0.43], [0.2, 0, -0.43]], c: "#fff", w: 2.6, arrow: true }],
+    labels: (t) => {
+      const L = isles(t), out = [{ s: "ホットスポット（動かない）", p: [HX - 0.02, 0, -0.74], c: "#fff", halo: "#c2552f", size: 10 }, { s: "太平洋プレート（北西へ動く）", p: [0.38, 0, -0.34], size: 10 }];
+      if (t < 0.5) out.push({ s: "火山の島", p: [L[0][0], 0.5, 0.66], size: 12 });
+      if (t >= 0.5 && t < 2.5) { out.push({ s: "噴火が止まった島", p: [L[0][0] - 0.06, 0.5, 0.62], size: 10 }); out.push({ s: "次の火山", p: [HX + 0.06, 0.5, 0.74], size: 10, c: "#c2552f" }); }
+      if (t >= 2.5) { out.push({ s: "カウアイ島（古い）", p: [L[0][0], 0.5, 0.42], size: 10 }); out.push({ s: "ハワイ島（新しい）", p: [L[L.length - 2][0], 0.5, 0.7], size: 10 }); out.push({ s: "次の島（海底火山）", p: [HX + 0.06, 0.2, 0.06], size: 10, c: "#fff", halo: "#2f6f9a" }); }
+      return out;
+    },
+  };
+})();
+
+// ---------------- ナミブ砂漠：冷たい海流がつくる、海辺の砂漠 ----------------
+const NAMIB = (() => {
+  const PALE = hex("#ead9a8"), RED = hex("#c8683a"), GRAV = hex("#cdbf9e"), SEA = [74, 128, 160];
+  const zf = (x, y) => {
+    if (x < 0.27) return -0.25;
+    const land = 0.04 + 0.16 * ss(0.3, 1, x), d = ss(0.4, 0.55, x);
+    const dune = d * (0.13 + 0.05 * Math.sin(y * 3)) * Math.pow(Math.abs(Math.sin((x * 1.0 + 0.06 * Math.sin(y * 4) + y * 0.1) * 22)), 0.8);
+    return lerp(-0.25, land, ss(0.27, 0.31, x)) + dune;
+  };
+  return {
+    key: "namib", aria: "ナミブ砂漠ができるしくみの立体のモデル",
+    steps: [
+      ["①海岸にそって、冷たい海流が流れる", "南極のほうから、冷たいベンゲラ海流が北へ流れてくる。海面の温度は、同じ緯度の海よりずっと低い。"],
+      ["②海の上の空気が冷やされ、雨雲ができない", "冷たい海の上の空気は重く、上にあがれない。雨を降らせる高い雲が育たないので、海のすぐそばなのに雨が降らない。"],
+      ["③届くのは、霧だけ", "冷やされた空気は、低い霧になって朝のうちに内陸へ流れこむ。砂漠の生きものは、この霧の水で生きている。"],
+      ["④風が砂を運び、赤い砂丘ができる", "川が海へ運んだ砂を、風が内陸へ吹きもどす。砂は長い時間のあいだに鉄分がさびて赤くなるので、内陸の古い砂丘ほど赤い。"],
+    ],
+    size: [3.0, 1.9, 1.3], base: -0.5, view: { yaw: -0.22, pitch: 0.5 }, scale: 4.7, center: [0.5, 0.5, 0.15],
+    z: (x, y) => zf(x, y),
+    color: (x, y, z) => (x < 0.42 ? mix(GRAV, PALE, ss(0.33, 0.42, x)) : mix(PALE, RED, ss(0.45, 0.85, x) * (0.85 + 0.15 * Math.sin(x * 40 + y * 9)))),
+    cutAt: (x, y, zz) => (zz < -0.25 ? hex("#b8a98a") : hex("#d9c9a0")),
+    layers: [{ top: () => 0, color: () => SEA, alpha: () => 1 }],
+    lines: (t) => [
+      { pts: [[0.13, 0.12, 0.02], [0.13, 0.88, 0.02]], c: "#fff", w: 3, arrow: true },
+      t > 0.5 && t < 2.5 && { pts: [[0.0, 0, 0.36], [0.62, 0, 0.36]], c: INK, w: 1.4, dash: [5, 4] },
+      t > 2.5 && { pts: [[0.3, 0.5, 0.62], [0.62, 0.5, 0.62]], c: INK, w: 2.6, arrow: true },
+    ],
+    marks: (t) => [
+      t > 1.5 && { type: "cloud", p: [lerp(0.2, 0.4, ss(1.5, 2.2, t)), 0.35, 0.2], size: 1.3, a: ss(1.5, 2, t) * (1 - 0.6 * ss(2.5, 3, t)) },
+      t > 1.5 && { type: "cloud", p: [lerp(0.24, 0.5, ss(1.6, 2.3, t)), 0.7, 0.24], size: 1.1, a: ss(1.6, 2.1, t) * (1 - 0.6 * ss(2.5, 3, t)) },
+    ],
+    labels: (t) => [
+      { s: "ベンゲラ海流（寒流）", p: [0.13, 0, -0.1], c: "#fff", halo: "#2f6f9a", size: 10 }, { s: "大西洋", p: [0.1, 0, -0.36], size: 10 },
+      t >= 0.5 && t < 2.5 && { s: "あたたかい空気", p: [0.44, 0, 0.5], c: "#c2552f", size: 10 }, t >= 0.5 && t < 2.5 && { s: "冷たく重い空気", p: [0.44, 0, 0.22], c: "#2f6f9a", size: 10 },
+      t >= 0.5 && t < 1.5 && { s: "雲が上へ育たない", p: [0.62, 0.5, 0.95] },
+      t >= 1.5 && t < 2.5 && { s: "霧が内陸へ", p: [0.45, 0.5, 0.75] },
+      t >= 2.5 && { s: "風が砂を運ぶ", p: [0.46, 0.5, 0.78] }, t >= 2.5 && { s: "内陸ほど赤い砂丘", p: [0.78, 0, -0.2] },
+    ],
+  };
+})();
+
+// ---------------- 死海：大地の裂け目にできた、海面より低い湖 ----------------
+const DEADSEA = (() => {
+  const HILL = hex("#d2b98c"), ROCKC = hex("#b99f78"), SALT = hex("#f5f3ee"), LAKE = [70, 150, 170];
+  const LV0 = -0.38, LV1 = -0.44;                                           // 湖の水面（1万m＝1.0 ではなく、見やすく強調している）
+  const level = (t) => (t <= 1 ? lerp(-0.95, LV0, ss(0.35, 1, t)) : lerp(LV0, LV1, ss(2, 3, t)));
+  const valley = (x, y) => { const d = Math.abs(x - 0.5 - 0.03 * Math.sin(y * 5)) / 0.5; return 0.36 - 1.1 * (1 - ss(0.18, 0.5, d)) + 0.03 * Math.sin(x * 19 + y * 13) * ss(0.4, 0.7, d); };
+  return {
+    key: "deadsea", aria: "死海ができるしくみの立体のモデル",
+    steps: [
+      ["①大地が裂けて、深い谷ができる", "アフリカからつづく大地の裂け目（大地溝帯）の北のはし。2つのプレートがずれ動き、あいだが落ちこんで細長い谷になった。"],
+      ["②川が流れこむ。でも、出口がない", "北からヨルダン川が流れこんで湖に。まわりより低いので、水が出ていく川はない。"],
+      ["③水だけが蒸発して、塩が残る", "暑く乾いた土地なので、水はどんどん蒸発する。川が運んできた塩分だけが残り、塩の濃さは海の約10倍に。体が浮くのはこのため。"],
+      ["④水面は、いまも下がり続けている", "川の水が農業などに使われ、流れこむ水が減った。湖面は海面より約430m低く、毎年1mほど下がっている。岸には白い塩が残る。"],
+    ],
+    size: [2.5, 2.2, 1.25], base: -0.95, view: { yaw: -0.28, pitch: 0.6 }, scale: 4.5, center: [0.5, 0.5, -0.25],
+    z: (x, y, t) => lerp(0.36 + 0.03 * Math.sin(x * 19 + y * 13), valley(x, y), ss(0, 0.9, t)),
+    color: (x, y, z, t) => {
+      let c = mix(HILL, ROCKC, ss(0.2, -0.5, z) * 0.7 + 0.15 * Math.sin(x * 31 + y * 17));
+      if (t > 2 && z < LV0 + 0.012 && z > level(t) - 0.01) c = mix(c, SALT, ss(2, 2.5, t));   // 水が引いたあとに残る塩
+      return c;
+    },
+    cutAt: (x, y, zz) => mix(hex("#cdb58a"), hex("#b99f78"), stripe(zz, 5) > 0.5 ? 0.8 : 0.2),
+    layers: [{ top: (x, y, t) => level(t), color: () => LAKE, alpha: () => 1 }],
+    front: (t, line, tag) => { line([[0, 0], [1, 0]], INK, 1.2, [5, 4]); tag("海面（0m）", 0.985, 0.07, INK, 10, "right"); },
+    lines: (t) => [
+      t < 0.6 && { pts: [[0.4, 0.5, 0.6], [0.2, 0.5, 0.6]], c: INK, w: 2.6, arrow: true }, t < 0.6 && { pts: [[0.6, 0.5, 0.6], [0.8, 0.5, 0.6]], c: INK, w: 2.6, arrow: true },
+      t > 0.5 && t < 2.5 && { pts: [[0.5, 1, -0.3], [0.5 + 0.03 * Math.sin(4), 0.8, level(t) + 0.01]], c: "#2f6f9a", w: 3, arrow: true },
+      ...(t > 1.5 && t < 2.5 ? [0.42, 0.5, 0.58].map((x) => ({ pts: [[x, 0.4, LV0 + 0.05], [x, 0.4, LV0 + 0.42]], c: "#2f6f9a", w: 2, arrow: true, dash: [4, 4] })) : []),
+    ],
+    labels: (t) => [
+      t < 0.5 && { s: "大地が裂ける", p: [0.5, 0.5, 0.74] },
+      t >= 0.5 && t < 2.5 && { s: "ヨルダン川", p: [0.5, 1, -0.16], c: "#2f6f9a", size: 10 },
+      t >= 0.5 && t < 1.5 && { s: "出口のない湖", p: [0.5, 0.4, LV0 + 0.1], c: "#fff", halo: "#2f6f9a" },
+      t >= 1.5 && t < 2.5 && { s: "水だけが蒸発する", p: [0.5, 0.4, LV0 + 0.56], c: "#2f6f9a" },
+      t >= 2.5 && { s: "死海（海面より約430m低い）", p: [0.5, 0.4, LV1 + 0.12], c: "#fff", halo: "#2f6f9a", size: 10 }, t >= 2.5 && { s: "岸に残った塩", p: [0.5, 0, -0.62] },
+    ],
+  };
+})();
+
+// ---------------- マッターホルン：氷河が四方から削った、とがった山 ----------------
+const HORN = (() => {
+  const ROCKC = hex("#8f8a86"), GREENC = hex("#8fae7c"), SNOW = hex("#f6f9fb"), ICE = [226, 240, 248];
+  const uv = (x, y) => { const dx = x - 0.5, dy = (y - 0.5) * 1.05; return [Math.abs(dx + dy) * 0.707, Math.abs(dx - dy) * 0.707]; };
+  const dome = (x, y) => 0.12 + 0.62 * Math.exp(-((Math.hypot(x - 0.5, y - 0.5) / 0.3) ** 2));
+  const horn = (x, y) => { const [a, b] = uv(x, y), m = Math.max(a, b), n = Math.min(a, b); return Math.max(0.1 + 0.03 * Math.sin(x * 9 + y * 7), 0.98 - 2.3 * Math.pow(m, 0.68) + 0.85 * n); };
+  const ice = (t) => (t <= 1 ? ss(0.1, 1, t) : 1 - ss(2.1, 3, t));
+  return {
+    key: "horn", aria: "マッターホルンのとがった形ができるまでの立体のモデル",
+    steps: [
+      ["①はじめは、なだらかな山", "アフリカとヨーロッパの大陸がぶつかり、押し上げられてできたアルプスの山。はじめは、もっと丸い形だった。"],
+      ["②氷河期、四方の斜面に氷河ができる", "山の四方のくぼみに雪がたまり、氷河に。氷河は、すべり落ちながら岩をけずり取っていく。"],
+      ["③くぼみが広がり、山がやせていく", "氷河は斜面をスプーンでえぐるように削る。四方から削られて、山はどんどん細くなる。"],
+      ["④氷がとけて、とがった峰が現れる", "残ったのは、4つの面と鋭い尾根をもつピラミッドの形。このような山を「ホルン」と呼ぶ。マッターホルンは標高4,478m。"],
+    ],
+    size: [2.3, 2.3, 1.45], base: -0.15, view: { yaw: -0.5, pitch: 0.42 }, scale: 4.5, center: [0.5, 0.5, 0.4],
+    z: (x, y, t) => lerp(dome(x, y), horn(x, y), ss(0.6, 2.4, t)),
+    color: (x, y, z, t) => { const i = ice(t); let c = mix(GREENC, ROCKC, Math.max(ss(0.2, 0.42, z), i * 0.6)); return mix(c, SNOW, Math.max(ss(0.72, 0.9, z), i * ss(0.3, 0.55, z) * 0.85)); },
+    cutAt: () => hex("#b3ada6"),
+    layers: [{ top: (x, y, t) => -0.4 + 0.76 * ice(t) + 0.04 * Math.sin(x * 6) * Math.sin(y * 5), color: () => ICE, alpha: () => 1 }],
+    labels: (t) => [
+      t < 0.5 && { s: "なだらかな山", p: [0.5, 0.5, 0.92], size: 13 },
+      t >= 0.5 && t < 2.5 && { s: "氷河", p: [0.24, 0.2, 0.52], size: 13 }, t >= 1.5 && t < 2.5 && { s: "四方から削られる", p: [0.5, 0.5, 1.12] },
+      t >= 2.5 && { s: "ホルン（とがった峰）", p: [0.5, 0.5, 1.14], size: 12 }, t >= 2.5 && { s: "氷河が削ったくぼみ", p: [0.3, 0.12, 0.3], size: 10 },
+    ],
+  };
+})();
+
+// ---------------- 張家界：砂岩の台地→割れ目→石の柱の森 ----------------
+const PILLAR = (() => {
+  const SANDS = hex("#c9a37a"), SANDS2 = hex("#b58e68"), GREENC = hex("#5f8f55"), SEA = [70, 140, 170];
+  const PL = [];
+  for (let k = 0; k < 26; k++) PL.push([0.1 + ((k * 0.618034) % 1) * 0.8, 0.08 + ((k * 0.754877) % 1) * 0.84, 0.03 + ((k * 7) % 5) * 0.006, 0.5 + ((k * 3) % 7) * 0.035]);
+  const pillars = (x, y) => { let h = 0; for (const [cx, cy, r, hh] of PL) { const d = Math.max(Math.abs(x - cx), Math.abs(y - cy) * 1.05) / r; if (d < 1) h = Math.max(h, hh * bump(d, 5)); } return h; };
+  const topZ = (t) => lerp(-0.3, 0.72, ss(0, 1, t));
+  return {
+    key: "pillar", aria: "張家界の石の柱ができるまでの立体のモデル",
+    steps: [
+      ["①海の底に砂が積もり、厚い砂岩になる", "約4億年前、浅い海の底に石英の砂が厚く積もり、かたい砂岩の層になった。"],
+      ["②持ち上がって台地に。たての割れ目が入る", "大地の動きで砂岩が持ち上がり、高い台地に。そのとき、岩にたての割れ目がたくさん入った。"],
+      ["③水と氷が、割れ目を広げていく", "雨水が割れ目にしみこみ、冬は凍ってふくらむ。割れ目は少しずつ広がり、谷になっていく。"],
+      ["④柱だけが残り、石の森になる", "割れ目のあいだの岩だけが、高さ200mをこえる柱として残った。その数は3,000本以上。頂上には木が生えている。"],
+    ],
+    size: [2.4, 2.3, 1.4], base: -0.6, view: { yaw: -0.3, pitch: 0.52 }, scale: 4.5, center: [0.5, 0.5, 0.1],
+    z: (x, y, t) => { const e = ss(1.1, 3, t); return e <= 0 ? topZ(t) : lerp(0.72, 0.04 + 0.02 * Math.sin(x * 11 + y * 9) + Math.min(0.72, pillars(x, y)), e); },
+    color: (x, y, z, t) => {
+      const e = ss(1.1, 3, t);
+      let c = mix(SANDS, SANDS2, stripe(z, 14) * 0.6);
+      if (t > 0.5 && e < 0.5) { const cr = Math.min(Math.abs(Math.sin(x * 17 + y * 2)), Math.abs(Math.sin(y * 15 - x * 3))); c = mix(c, hex("#5d4a3a"), (1 - ss(0, 0.08, cr)) * ss(0.6, 1, t) * (1 - e * 2)); }
+      if (t > 0.6) c = mix(c, GREENC, Math.max(e * (1 - ss(0.06, 0.14, z)) * 0.9, (z > 0.44 ? 0.75 : 0) * ss(0.7, 1.2, t)) * (z > 0.44 && e > 0 && e < 1 && pillars(x, y) < 0.3 ? 0 : 1));
+      return c;
+    },
+    cutAt: (x, y, zz, t) => { const v = zz - topZ(Math.min(t, 1)); return mix(SANDS, SANDS2, stripe(v, 6) > 0.5 ? 0.85 : 0.15); },
+    layers: [{ top: () => 0, color: () => SEA, alpha: () => 1 }],
+    labels: (t) => [
+      t < 0.5 && { s: "浅い海", p: [0.5, 0.5, 0.05], c: "#fff", halo: "#2f6f9a", size: 13 }, t < 0.5 && { s: "石英の砂岩の層", p: [0.5, 0, -0.45] },
+      t >= 0.5 && t < 1.5 && { s: "台地（たての割れ目）", p: [0.5, 0.5, 0.86] },
+      t >= 1.5 && t < 2.5 && { s: "割れ目が谷になる", p: [0.5, 0.5, 0.92] },
+      t >= 2.5 && { s: "石の柱の森", p: [0.5, 0.5, 0.98], size: 13 },
+    ],
+  };
+})();
+
+const MODELS = { fjord: FJ, rift: RIFT, butte: BUTTE, karst: KARST, pinnacle: PINN, cappa: CAPPA, iguazu: IGU, canyon: CANYON, uluru: ULURU, flat: FLAT, patagonia: PATA, uyuni: UYUNI, santorini: SANTO, reef: REEF, hawaii: HAWAII, namib: NAMIB, deadsea: DEADSEA, horn: HORN, pillar: PILLAR };
 export const hasTerrain = (k) => !!MODELS[k];
 
 // ---------------- 描く ----------------

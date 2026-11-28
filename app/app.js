@@ -10,8 +10,8 @@ import {
   cinfo, esc, para, yen, isDomestic, prefLabel, derivePrefs, pubSec, costTotalOf, fmtPeriod,
   STYLES, COST_ITEMS, DAYS_OPT, REGION_JP, REGION_EN, COUNTRY_LL, COUNTRY_ISO, COUNTRIES, PREF_GROUPS
 } from "../tabistock-render.js";
-import { ILL, BOARD_CATS, BOARD_GROUPS, groupOf, BOARD_SEED, JIKEN, normBoard } from "./board.js?v=202611290240";
-import { modelHtml, wireModels } from "./models.js?v=202611290240";
+import { ILL, BOARD_CATS, BOARD_GROUPS, groupOf, BOARD_SEED, JIKEN, normBoard } from "./board.js?v=202611290350";
+import { modelHtml, wireModels } from "./models.js?v=202611290350";
 
 const $ = (id) => document.getElementById(id);
 const I = {
@@ -779,7 +779,7 @@ async function loadBoards() {
   // 管理者が開いたとき：記事・事件簿がまだ Firestore に1本もなければ、board.js の分を自動でコピーする（それぞれ最初の1回だけ）
   if (admin && list) {
     try {
-      const M = await import("./board-edit.js?v=202611290240");
+      const M = await import("./board-edit.js?v=202611290350");
       let n = 0;
       if (!list.some((d) => !d.jiken && !d.jikenHead)) n += await M.importSeed(me);
       if (!list.some((d) => d.jiken)) n += await M.importJiken(me);
@@ -943,12 +943,12 @@ function jikenHead(admin) {
   const img = h.heroType === "photo" && h.heroUrl ? `<span class="bill ph" style="background-image:url('${esc(h.heroUrl)}')"></span>` : `<span class="bill">${illOf(h.ill || "alert")}</span>`;
   const text = h.text || "みんなの旅の記事から、旅先で起きたトラブルや事件をまとめました。タップすると、元の旅の記事が読めます。";
   const tape = `<div class="jtape" aria-hidden="true"><span>${"旅先トラブル注意　CAUTION　".repeat(6)}</span></div>`;
-  return `${tape}<div class="bjhd${admin ? " adm" : ""}">${img}<p>${esc(text)}</p>${admin ? '<a class="bced" href="#ge-jhead">編集</a>' : ""}</div>`;
+  return `${tape}<div class="bjhd${admin ? " adm" : ""}">${img}<p>${nl(esc(text))}</p>${admin ? '<a class="bced" href="#ge-jhead">編集</a>' : ""}</div>`;
 }
 // 管理者には、カードの右上に「編集」（下書きは「下書き・編集」）
 function jikenCard(d, admin, i = 0) {
   // 事件ファイル風：通し番号・場所・種類のスタンプ・手口／被害／その後
-  const row = (k, v, cls = "") => (v ? `<div class="${cls}"><dt>${k}</dt><dd>${esc(v)}</dd></div>` : "");
+  const row = (k, v, cls = "") => (v ? `<div class="${cls}"><dt>${k}</dt><dd>${nl(esc(v))}</dd></div>` : "");
   const no = String(i + 1).padStart(2, "0");
   const card = `<a class="bcase press" href="#a-${esc(d.art)}"><div class="bct"><span class="bcno">CASE No.${no}</span><b>${esc(d.where)}</b><span class="bstamp">${esc(d.kind)}</span></div>
     <h3>${esc(d.title)}</h3><dl>${row("手口", d.how)}${row("被害", d.loss, "loss")}${row("その後", d.after)}</dl>
@@ -958,6 +958,7 @@ function jikenCard(d, admin, i = 0) {
 // マーカー：本文の ==ここ== を手書き風のオレンジのマーカーにする（esc したあとの文字に使う）
 const mk = (h) => h.replace(/==(.+?)==/g, '<span class="hl">$1</span>');
 const tx = (x) => mk(esc(x || ""));
+const nl = (h) => String(h).replace(/\r?\n/g, "<br>");   // 編集画面で入れた改行を、そのまま改行として出す（esc したあとの文字に使う）
 // 本文の中の http(s):// で始まる文字を、タップできるリンクにする（esc したあとの文字に使う）
 const lk = (h) => h.replace(/(https?:\/\/[A-Za-z0-9\-._~:\/?#@!$&'*+,;=%]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
 const noMk = (x) => String(x || "").replace(/==/g, "");   // 一覧ではマーカーの記号を消すだけ
@@ -967,7 +968,7 @@ function boardBlock(b) {
   if (b.t === "p") return `<p class="bp">${lk(mk(para(b.x)))}</p>`;
   if (b.t === "note") return `<p class="bnote">${lk(mk(para(b.x)))}</p>`;
   if (b.t === "list") return `<ul class="bul">${(b.items || []).map((x) => `<li>${tx(x)}</li>`).join("")}</ul>`;
-  if (b.t === "steps") return `<ol class="bsteps">${(b.items || []).map((x, i) => `<li><i>${i + 1}</i><div><b>${tx(x[0])}</b>${lk(tx(x[1]))}</div></li>`).join("")}</ol>`;
+  if (b.t === "steps") return `<ol class="bsteps">${(b.items || []).map((x, i) => `<li><i>${i + 1}</i><div><b>${tx(x[0])}</b>${nl(lk(tx(x[1])))}</div></li>`).join("")}</ol>`;
   // 表：rows = [{ c: [セル, …] }]。head なら1行目を見出しの行に
   if (b.t === "table") {
     const rows = (b.rows || []).map((r) => r.c || []);
@@ -991,7 +992,7 @@ function fmtUpdated(u) { const m = String(u || "").match(/^(\d{4})-(\d{2})/); re
 function boardArticleHtml(d) {
   const hero = d.heroType === "photo" && d.heroUrl ? `<div class="bhero ph"><img src="${esc(d.heroUrl)}" alt=""></div>` : `<div class="bhero">${illOf(d.ill)}</div>`;
   return `${hero}<div class="bart">${d.status === "draft" ? '<p class="bdraftbar">下書き（管理者にだけ見えています）</p>' : ""}
-    <small class="bc">${esc(catName(d.cat))}</small><h1>${tx(d.title)}</h1>${d.lead ? `<p class="blead">${tx(d.lead)}</p>` : ""}${fmtUpdated(d.updated) ? `<p class="bupd">${fmtUpdated(d.updated)}</p>` : ""}
+    <small class="bc">${esc(catName(d.cat))}</small><h1>${tx(d.title)}</h1>${d.lead ? `<p class="blead">${nl(tx(d.lead))}</p>` : ""}${fmtUpdated(d.updated) ? `<p class="bupd">${fmtUpdated(d.updated)}</p>` : ""}
     ${(d.facts || []).length ? `<dl class="bfacts">${d.facts.map((f) => `<div><dt>${esc(f[0])}</dt><dd><b>${tx(f[1])}</b>${f[2] ? `<span>${tx(f[2])}</span>` : ""}</dd></div>`).join("")}</dl>` : ""}
     ${(d.blocks || []).map(boardBlock).join("")}</div>`;
 }
@@ -1006,7 +1007,7 @@ async function pageBoard(el, id) {
     el.querySelector("[data-gedit]").onclick = async () => {
       // 自動のコピーに失敗していた（board.js の記事のまま）ときは、ここでもう一度コピーしてから編集する
       if (d._seed) {
-        try { const M = await import("./board-edit.js?v=202611290240"); await M.importSeed(me); BOARDS = null; renderBoard(); }
+        try { const M = await import("./board-edit.js?v=202611290350"); await M.importSeed(me); BOARDS = null; renderBoard(); }
         catch (e) { console.error(e); toast("記事を Firestore にコピーできませんでした"); return; }
       }
       location.hash = "#ge-" + encodeURIComponent(id);
@@ -1016,7 +1017,7 @@ async function pageBoard(el, id) {
 // 管理者の記事エディタ（app/board-edit.js）
 function pageBoardEditor(el, id) {
   const entry = STACK[STACK.length - 1];
-  import("./board-edit.js?v=202611290240").then((M) => M.pageBoardEdit(el, id, {
+  import("./board-edit.js?v=202611290350").then((M) => M.pageBoardEdit(el, id, {
     me: () => me, esc, toast, haptic, cat: boardCat,
     preview: (d) => boardArticleHtml(normBoard(d)),
     // 事件簿の「元の旅の記事」の候補（公開中の記事）

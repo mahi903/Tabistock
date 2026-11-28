@@ -1,7 +1,9 @@
-import { himaHtml, initHima } from "./hima3d.js?v=202611290240";
-import { euHtml, initEu } from "./eurowind.js?v=202611290240";
-import { auroraHtml, initAurora } from "./aurora.js?v=202611290240";
-import { hasTerrain, terrainHtml, initTerrain } from "./terrain3d.js?v=202611290240";
+import { himaHtml, initHima } from "./hima3d.js?v=202611290350";
+import { euHtml, initEu } from "./eurowind.js?v=202611290350";
+import { auroraHtml, initAurora } from "./aurora.js?v=202611290350";
+import { jetHtml, initJet } from "./jetstream.js?v=202611290350";
+import { midnightHtml, initMidnight } from "./midnight.js?v=202611290350";
+import { hasTerrain, terrainHtml, initTerrain } from "./terrain3d.js?v=202611290350";
 // 旅の掲示板（旅と地理）の記事の中に入れる、手で動かせるモデル
 // いまあるもの：hadley＝大気大循環の地球儀（月のスライダーで、太陽と、雨の帯・乾きやすい帯が南北に動く。指で地球を回せる）
 //             circ＝大気大循環の断面（月のスライダーで、雨の帯と空気の流れが南北に動き、バンコクとバリ島の雨季・乾季が変わる）
@@ -114,6 +116,8 @@ export function modelHtml(b) {
   if (hasTerrain(b.k)) return terrainHtml(b);   // 立体の地形モデル（terrain3d.js）
   if (b.k === "circ") return circHtml(b);
   if (b.k === "himalaya") return himaHtml(b);   // ヒマラヤは立体の地図（hima3d.js）
+  if (b.k === "jet") return jetHtml(b);         // 行きと帰りの飛行時間（風が流れる地図。jetstream.js）
+  if (b.k === "midnight") return midnightHtml(b);   // 白夜と極夜（月を動かすモデル。midnight.js）
   if (b.k === "aurora") return auroraHtml(b);   // オーロラは、粒が流れるモデル（aurora.js）
   if (b.k === "europe") return euHtml(b);       // ヨーロッパの冬は、風が流れる地図（eurowind.js）
   if (b.k !== "hadley") return "";
@@ -205,6 +209,8 @@ function init(root) {
   if (root.dataset.mdl === "hima3d") return initHima(root);
   if (root.dataset.mdl === "euwind") return initEu(root);
   if (root.dataset.mdl === "aurora2") return initAurora(root);
+  if (root.dataset.mdl === "jet2") return initJet(root);
+  if (root.dataset.mdl === "msun") return initMidnight(root);
   const cv = root.querySelector("canvas");
   if (!cv || cv.dataset.on) return;
   cv.dataset.on = "1";
