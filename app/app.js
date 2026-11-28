@@ -10,8 +10,8 @@ import {
   cinfo, esc, para, yen, isDomestic, prefLabel, derivePrefs, pubSec, costTotalOf, fmtPeriod,
   STYLES, COST_ITEMS, DAYS_OPT, REGION_JP, REGION_EN, COUNTRY_LL, COUNTRY_ISO, COUNTRIES, PREF_GROUPS
 } from "../tabistock-render.js";
-import { ILL, BOARD_CATS, BOARD_GROUPS, groupOf, BOARD_SEED, JIKEN, normBoard } from "./board.js?v=202611282100";
-import { modelHtml, wireModels } from "./models.js?v=202611282100";
+import { ILL, BOARD_CATS, BOARD_GROUPS, groupOf, BOARD_SEED, JIKEN, normBoard } from "./board.js?v=202611290240";
+import { modelHtml, wireModels } from "./models.js?v=202611290240";
 
 const $ = (id) => document.getElementById(id);
 const I = {
@@ -738,22 +738,48 @@ const SD = async () => {
 // 管理者が開いたとき boards が空っぽなら、board.js の記事（BOARD_SEED）を自動で Firestore にコピーする（最初の1回だけ）。
 // 空のときだけなので、あとで記事を消しても勝手に戻ってくることはない
 let BOARDS = null, boardCat = "", JHEAD = null;   // JHEAD = 事件簿のタブの一番上（boards/jhead）
+// オフライン用：公開中の記事を端末に残しておき、通信できないときはそれを出す（Cache Storage の tabistock-data に JSON で保存）
+const OFF_CACHE = "tabistock-data", OFF_BOARDS = "/__offline/boards.json";
+let BOARD_OFF = false;   // いま出している掲示板が、端末に残した分かどうか
+const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+async function saveBoardsOffline(list) {
+  try {
+    const keep = list.filter((d) => d.status === "published").map(({ createdAt, updatedAt, ...d }) => d);   // 日時（Firestoreの型）は使わないので外す
+    if (!keep.length || !("caches" in window)) return;
+    await (await caches.open(OFF_CACHE)).put(OFF_BOARDS, new Response(JSON.stringify({ at: Date.now(), list: keep }), { headers: { "Content-Type": "application/json" } }));
+  } catch (e) {}
+}
+async function readBoardsOffline() {
+  try {
+    if (!("caches" in window)) return null;
+    const r = await (await caches.open(OFF_CACHE)).match(OFF_BOARDS);
+    const d = r ? await r.json() : null;
+    return d && Array.isArray(d.list) && d.list.length ? d.list : null;
+  } catch (e) { return null; }
+}
 async function loadBoards() {
-  if (BOARDS) return BOARDS;
-  const admin = await isAdminMe();
+  if (BOARDS && !(BOARD_OFF && !isOffline())) return BOARDS;   // 端末に残した分を出していて、通信がもどったら読み直す
+  const off = isOffline();
+  const admin = off ? false : await isAdminMe();
   const read = async () => {
     const list = [];
     try {
       const q = admin ? collection(db, "boards") : query(collection(db, "boards"), where("status", "==", "published"));
-      (await getDocs(q)).forEach((s) => list.push({ id: s.id, ...normBoard(s.data()) }));
+      const snap = await getDocs(q);
+      if (snap.empty && snap.metadata.fromCache) return null;   // 通信できず、空っぽが返ってきた
+      snap.forEach((s) => list.push({ id: s.id, ...normBoard(s.data()) }));
       return list;
     } catch (e) { return null; }   // 読めなかった（通信など）
   };
-  let list = await read();
+  // 圏外ならすぐに端末の分を出す。つながりが悪いときは、8秒待ってだめなら端末の分を出す
+  let list = off ? null : await Promise.race([read(), new Promise((r) => setTimeout(() => r(null), 8000))]);
+  BOARD_OFF = false;
+  if (list) saveBoardsOffline(list);
+  else { const kept = await readBoardsOffline(); if (kept) { list = kept; BOARD_OFF = true; } }
   // 管理者が開いたとき：記事・事件簿がまだ Firestore に1本もなければ、board.js の分を自動でコピーする（それぞれ最初の1回だけ）
   if (admin && list) {
     try {
-      const M = await import("./board-edit.js?v=202611282100");
+      const M = await import("./board-edit.js?v=202611290240");
       let n = 0;
       if (!list.some((d) => !d.jiken && !d.jikenHead)) n += await M.importSeed(me);
       if (!list.some((d) => d.jiken)) n += await M.importJiken(me);
@@ -806,7 +832,7 @@ async function renderBoard() {
   const shown = list.filter((d) => !boardCat || d.cat === boardCat);
   // 管理者だけ：新しい記事（事件簿のタブでは出さない）
   const adm = admin ? `<div class="badm"><a class="btn-s" href="#ge-${boardCat === "trouble" ? "newj" : "new"}">＋ ${boardCat === "trouble" ? "新しい事件" : "新しい記事"}</a></div>` : "";
-  box.innerHTML = `<div class="bcats">${cats.map(([k, l]) => `<button class="${k === boardCat ? "on" : ""}" data-bc="${k}">${l}</button>`).join("")}</div>
+  box.innerHTML = `${BOARD_OFF ? '<p class="boff">オフラインで表示中（前に読みこんだ内容です）</p>' : ""}<div class="bcats">${cats.map(([k, l]) => `<button class="${k === boardCat ? "on" : ""}" data-bc="${k}">${l}</button>`).join("")}</div>
     ${boardCat === "trouble" ? jikenHead(admin) : ""}
     ${adm}
     ${BOARD_GROUPS[boardCat] ? groupedList(shown, admin, boardCat) : boardCat === "trouble" ? `<div class="blist">${shown.map((d, i) => jikenCard(d, admin, i)).join("")}</div>` : `<div class="blist"><div class="bgrp">${shown.map((d) => boardRow(d, admin)).join("")}</div></div>`}
@@ -980,7 +1006,7 @@ async function pageBoard(el, id) {
     el.querySelector("[data-gedit]").onclick = async () => {
       // 自動のコピーに失敗していた（board.js の記事のまま）ときは、ここでもう一度コピーしてから編集する
       if (d._seed) {
-        try { const M = await import("./board-edit.js?v=202611282100"); await M.importSeed(me); BOARDS = null; renderBoard(); }
+        try { const M = await import("./board-edit.js?v=202611290240"); await M.importSeed(me); BOARDS = null; renderBoard(); }
         catch (e) { console.error(e); toast("記事を Firestore にコピーできませんでした"); return; }
       }
       location.hash = "#ge-" + encodeURIComponent(id);
@@ -990,7 +1016,7 @@ async function pageBoard(el, id) {
 // 管理者の記事エディタ（app/board-edit.js）
 function pageBoardEditor(el, id) {
   const entry = STACK[STACK.length - 1];
-  import("./board-edit.js?v=202611282100").then((M) => M.pageBoardEdit(el, id, {
+  import("./board-edit.js?v=202611290240").then((M) => M.pageBoardEdit(el, id, {
     me: () => me, esc, toast, haptic, cat: boardCat,
     preview: (d) => boardArticleHtml(normBoard(d)),
     // 事件簿の「元の旅の記事」の候補（公開中の記事）
@@ -1890,7 +1916,8 @@ function myCard(d, editLink) {
     <div class="mymeta">${st !== "published" ? `<span class="pst s-${st}">${STATUS_LABEL[st]}</span>` : ""}${d._collab || (d.coAuthorIds || []).length ? '<span class="pst">共同投稿</span>' : ""}<button class="pmn" data-pm="${esc(d.id)}" aria-label="メニュー"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div></div>`;
 }
 let ADMIN_ME = null;
-const isAdminMe = async () => { if (!me) return false; if (ADMIN_ME === null) { try { ADMIN_ME = (await getDoc(doc(db, "admins", me))).exists(); } catch (e) { ADMIN_ME = false; } } return ADMIN_ME; };
+const isAdminMe = async () => { if (!me) return false; if (ADMIN_ME === null && isOffline()) return false;   // 圏外では確かめられないので、待たずに「管理者ではない」として進める
+  if (ADMIN_ME === null) { try { ADMIN_ME = (await getDoc(doc(db, "admins", me))).exists(); } catch (e) { ADMIN_ME = false; } } return ADMIN_ME; };
 function drawMyPosts() {
   const box = $("myPosts"); if (!box) return;
   if (myTab === "sodan") { SD().then((M) => M.renderMine(box, me, true)); return; }
@@ -2452,6 +2479,13 @@ async function watchDmBadge() {
     }, () => {});
   } catch (e) {}
 }
+// サービスワーカー（sw.js）：オフラインでも起動できるように、アプリの画面からも登録する（サイト側は auth-status.js が登録）
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("/sw.js").catch(() => {});
+// 圏外で読みこめなかった写真は、こわれた画像のマークを出さずにかくす
+document.addEventListener("error", (e) => { const t = e.target; if (t && t.tagName === "IMG" && isOffline()) t.style.visibility = "hidden"; }, true);
+// 通信がもどったら、掲示板を読み直す
+window.addEventListener("online", () => { if (BOARD_OFF && !$("boardPane").hidden) renderBoard(); });
+
 onAuthStateChanged(auth, async (u) => {
   me = u ? u.uid : null;
   ADMIN_ME = null; BOARDS = null;          // ログインし直したら、管理者かどうか・掲示板の記事を読み直す

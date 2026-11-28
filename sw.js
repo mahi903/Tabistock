@@ -2,12 +2,13 @@
 // 目的：PWA としてインストール可能にする＋静的ファイルを高速化／簡易オフライン対応。
 // 方針（安全第一）：
 //   - 同一オリジンの GET だけを扱う。
-//   - Firebase / Firestore / Storage など別オリジンの通信は一切触らない
-//     （= キャッシュしない）。常に最新データがネットから取れるようにするため。
+//   - Firestore など別オリジンのデータの通信は触らない（= キャッシュしない）。
+//     常に最新データがネットから取れるようにするため。
+//     例外は2つだけ：Firebase のプログラム（gstatic）と、記事の写真（Firebase Storage）。圏外でも開けるように残す。
 //   - HTML（ページ遷移）はネット優先＋失敗時キャッシュ（更新を即反映）。
 //   - CSS/JS/画像は stale-while-revalidate（まず表示→裏で更新）。
 
-const VERSION = 'tabistock-v436';
+const VERSION = 'tabistock-v437';
 const CACHE = VERSION;
 
 // ---- プッシュ通知（FCM）----
@@ -83,24 +84,57 @@ const PRECACHE = [
   '/favicon-192x192.png',
   '/favicon-512x512.png',
   '/apple-touch-icon.png',
-  '/site.webmanifest'
+  '/site.webmanifest',
+  '/app/',
+  '/app/manifest.webmanifest'
 ];
+
+// ---- オフライン用の、バージョンをまたいで残すキャッシュ ----
+//   LIB  = Firebase のプログラム（gstatic。URLにバージョンが入っていて中身が変わらないので、キャッシュ優先）
+//   IMG  = 記事の写真（Firebase Storage）。一度見た写真は圏外でも出せる。古いものから消して IMG_MAX 枚まで
+//   tabistock-data = 旅の掲示板の記事（app/app.js が保存する）
+const LIB = 'tabistock-lib';
+const IMG = 'tabistock-img';
+const IMG_MAX = 60;
+const KEEP = [CACHE, LIB, IMG, 'tabistock-data'];
+const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
+const FIREBASE_LIBS = ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js', 'firebase-storage.js'].map((f) => FB + f);
+
+// キャッシュにあればそれを返し、なければネットから取ってキャッシュに入れる。
+function cacheFirst(name, req, max) {
+  return caches.open(name).then((cache) =>
+    cache.match(req).then((hit) => hit || fetch(req).then((res) => {
+      // 別オリジンの画像は中身の見えない応答（opaque）になるが、表示には使えるので入れる。
+      if (res && (res.status === 200 || res.type === 'opaque')) {
+        cache.put(req, res.clone()).then(() => {
+          if (!max) return;
+          return cache.keys().then((keys) => Promise.all(keys.slice(0, Math.max(0, keys.length - max)).map((k) => cache.delete(k))));
+        }).catch(() => {});
+      }
+      return res;
+    }))
+  );
+}
 
 self.addEventListener('install', (event) => {
   // ここでは skipWaiting しない（新SWは「待機」状態にとどめ、
   // ページ側（auth-status.js）から自動で SKIP_WAITING を送って切り替える）。
-  event.waitUntil(
+  event.waitUntil(Promise.all([
     caches.open(CACHE).then((cache) =>
       // 一部が 404 でも全体が失敗しないよう個別に追加。
       Promise.allSettled(PRECACHE.map((url) => cache.add(url)))
+    ),
+    // Firebase のプログラムも先に入れておく（圏外でもアプリが起動できるように）。すでにあるものは取り直さない。
+    caches.open(LIB).then((cache) =>
+      Promise.allSettled(FIREBASE_LIBS.map((url) => cache.match(url).then((hit) => hit || cache.add(url))))
     )
-  );
+  ]));
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => !KEEP.includes(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -118,7 +152,18 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // 別オリジン（Firebase / gstatic / unpkg / Google Fonts など）は素通り。
+  // Firebase のプログラム（gstatic）：キャッシュ優先。圏外でもアプリが起動できるようにする。
+  if (url.origin === 'https://www.gstatic.com' && url.pathname.startsWith('/firebasejs/')) {
+    event.respondWith(cacheFirst(LIB, req));
+    return;
+  }
+  // 記事の写真（Firebase Storage）：一度見た写真は、圏外でも出せるように残す。
+  if (url.hostname === 'firebasestorage.googleapis.com' && req.destination === 'image') {
+    event.respondWith(cacheFirst(IMG, req, IMG_MAX));
+    return;
+  }
+
+  // そのほかの別オリジン（Firestore の通信 / unpkg / Google Fonts など）は素通り。
   if (url.origin !== self.location.origin) return;
 
   // ページ遷移（HTML）：ネット優先、失敗時はキャッシュ、最後はトップ。

@@ -1508,6 +1508,7 @@ html.ntab .tab{display:none}
 .bfig .bfill{background:#efe7d6;border-radius:4px;aspect-ratio:4/3;max-height:280px;display:flex;justify-content:center}
 .bfig .bfill svg{display:block;height:100%;width:auto;max-width:100%}
 .bfig figcaption{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.6}
+.boff{margin:0 16px 10px;padding:7px 10px;font-size:12px;font-weight:700;color:var(--ink);background:var(--green-t,#eef5f1);border:1.5px solid var(--ink)}
 .bdraft{font-style:normal;margin-left:8px;font-size:10.5px;color:var(--terra);border:1px solid var(--terra);padding:0 5px;border-radius:3px}
 .bdraftbar{font-size:12px;font-weight:700;color:var(--terra);margin-bottom:8px}
 .badm{display:flex;gap:8px;flex-wrap:wrap;padding:12px 20px 0}
