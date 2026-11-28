@@ -1711,3 +1711,13 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 #app .btn-s.on{background:var(--green-t);color:var(--green-d)}
 #app .uhead .ub>*{border-radius:var(--r);border-width:1.5px}
 #app .uhead .ub .mo2{border-radius:var(--r)}
+/* 第2弾：記事・シート・お知らせ・入力まわり。角を 4px にそろえる（大きさと位置は変えない） */
+#app #home .hs .oc{border-radius:var(--r)}
+#app .act .ab{border-radius:var(--r);border:1.5px solid var(--ink);transition:transform var(--fast) var(--ease),background var(--fast)}
+#app .act .ab:active{transform:scale(.97)}
+#app .bs{border-radius:var(--r) var(--r) 0 0}
+#app .toast{border-radius:var(--r)}
+#app :is(.dpc,.utags span,.utags a,.chip,.bs .ck,.bs .ok,.bs .opts button,.lgn .ok,.pfoot button,.fcta,.srow.aprow .snd,.sugg button,.follow,.price,.spill,.scmp .spill button,.csmenu,.stats,.grp,.fare,.cost,.cost .pct,.map,.meta span,.pvw .pvbadge,.ptg,.act .ib,.act .ai,.ailock,.sf,.mc .im,.lg button,.fpref small){border-radius:var(--r)}
+#app :is(.ntrip input,.ntrip select,.comp input,.aicmp textarea,.thr .cmp textarea,.tgadd input,.tgadd button){border-radius:var(--r)}
+#app #thread .cmp input{border-radius:var(--r)}
+/* DMとAI相談の吹き出し（.msg）は、丸いままにする */
