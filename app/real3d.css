@@ -39,3 +39,14 @@
 .r3d.r3d p.r3d-src{font-size:7.5px;font-weight:400;color:rgba(255,255,255,.72)}
 .r3d.r3d p.r3d-alt{font-size:10.5px;font-weight:700;color:#fff}
 .r3d.r3d p.r3d-load{font-size:13px;font-weight:700;color:var(--ink,#1b2330)}
+/* 旅の記事：「〇〇のモデルを見る ＋」で開く */
+.r3d-acc{margin:14px 0 6px}
+.r3d-tg{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:46px;padding:10px 12px;border:1.5px solid var(--ink,#1b2330);border-radius:0;background:#fff;color:var(--ink,#1b2330);font:inherit;font-size:13.5px;font-weight:700;line-height:1.4;text-align:left;cursor:pointer;-webkit-appearance:none;appearance:none}
+.r3d-tg:focus-visible{outline:2px solid var(--green,#1f6f5b);outline-offset:2px}
+.r3d-pm{flex:none;font-size:18px;font-weight:400;line-height:1;color:var(--muted,#6c7787);transition:transform .45s cubic-bezier(.3,.7,.3,1)}
+.r3d-acc.on .r3d-pm{transform:rotate(45deg)}
+.r3d-accb{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .45s cubic-bezier(.3,.7,.3,1),opacity .35s}
+.r3d-acc.on .r3d-accb{grid-template-rows:1fr;opacity:1}
+.r3d-acci{overflow:hidden;min-height:0}
+.r3d-acc .r3d-fig{margin:10px 0 0}
+@media (prefers-reduced-motion:reduce){.r3d-pm,.r3d-accb{transition:none}}

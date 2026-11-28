@@ -6,9 +6,9 @@
 // 場所は REAL に足していく。座標は、切り出した範囲の中の割合（u＝西から東へ 0〜1、v＝北から南へ 0〜1）。
 // 出典（記事の中にも出す）：標高＝Mapzen Terrain Tiles（SRTMほか）／衛星写真＝Sentinel-2 cloudless by EOX（2016）／パイプと山の名前＝OpenStreetMap
 
-import { REAL_TRIPS } from "./real-trips.js?v=2";
+import { REAL_TRIPS } from "./real-trips.js?v=3";
 
-const V = "3";   // real/ の中身や real3d.css を入れかえたら上げる
+const V = "4";   // real/ の中身や real3d.css を入れかえたら上げる
 const BASE = new URL("./real/", import.meta.url);
 const url = (p) => new URL(p + "?v=" + V, BASE).href;
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
@@ -62,8 +62,14 @@ export function attachTripReal(articleId, root) {
   const appDay = root.querySelectorAll(".days > .day")[rt.day - 1], siteDay = root.querySelectorAll("article.day-card")[rt.day - 1];
   const host = (appDay && appDay.querySelector(".bin")) || (siteDay && siteDay.querySelector(".day-content"));
   if (!host || host.querySelector(".r3d")) return;
-  host.insertAdjacentHTML("beforeend", `<figure class="r3d-fig"><div class="r3d" data-k="${esc(rt.k)}">${inner(M)}</div>${rt.cap ? `<figcaption>${esc(rt.cap)}</figcaption>` : ""}</figure>`);
-  initReal(host.querySelector(".r3d"));
+  // 最初は閉じておき、「〇〇のモデルを見る ＋」を押すと、ゆっくり開く（開いたときに、はじめて立体地図を読みこむ）
+  host.insertAdjacentHTML("beforeend", `<div class="r3d-acc"><button type="button" class="r3d-tg" aria-expanded="false"><span>${esc(rt.label || "立体の地図を見る")}</span><span class="r3d-pm" aria-hidden="true">＋</span></button>
+    <div class="r3d-accb"><div class="r3d-acci"><figure class="r3d-fig"><div class="r3d" data-k="${esc(rt.k)}">${inner(M)}</div>${rt.cap ? `<figcaption>${esc(rt.cap)}</figcaption>` : ""}</figure></div></div></div>`);
+  const acc = host.querySelector(".r3d-acc"), tg = acc.querySelector(".r3d-tg");
+  tg.addEventListener("click", () => {
+    const on = !acc.classList.contains("on"); acc.classList.toggle("on", on); tg.setAttribute("aria-expanded", on);
+    if (on) initReal(acc.querySelector(".r3d"));   // はじめて開いたときに読みこむ（2回目からは何もしない）
+  });
 }
 
 // 画面に近づいたら読みこむ
