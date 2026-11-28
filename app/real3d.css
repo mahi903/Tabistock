@@ -1,5 +1,5 @@
 /* 本物の地形の立体地図（real3d.js が自分で読みこむ。アプリの旅の掲示板と、サイト・アプリの旅の記事の両方で使う） */
-.r3d{border:1.5px solid var(--ink,#1b2330);box-shadow:4px 4px 0 var(--green,#1f6f5b);background:#fff;padding:12px 12px 14px;margin:0 4px 4px 0;text-align:left}
+.r3d{border:1.5px solid var(--ink,#1b2330);box-shadow:4px 4px 0 var(--green,#1f6f5b);background:#fff;padding:10px;margin:0 4px 4px 0;text-align:left}
 .r3d-h{font-weight:800;font-size:13px;line-height:1.4;color:var(--green-d,#175243);margin:0 0 6px}
 .r3d-hint{text-align:center;font-size:11px;line-height:1.5;color:var(--muted,#6c7787);margin:4px 0 0}
 .r3d-fig{margin:16px 0 4px}
@@ -23,11 +23,12 @@
 .r3d-bar button:last-child{border-right:0}
 .r3d-bar button[aria-pressed="true"]{background:var(--green,#1f6f5b);color:#fff}
 .r3d-bar button:focus-visible,.r3d-pin:focus-visible,.r3d-ph button:focus-visible{outline:2px solid var(--green,#1f6f5b);outline-offset:2px}
-.r3d-src{margin:6px 0 0;font-size:9.5px;line-height:1.5;color:var(--muted,#6c7787)}
+.r3d-src{margin:0;position:absolute;left:6px;bottom:5px;right:120px;font-size:7.5px;line-height:1.3;color:rgba(255,255,255,.72);text-shadow:0 1px 2px rgba(0,0,0,.6);pointer-events:none}
 .r3d-ph{position:fixed;inset:0;z-index:9000;background:rgba(15,22,30,.86);display:none;align-items:center;justify-content:center;padding:16px}
 .r3d-ph.on{display:flex}
 .r3d-ph figure{margin:0;max-width:min(920px,100%);background:#fff;border:1.5px solid var(--ink,#1b2330)}
-.r3d-ph img{display:block;max-width:100%;max-height:68vh;width:auto;height:auto;margin:0 auto}
+.r3d-ph figure{width:min(920px,100%)}
+.r3d-ph img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;max-height:68vh;margin:0}
 .r3d-ph figcaption{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;font-size:13px;font-weight:700;color:var(--ink,#1b2330);line-height:1.5}
 .r3d-phc i{font-style:normal;font-weight:500;opacity:.6;margin-right:8px;font-variant-numeric:tabular-nums}
 .r3d-phn{display:flex;gap:6px;flex:none}
@@ -35,6 +36,6 @@
 /* 旅の記事のDAYカードの中でも、文字の大きさと太さを同じに保つ */
 .r3d.r3d p.r3d-h{font-size:13px;font-weight:800;color:var(--green-d,#175243)}
 .r3d.r3d p.r3d-hint{font-size:11px;font-weight:400;color:var(--muted,#6c7787)}
-.r3d.r3d p.r3d-src{font-size:9.5px;font-weight:400;color:var(--muted,#6c7787)}
+.r3d.r3d p.r3d-src{font-size:7.5px;font-weight:400;color:rgba(255,255,255,.72)}
 .r3d.r3d p.r3d-alt{font-size:10.5px;font-weight:700;color:#fff}
 .r3d.r3d p.r3d-load{font-size:13px;font-weight:700;color:var(--ink,#1b2330)}

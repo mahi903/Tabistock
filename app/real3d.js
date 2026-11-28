@@ -6,9 +6,9 @@
 // 場所は REAL に足していく。座標は、切り出した範囲の中の割合（u＝西から東へ 0〜1、v＝北から南へ 0〜1）。
 // 出典（記事の中にも出す）：標高＝Mapzen Terrain Tiles（SRTMほか）／衛星写真＝Sentinel-2 cloudless by EOX（2016）／パイプと山の名前＝OpenStreetMap
 
-import { REAL_TRIPS } from "./real-trips.js?v=1";
+import { REAL_TRIPS } from "./real-trips.js?v=2";
 
-const V = "2";   // real/ の中身や real3d.css を入れかえたら上げる
+const V = "3";   // real/ の中身や real3d.css を入れかえたら上げる
 const BASE = new URL("./real/", import.meta.url);
 const url = (p) => new URL(p + "?v=" + V, BASE).href;
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
@@ -40,18 +40,14 @@ const REAL = {
     ],
     // 視点：cam＝[u, v, 高さkm]、tgt＝見る地点[u, v]
     views: { all: { cam: [0.5, -0.42, 6.6], tgt: [0.505, 0.5] }, near: { cam: [0.5128, 0.4625, 2.548], tgt: [0.515, 0.585] }, top: { cam: [0.5005, 0.546, 5.4], tgt: [0.5005, 0.539] } },
-    src: "標高：Mapzen Terrain Tiles（SRTMほか）／衛星写真：Sentinel-2 cloudless by EOX IT Services GmbH（Contains modified Copernicus Sentinel data 2016）／パイプと山の名前：© OpenStreetMap contributors",
+    credit: "© OpenStreetMap contributors · Sentinel-2 cloudless by EOX (Copernicus Sentinel data 2016) · Mapzen",
   },
 };
 
 export const hasReal = (k) => !!REAL[k];
 
-// 中身（旅の掲示板と、旅の記事で同じ）
-const inner = (M) => `<p class="r3d-h">本物の地形を動かしてみよう</p>
-    <div class="r3d-box"><canvas class="r3d-cv" aria-label="${esc(M.aria)}"></canvas><div class="r3d-lab"></div><p class="r3d-alt"></p><p class="r3d-load">立体の地図を読みこんでいます…</p></div>
-    <div class="r3d-bar"><button type="button" data-v="all">全体</button><button type="button" data-v="near">湖に寄る</button><button type="button" data-v="top">真上</button><button type="button" data-ph="1" aria-pressed="true">写真</button></div>
-    <p class="r3d-hint">ドラッグで回転・2本指で拡大。2回タップすると、その場所へ寄ります</p>
-    <p class="r3d-src">${esc(M.src)}</p>`;
+// 中身（旅の掲示板と、旅の記事で同じ）。立体地図だけを出す。出典は、地図のすみに小さく入れる（データの利用条件で、表示が必要なため）
+const inner = (M) => `<div class="r3d-box"><canvas class="r3d-cv" aria-label="${esc(M.aria)}"></canvas><div class="r3d-lab"></div><p class="r3d-alt"></p><p class="r3d-src">${esc(M.credit)}</p><p class="r3d-load">立体の地図を読みこんでいます…</p></div>`;
 
 // 旅の掲示板の記事の中に出す（b = { t: "model", k: "bigalmaty", cap: 説明 }）
 export function realHtml(b) {
@@ -246,8 +242,8 @@ async function start(root, M) {
     layer.appendChild(el); const m = { el, p: P(u, v, 0.012), far: 14, pin: true }; marks.push(m); pins.push(m);
   });
   let showPins = true;
-  const phBtn = root.querySelector(".r3d-bar [data-ph]");
-  phBtn.addEventListener("click", () => { showPins = !showPins; phBtn.setAttribute("aria-pressed", showPins); wake(); });
+  const phBtn = root.querySelector(".r3d-bar [data-ph]");   // 視点や写真のボタン（.r3d-bar）は、いまは出していない。足せばそのまま動く
+  if (phBtn) phBtn.addEventListener("click", () => { showPins = !showPins; phBtn.setAttribute("aria-pressed", showPins); wake(); });
   const sv = new T.Vector3(), tv = new T.Vector3();
   const seen = (p) => {   // 山のかげになっていないか
     for (let k = 1; k < 26; k++) { tv.lerpVectors(camera.position, p, k / 26); if (Math.abs(tv.x) < WX / 2 && Math.abs(tv.z) < WZ / 2 && hAt(tv.x, tv.z) > tv.y + 0.012) return false; }

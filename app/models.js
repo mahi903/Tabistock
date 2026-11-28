@@ -1,10 +1,10 @@
-import { himaHtml, initHima } from "./hima3d.js?v=202611290730";
-import { euHtml, initEu } from "./eurowind.js?v=202611290730";
-import { auroraHtml, initAurora } from "./aurora.js?v=202611290730";
-import { jetHtml, initJet } from "./jetstream.js?v=202611290730";
-import { midnightHtml, initMidnight } from "./midnight.js?v=202611290730";
-import { hasTerrain, terrainHtml, initTerrain } from "./terrain3d.js?v=202611290730";
-import { hasReal, realHtml, initReal } from "./real3d.js?v=202611290730";
+import { himaHtml, initHima } from "./hima3d.js?v=202611290740";
+import { euHtml, initEu } from "./eurowind.js?v=202611290740";
+import { auroraHtml, initAurora } from "./aurora.js?v=202611290740";
+import { jetHtml, initJet } from "./jetstream.js?v=202611290740";
+import { midnightHtml, initMidnight } from "./midnight.js?v=202611290740";
+import { hasTerrain, terrainHtml, initTerrain } from "./terrain3d.js?v=202611290740";
+import { hasReal, realHtml, initReal } from "./real3d.js?v=202611290740";
 // 旅の掲示板（旅と地理）の記事の中に入れる、手で動かせるモデル
 // いまあるもの：hadley＝大気大循環の地球儀（月のスライダーで、太陽と、雨の帯・乾きやすい帯が南北に動く。指で地球を回せる）
 //             circ＝大気大循環の断面（月のスライダーで、雨の帯と空気の流れが南北に動き、バンコクとバリ島の雨季・乾季が変わる）
