@@ -1723,3 +1723,5 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 /* DMとAI相談の吹き出し（.msg）は、丸いままにする */
 /* プロフィールの大きい画像（マイページ・ほかの人のプロフィール）だけ、下にやわらかい影を落とす。小さい画像には付けない */
 #app .uhead .row img{box-shadow:0 4px 14px rgba(27,35,48,.22)}
+/* プロフィールの上のわき役ボタン（プロフィールを編集／保存した旅／メッセージ）は、タグと同じうすい線にする（黒い線だと、まわりから浮くため） */
+#app .uhead .ub .btn-g{background:#fff;box-shadow:inset 0 0 0 1px #d3ccbd}
