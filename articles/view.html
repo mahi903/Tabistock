@@ -623,6 +623,7 @@ import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/f
 import { renderArticleBody, esc, para, cinfo, COUNTRY_ISO, DAYS_OPT } from "../tabistock-render.js";
 import { sendNotification } from "../notify.js";
 import { initPhotoViewer } from "../photo-viewer.js";
+import { tripReal } from "../app/real-trips.js?v=1";
 import { openReport, openMenu, getBlocked, blockUser } from "../moderation.js";
 
 const root = document.getElementById("article-root");
@@ -1807,6 +1808,8 @@ function initRouteMap(d){
     }
 
     root.innerHTML = renderArticleBody(d);
+    // この記事に「本物の地形の立体地図」が付いていれば、そのDAYの下に出す（対応表は app/real-trips.js）
+    if (tripReal(id)) import("../app/real3d.js").then((m) => m.attachTripReal(id, root)).catch((e) => console.error(e));
     initPhotoViewer(root);
     initInteractions();
     initComments();

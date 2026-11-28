@@ -6,12 +6,19 @@
 // 場所は REAL に足していく。座標は、切り出した範囲の中の割合（u＝西から東へ 0〜1、v＝北から南へ 0〜1）。
 // 出典（記事の中にも出す）：標高＝Mapzen Terrain Tiles（SRTMほか）／衛星写真＝Sentinel-2 cloudless by EOX（2016）／パイプと山の名前＝OpenStreetMap
 
-const V = "1";   // real/ の中身を入れかえたら上げる
+import { REAL_TRIPS } from "./real-trips.js?v=1";
+
+const V = "2";   // real/ の中身や real3d.css を入れかえたら上げる
 const BASE = new URL("./real/", import.meta.url);
 const url = (p) => new URL(p + "?v=" + V, BASE).href;
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 const sat = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+// 見た目（real3d.css）は、このファイルが読まれたときに1回だけつなぐ
+if (typeof document !== "undefined" && !document.getElementById("r3d-css")) {
+  const l = document.createElement("link"); l.id = "r3d-css"; l.rel = "stylesheet"; l.href = new URL("./real3d.css?v=" + V, import.meta.url).href;
+  document.head.appendChild(l);
+}
 
 const REAL = {
   bigalmaty: {
@@ -39,16 +46,28 @@ const REAL = {
 
 export const hasReal = (k) => !!REAL[k];
 
-// 記事の中に出す（b = { t: "model", k: "bigalmaty", cap: 説明 }）
-export function realHtml(b) {
-  const M = REAL[b.k];
-  return `<figure class="bfig"><div class="mdl" data-mdl="r3d" data-k="${esc(b.k)}">
-    <p class="mdl-h">本物の地形を動かしてみよう</p>
+// 中身（旅の掲示板と、旅の記事で同じ）
+const inner = (M) => `<p class="r3d-h">本物の地形を動かしてみよう</p>
     <div class="r3d-box"><canvas class="r3d-cv" aria-label="${esc(M.aria)}"></canvas><div class="r3d-lab"></div><p class="r3d-alt"></p><p class="r3d-load">立体の地図を読みこんでいます…</p></div>
     <div class="r3d-bar"><button type="button" data-v="all">全体</button><button type="button" data-v="near">湖に寄る</button><button type="button" data-v="top">真上</button><button type="button" data-ph="1" aria-pressed="true">写真</button></div>
-    <p class="mdl-hint">ドラッグで回転・2本指で拡大。2回タップすると、その場所へ寄ります</p>
-    <p class="r3d-src">${esc(M.src)}</p>
-  </div>${b.cap ? `<figcaption>${esc(b.cap)}</figcaption>` : ""}</figure>`;
+    <p class="r3d-hint">ドラッグで回転・2本指で拡大。2回タップすると、その場所へ寄ります</p>
+    <p class="r3d-src">${esc(M.src)}</p>`;
+
+// 旅の掲示板の記事の中に出す（b = { t: "model", k: "bigalmaty", cap: 説明 }）
+export function realHtml(b) {
+  return `<figure class="bfig"><div class="mdl r3d" data-mdl="r3d" data-k="${esc(b.k)}">${inner(REAL[b.k])}</div>${b.cap ? `<figcaption>${esc(b.cap)}</figcaption>` : ""}</figure>`;
+}
+
+// 旅の記事（旅程）に付ける：real-trips.js に書いた記事だけ、そのDAYの本文の下に立体地図を出す。
+// root＝記事を描いた要素。アプリ（.days > .day > .body > .bin）とサイト（article.day-card > .day-content）の両方の形に対応
+export function attachTripReal(articleId, root) {
+  const rt = REAL_TRIPS[articleId], M = rt && REAL[rt.k];
+  if (!M || !root) return;
+  const appDay = root.querySelectorAll(".days > .day")[rt.day - 1], siteDay = root.querySelectorAll("article.day-card")[rt.day - 1];
+  const host = (appDay && appDay.querySelector(".bin")) || (siteDay && siteDay.querySelector(".day-content"));
+  if (!host || host.querySelector(".r3d")) return;
+  host.insertAdjacentHTML("beforeend", `<figure class="r3d-fig"><div class="r3d" data-k="${esc(rt.k)}">${inner(M)}</div>${rt.cap ? `<figcaption>${esc(rt.cap)}</figcaption>` : ""}</figure>`);
+  initReal(host.querySelector(".r3d"));
 }
 
 // 画面に近づいたら読みこむ
