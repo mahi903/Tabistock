@@ -1,9 +1,10 @@
-import { himaHtml, initHima } from "./hima3d.js?v=202611290350";
-import { euHtml, initEu } from "./eurowind.js?v=202611290350";
-import { auroraHtml, initAurora } from "./aurora.js?v=202611290350";
-import { jetHtml, initJet } from "./jetstream.js?v=202611290350";
-import { midnightHtml, initMidnight } from "./midnight.js?v=202611290350";
-import { hasTerrain, terrainHtml, initTerrain } from "./terrain3d.js?v=202611290350";
+import { himaHtml, initHima } from "./hima3d.js?v=202611290700";
+import { euHtml, initEu } from "./eurowind.js?v=202611290700";
+import { auroraHtml, initAurora } from "./aurora.js?v=202611290700";
+import { jetHtml, initJet } from "./jetstream.js?v=202611290700";
+import { midnightHtml, initMidnight } from "./midnight.js?v=202611290700";
+import { hasTerrain, terrainHtml, initTerrain } from "./terrain3d.js?v=202611290700";
+import { hasReal, realHtml, initReal } from "./real3d.js?v=202611290700";
 // 旅の掲示板（旅と地理）の記事の中に入れる、手で動かせるモデル
 // いまあるもの：hadley＝大気大循環の地球儀（月のスライダーで、太陽と、雨の帯・乾きやすい帯が南北に動く。指で地球を回せる）
 //             circ＝大気大循環の断面（月のスライダーで、雨の帯と空気の流れが南北に動き、バンコクとバリ島の雨季・乾季が変わる）
@@ -14,6 +15,7 @@ import { hasTerrain, terrainHtml, initTerrain } from "./terrain3d.js?v=202611290
 //             aurora＝オーロラが光るまで（粒が流れるモデル。aurora.js）
 //             himalaya＝ヒマラヤができるまで（立体の地図。hima3d.js。指で向きを変えられる）
 //             europe＝ヨーロッパの冬が暖かい理由（風が流れる地図。eurowind.js）
+//             本物の地形（real3d.js。実際の標高データと衛星写真の立体地図。写真のピンつき）：bigalmaty＝ビッグアルマティ湖
 // 本物の気候を、ごく簡単にしたモデルです（目安）。
 
 const MONTHS = ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"];
@@ -113,6 +115,7 @@ function result(m) {
 
 // 記事の中に出す（b = { t: "model", k: "hadley", m: 最初の月, cap: 説明 }）
 export function modelHtml(b) {
+  if (hasReal(b.k)) return realHtml(b);         // 本物の地形の立体地図（real3d.js）
   if (hasTerrain(b.k)) return terrainHtml(b);   // 立体の地形モデル（terrain3d.js）
   if (b.k === "circ") return circHtml(b);
   if (b.k === "himalaya") return himaHtml(b);   // ヒマラヤは立体の地図（hima3d.js）
@@ -204,6 +207,7 @@ function initCirc(root) {
 // 画面に出てきたモデルを、動くようにする（画面全体で、1回だけつなぐ）
 let wired = false;
 function init(root) {
+  if (root.dataset.mdl === "r3d") return initReal(root);
   if (root.dataset.mdl === "t3d") return initTerrain(root);
   if (root.dataset.mdl === "circ") return initCirc(root);
   if (root.dataset.mdl === "hima3d") return initHima(root);
