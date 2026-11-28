@@ -1721,3 +1721,5 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 #app :is(.ntrip input,.ntrip select,.comp input,.aicmp textarea,.thr .cmp textarea,.tgadd input,.tgadd button){border-radius:var(--r)}
 #app #thread .cmp input{border-radius:var(--r)}
 /* DMとAI相談の吹き出し（.msg）は、丸いままにする */
+/* プロフィールの大きい画像（マイページ・ほかの人のプロフィール）だけ、下にやわらかい影を落とす。小さい画像には付けない */
+#app .uhead .row img{box-shadow:0 4px 14px rgba(27,35,48,.22)}
