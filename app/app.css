@@ -1690,3 +1690,24 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 .fbx-u img{width:26px;height:26px;border-radius:50%;object-fit:cover}
 /* 下シートの中身が長いとき（マイページのメニューなど）は、シートの中でスクロールできるように */
 .bs > .shs{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin:0 -20px;padding:0 20px}
+/* ==== デザインの決まり（部品見本 2026-11-29）。新しい部品は、この数字を使う ==== */
+:root{--r:4px;--fast:.18s;--slow:.4s;--ease:cubic-bezier(.3,.7,.3,1)}
+/* 第1弾：ホーム・探す・旅ひろば。角を 4px にそろえ、切り替えを「黒い面がすべる」形にする */
+#app .oc{border-radius:var(--r)}
+#app .feat .tag{border-radius:var(--r)}
+#app .sfi{border-radius:var(--r);background:#fff;border:1.5px solid var(--ink);transition:border-color var(--fast),box-shadow var(--fast)}
+#app .sfi:focus-within{border-color:var(--green);box-shadow:3px 3px 0 var(--green)}
+#app .sfi .x{border-radius:var(--r)}
+#app .seg{height:40px;padding:0;border-radius:var(--r);background:#fff;border:1.5px solid var(--ink);overflow:hidden}
+#app .seg .knob{top:0;bottom:0;left:0;width:50%;border-radius:0;background:var(--ink);box-shadow:none;transition:left var(--slow) var(--ease)}
+#app .seg.rt .knob{left:50%}
+#app .seg button{color:var(--ink);transition:color var(--fast)}
+#app .seg button.on{color:#fff}
+#app .sfab{border-radius:var(--r)}
+/* 小さいボタン（フォロー／プロフィールを編集／保存した旅 など）。主役は緑の塗り、わき役は白地に黒い線。大きさは変えない */
+#app .btn-s,#app .btn-g{border-radius:var(--r);transition:transform var(--fast) var(--ease),background var(--fast),color var(--fast)}
+#app .btn-s:active,#app .btn-g:active{transform:scale(.97)}
+#app .btn-g{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
+#app .btn-s.on{background:var(--green-t);color:var(--green-d)}
+#app .uhead .ub>*{border-radius:var(--r);border-width:1.5px}
+#app .uhead .ub .mo2{border-radius:var(--r)}
