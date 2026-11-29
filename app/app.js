@@ -2275,7 +2275,7 @@ async function authRun(mode, { email, pw, nick }) {
       if (!dup.empty) return { msg: "このユーザーネームは既に使われています。別の名前にしてください。" };
       const cred = await A.createUserWithEmailAndPassword(auth, email, pw);
       await A.updateProfile(cred.user, { displayName: nick });
-      await setDoc(doc(db, "users", cred.user.uid), { nickname: nick, email, createdAt: serverTimestamp() });
+      await setDoc(doc(db, "users", cred.user.uid), { nickname: nick, email, src: isNativeApp() ? "ios" : "web", createdAt: serverTimestamp() });   // src＝どこから登録したか（管理ページの集計用）
       await setDoc(doc(db, "publicProfiles", cred.user.uid), { nickname: nick, createdAt: serverTimestamp() }, { merge: true });
       PROF[cred.user.uid] = { ...(PROF[cred.user.uid] || {}), nickname: nick };
       try { await A.sendEmailVerification(cred.user); } catch (e) {}

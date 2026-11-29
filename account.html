@@ -472,7 +472,7 @@ $("submitBtn").onclick = async () => {
       const cred = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(cred.user, { displayName: nickname });
       await setDoc(doc(db, "users", cred.user.uid), {
-        nickname, email, createdAt: serverTimestamp()
+        nickname, email, src: "web", createdAt: serverTimestamp()   // src＝どこから登録したか（管理ページの集計用）
       });
       await setDoc(doc(db, "publicProfiles", cred.user.uid), {
         nickname, createdAt: serverTimestamp()

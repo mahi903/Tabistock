@@ -247,7 +247,7 @@ function renderUser(d){
     <div class="u-avatar" ${av}>${avInner}</div>
     <div class="meta">
       <h3>${esc(nick)}</h3>
-      <p class="who">${dt ? '登録：'+dt : ''}</p>
+      <p class="who">${dt ? '登録：'+dt : ''}${uTag(d.id)}</p>
       <p class="lead">${esc(d.bio||'')}</p>
     </div>
     <div class="actions">
@@ -256,15 +256,37 @@ function renderUser(d){
   </div>`;
 }
 
+// 集計（/api/users：確認メールまで済んだか・どこから登録したか）。読めなかったときは一覧だけ出す
+let USTAT = null;
+const SRC_JP = { ios:"アプリ", web:"ウェブ" };
+function uTag(id){
+  const s = USTAT && USTAT.byUid[id]; if(!s) return '';
+  return `${s.v ? '' : '・<span style="color:#c2410c">メール未確認</span>'}${SRC_JP[s.src] ? '・'+SRC_JP[s.src]+'から登録' : ''}`;
+}
+function statBox(s, n){
+  const cell = (label, big, small) => `<div style="flex:1;min-width:120px;background:#fff;border:1.5px solid #1b2330;box-shadow:3px 3px 0 #1f6f5b;border-radius:4px;padding:12px 14px"><p style="margin:0;font-size:12px;color:#6c7787;font-weight:700">${label}</p><p style="margin:4px 0 0;font-size:24px;font-weight:900">${big}</p><p style="margin:2px 0 0;font-size:11.5px;color:#6c7787">${small}</p></div>`;
+  if(!s) return `<p class="sub" style="margin:0 0 14px">登録ユーザー：${n}人（くわしい集計は読み込めませんでした）</p>`;
+  return `<div style="display:flex;flex-wrap:wrap;gap:12px;margin:0 0 10px">
+    ${cell("登録アカウント", s.total+"人", "うちメール確認済み "+s.verified+"人")}
+    ${cell("今日の新規", s.today+"人", "うちメール確認済み "+s.todayV+"人")}
+    ${cell("7日間の新規", s.week+"人", "うちメール確認済み "+s.weekV+"人")}
+    ${cell("どこから登録", "アプリ "+s.src.ios+"・ウェブ "+s.src.web, "記録前（11/30より前）"+s.src.unknown+"人")}
+  </div><p class="sub" style="margin:0 0 14px">メール未確認の人は、まだログインできません。日付は日本時間。</p>`;
+}
 async function loadUsers(){
   $("list").innerHTML = '<div class="empty">読み込み中…</div>';
   try{
+    USTAT = null;
+    try{
+      const r = await fetch("/api/users", { headers: { Authorization: "Bearer " + await auth.currentUser.getIdToken() } });
+      if(r.ok) USTAT = await r.json();
+    }catch(e){ console.warn("集計の読み込みに失敗", e); }
     const snap = await getDocs(collection(db, "publicProfiles"));
     const docs = [];
     snap.forEach(s => docs.push({ id: s.id, ...s.data() }));
     docs.sort((a,b) => (b.createdAt?.seconds||0) - (a.createdAt?.seconds||0));
     if(!docs.length){ $("list").innerHTML = `<div class="empty">ユーザーがいません。</div>`; return; }
-    $("list").innerHTML = `<p class="sub" style="margin:0 0 14px">登録ユーザー：${docs.length}人</p>` + docs.map(renderUser).join("");
+    $("list").innerHTML = statBox(USTAT, docs.length) + docs.map(renderUser).join("");
   }catch(err){
     console.error(err);
     $("list").innerHTML = `<div class="empty">読み込みエラー：${esc(err.message||err)}</div>`;
