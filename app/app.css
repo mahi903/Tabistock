@@ -1725,3 +1725,13 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 #app .uhead .row img{box-shadow:0 4px 14px rgba(27,35,48,.22)}
 /* プロフィールの上のわき役ボタン（プロフィールを編集／保存した旅／メッセージ）は、タグと同じうすい線にする（黒い線だと、まわりから浮くため） */
 #app .uhead .ub .btn-g{background:#fff;box-shadow:inset 0 0 0 1px #d3ccbd}
+/* ---- 閲覧数（管理者だけ） ---- */
+.vst{padding:0 20px 40px}
+.vst-c{font-size:12px;line-height:1.8;color:var(--muted);margin:8px 0 10px}
+.vst-c b{color:var(--ink);font-size:14px}
+.vst-h{font-size:13px;font-weight:800;margin:22px 0 4px}
+.vst-r{position:relative;display:grid;grid-template-columns:1fr auto;column-gap:12px;align-items:baseline;padding:10px 0 12px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
+.vst-t{font-size:13.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vst-r b{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+.vst-r small{grid-column:1/-1;font-size:11px;color:var(--muted);margin-top:2px}
+.vst-r i{position:absolute;left:0;bottom:-1px;height:2px;background:var(--green)}

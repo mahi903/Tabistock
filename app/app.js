@@ -113,6 +113,22 @@ let aiLastTab = null;
 const ONB_KEY = "tabistock_onb", ONB_AUTO = false;
 let onbEl = null, onbChecked = false;
 const isNativeApp = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+// ---------- 閲覧数（どのページがどれくらい開かれているか）----------
+// 数だけを /api/view に送る（だれが開いたかは送らない）。同じページは、1日に1回だけ数える（開き直しで増えないように）。
+// 管理者（自分）が開いた分・圏外・投稿前のプレビューは数えない。結果は、マイページのメニュー「閲覧数（管理者）」で見る。
+let authReadyOk; const authReady = new Promise((ok) => (authReadyOk = ok));
+const VIEWED = new Set();
+async function countView(k) {
+  try {
+    if (!/^[agct]-[A-Za-z0-9_-]{1,60}$/.test(k) || navigator.onLine === false) return;
+    const key = k + "|" + new Date().toDateString();
+    if (VIEWED.has(key)) return;
+    VIEWED.add(key);
+    await authReady;
+    if (await isAdminMe()) return;
+    fetch("/api/view", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ k, p: isNativeApp() ? "ios" : "web" }) }).catch(() => {});
+  } catch (e) {}
+}
 function openOnboard() {
   if (onbEl) return;
   onbEl = document.createElement("div");
@@ -197,6 +213,7 @@ function go(k, opt = {}) {
   }
   const from = curTab;
   curTab = k; haptic();
+  countView("t-" + k);
   // 下のタブで別のページから来たときは、中のタブを最初（ホームは「おすすめ」、マイページは「旅程」）に戻す
   if (from !== k) {
     if (k === "home" && $("htabs") && !$("htabs").children[0].classList.contains("on")) homeTab(0);
@@ -411,6 +428,7 @@ function homeTab(i) {
   $("recPane").hidden = i !== 0; $("folPane").hidden = i !== 1; $("boardPane").hidden = i !== 2;
   if (i === 1) renderFeed();
   if (i === 2) renderBoard();
+  if (i) countView(i === 1 ? "t-follow" : "t-board");
 }
 $("home").addEventListener("scroll", () => {
   const h = $("htabs");
@@ -1038,6 +1056,7 @@ async function pageBoard(el, id) {
   const ps = el.querySelector(".ps");
   if (!d) { ps.innerHTML = '<p class="empty">記事が見つかりませんでした</p>'; return; }
   ps.innerHTML = boardArticleHtml(d);
+  if (d.status !== "draft") countView("g-" + id);
   if (!d.jiken && (await isAdminMe()) && !el.querySelector("[data-gedit]")) {
     el.querySelector(".bar2").insertAdjacentHTML("beforeend", '<button class="btn-s on" data-gedit>編集</button>');
     el.querySelector("[data-gedit]").onclick = async () => {
@@ -1107,7 +1126,7 @@ function pushPage(h) {
   if (kind === "a") pageArticle(el, arg);
   else if (kind === "g") pageBoard(el, arg);
   else if (kind === "ge") pageBoardEditor(el, arg);
-  else if (kind === "c") SD().then((M) => (arg === "new" ? M.pageSodanNew(el) : arg === "rules" ? M.pageRules(el) : M.pageSodan(el, arg)));
+  else if (kind === "c") SD().then((M) => { if (arg !== "new" && arg !== "rules") countView("c-" + arg); return M; }).then((M) => (arg === "new" ? M.pageSodanNew(el) : arg === "rules" ? M.pageRules(el) : M.pageSodan(el, arg)));
   else if (kind === "u") pageUser(el, arg);
   else if (kind === "dm" && !arg) pageInbox(el);
   else if (kind === "dm") pageThread(el, arg);
@@ -1119,6 +1138,7 @@ function pushPage(h) {
   else if (kind === "x" && arg === "saved") pageSaved(el);
   else if (kind === "x" && arg === "contact") pageContact(el);
   else if (kind === "x" && arg === "inbox") pageInbox2(el);
+  else if (kind === "x" && arg === "stats") pageStats(el);
   else if (kind === "x") pageBlocks(el);
   else if (kind === "n") pageNotify(el);
   else if (kind === "fare") { const entry = STACK[STACK.length - 1]; import("./fares.js?v=202611281516").then((M) => M.pageFares(el, { me, bar, haptic, loadLeaflet, all: () => ALL, thumb: thumbOf, rings: ringsOf, shapes: async () => (SHAPES = SHAPES || (await fetch("/country-shapes.json").then((r) => r.json()))) })).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("航空券の相場") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
@@ -1204,6 +1224,7 @@ async function pageArticle(el, id, opt = {}) {
   if (!d) { try { const s = await getDoc(doc(db, "articles", id)); if (s.exists()) { d = { id: s.id, ...s.data() }; BY[id] = d; } } catch (e) {} }
   if (!d) { el.innerHTML = bar("記事") + '<div class="ps under2"><p class="empty">記事が見つかりませんでした</p></div>'; return; }
   if (!opt.preview) cur = d;
+  if (!opt.preview && d.status === "published") countView("a-" + id);
   await loadProfiles([d.authorId, ...(d.coAuthorIds || []), ...(d.taggedIds || [])]);
   const mv = isDomestic(d) || !!d.notFromJapan;
   const imgs = (d.heroUrls && d.heroUrls.length ? d.heroUrls : [thumbOf(d)]).filter(Boolean);
@@ -1882,6 +1903,48 @@ async function pageInbox2(el) {
   };
   draw();
 }
+// ---------- 閲覧数（#x-stats・管理者だけ）：ページごとに、今日・7日間・合計を多い順に並べる ----------
+async function pageStats(el) {
+  el.innerHTML = bar("閲覧数") + '<div class="ps under2 nb"><div class="vst"><p class="loading">読み込み中…</p></div></div>';
+  const box = el.querySelector(".vst");
+  if (!(await isAdminMe())) { box.innerHTML = '<p class="fol-empty">管理者だけが見られます。</p>'; return; }
+  let data;
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const r = await fetch("/api/view", { headers: { authorization: "Bearer " + token } });
+    if (!r.ok) throw new Error("http " + r.status);
+    data = await r.json();
+  } catch (e) { console.error(e); box.innerHTML = '<p class="fol-empty">読み込めませんでした。通信を確認してください。</p>'; return; }
+  const boards = await loadBoards().catch(() => []);
+  // 直近7日（今日をふくむ）の日付
+  const t0 = new Date(data.today + "T00:00:00Z");
+  const week = Array.from({ length: 7 }, (_, i) => new Date(t0 - i * 864e5).toISOString().slice(0, 10));
+  const TAB_JP = { home: "ホーム", search: "探す", post: "投稿", sodan: "旅ひろば", ai: "AI相談", me: "マイページ", saved: "保存した旅", follow: "フォロー中", board: "旅の掲示板" };
+  const rows = data.items.map((v) => {
+    const kind = v.k[0], id = v.k.slice(2);
+    let title = id, href = "";
+    if (kind === "a") { const d = BY[id]; title = d ? (d.title || placeJp(d) || id) : "（公開されていない記事）"; href = "#a-" + id; }
+    if (kind === "g") { const d = boards.find((x) => x.id === id); title = d ? d.title : id; href = "#g-" + encodeURIComponent(id); }
+    if (kind === "c") { title = "質問 " + id.slice(0, 6); href = "#c-" + id; }
+    if (kind === "t") title = TAB_JP[id] || id;
+    return { ...v, kind, title, href, day: v.days[data.today] || 0, wk: week.reduce((s, x) => s + (v.days[x] || 0), 0) };
+  });
+  const SECS = [["g", "旅の掲示板"], ["a", "旅程記事"], ["t", "タブ"], ["c", "旅ひろばの質問"]];
+  let span = "wk";
+  const draw = () => {
+    const sum = (k) => rows.filter((r) => r.kind !== "t").reduce((s, r) => s + r[k], 0);
+    box.innerHTML = `<p class="vst-c">記事と質問が開かれた回数：今日 <b>${sum("day")}</b>・7日間 <b>${sum("wk")}</b>・合計 <b>${sum("n")}</b><br>同じページは1日1回まで。自分（管理者）が開いた分は入っていません。</p>
+      <div class="fbk-k fbx-f">${[["day", "今日"], ["wk", "7日間"], ["n", "合計"]].map(([k, l]) => `<button data-vs="${k}" class="${span === k ? "on" : ""}">${l}</button>`).join("")}</div>`
+      + (rows.length ? SECS.map(([k, name]) => {
+        const l = rows.filter((r) => r.kind === k && r[span] > 0).sort((a, b) => b[span] - a[span]);
+        if (!l.length) return "";
+        const max = l[0][span];
+        return `<h3 class="vst-h">${name}</h3>` + l.map((r) => `<${r.href ? `a href="${esc(r.href)}"` : "div"} class="vst-r"><span class="vst-t">${esc(r.title)}</span><b>${r[span]}</b><small>アプリ ${r.ios}・ウェブ ${r.web}</small><i style="width:${Math.max(2, Math.round((r[span] / max) * 100))}%"></i></${r.href ? "a" : "div"}>`).join("");
+      }).join("") || '<p class="fol-empty">この期間は、まだ開かれていません。</p>' : '<p class="fol-empty">まだ数えはじめたばかりです。</p>');
+    box.querySelectorAll("[data-vs]").forEach((b) => (b.onclick = () => { span = b.dataset.vs; haptic(); draw(); }));
+  };
+  draw();
+}
 function renderSaved() {
   const l = ALL.filter((d) => saved.has(d.id));
   $("savedList").innerHTML = l.length ? `<div class="cnt"><span><b>${l.length}件</b>保存中</span></div><div class="ogrid">${l.map(gridCard).join("")}</div>` : '<div class="empty">まだ保存した旅はありません<br>記事の保存ボタンで保存できます</div>';
@@ -2067,6 +2130,7 @@ function meMenu() {
     <a class="srow" href="/privacy.html" target="_blank">プライバシーポリシー</a>
     <a class="srow" href="#x-contact">お問い合わせ・ご要望</a>
     <a class="srow" href="#x-inbox" id="mmInbox" style="display:none">お問い合わせの受信箱（管理者）</a>
+    <a class="srow" href="#x-stats" id="mmStats" style="display:none">閲覧数（管理者）</a>
     <button class="srow" id="mmOnb" style="display:none">初回案内を見る（確認用・管理者）</button>
     <a class="srow" href="https://www.instagram.com/tabistock/" target="_blank" rel="noopener">Instagram</a>
     <p class="mlab">ACCOUNT</p>
@@ -2078,7 +2142,7 @@ function meMenu() {
   $("mmDel").onclick = deleteAccountSheet;
   $("mmPw").onclick = passwordSheet;
   $("mmPush").onclick = pushSheet;
-  isAdminMe().then((ok) => { const r = $("mmInbox"); if (r && ok) r.style.display = ""; const o = $("mmOnb"); if (o && ok) o.style.display = ""; });
+  isAdminMe().then((ok) => { const r = $("mmInbox"); if (r && ok) r.style.display = ""; const o = $("mmOnb"); if (o && ok) o.style.display = ""; const v = $("mmStats"); if (v && ok) v.style.display = ""; });
   $("mmOnb").onclick = () => { closeSheet(); openOnboard(); };
 }
 // パスワード変更（今のパスワードで本人確認 → 新しいパスワードに更新）。忘れた場合は再設定メールを送る
@@ -2529,7 +2593,8 @@ window.addEventListener("online", () => { if (BOARD_OFF && !$("boardPane").hidde
 
 onAuthStateChanged(auth, async (u) => {
   me = u ? u.uid : null;
-  ADMIN_ME = null; BOARDS = null;          // ログインし直したら、管理者かどうか・掲示板の記事を読み直す
+  ADMIN_ME = null; BOARDS = null;
+  authReadyOk();          // ログインし直したら、管理者かどうか・掲示板の記事を読み直す
   if (!$("boardPane").hidden) renderBoard();
   if (me) setTimeout(setupNativePush, 2500);   // iPhoneアプリ：通知の許可と宛先の登録（起動のロゴのあとに）
   if (!me) watchDmBadge();
@@ -2548,6 +2613,7 @@ onAuthStateChanged(auth, async (u) => {
 
 renderTab();
 loadAll().then(route).finally(hideSplash);
+countView("t-home");
 // 起動画面を閉じる：ロゴアニメーションが終わり、ホームの最初に見える写真（ピックアップと新着の先頭）を読み込み終えてから、ふわっと消す。
 // 通信が遅くても、起動から最大4.5秒で閉じる
 async function hideSplash() {

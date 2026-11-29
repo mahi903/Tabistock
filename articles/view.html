@@ -1747,6 +1747,19 @@ function initRouteMap(d){
       // 公開前でも本人/管理者はルール上読めるが、ここでは注意表示
       console.log("この記事はまだ公開（承認）されていません。status =", d.status);
     }
+    // 閲覧数：公開記事が開かれた回数だけを送る（だれが開いたかは送らない）。同じ記事は1日1回まで。管理者が開いた分は数えない。
+    if(d.status === "published" && /^[A-Za-z0-9_-]{1,60}$/.test(id)){
+      const un = onAuthStateChanged(auth, (user) => {
+        un();
+        try{
+          if(user && adminSet.has(user.uid)) return;
+          const vk = "tbs-v-" + id + "-" + new Date().toDateString();
+          if(sessionStorage.getItem(vk)) return;
+          sessionStorage.setItem(vk, "1");
+          fetch("/api/view", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ k: "a-" + id, p: "web" }) }).catch(() => {});
+        }catch(e){}
+      });
+    }
     // 執筆者（共同投稿なら全員）の公開プロフィール（アイコン・自己紹介・SNS）を反映
     const authorIds = [d.authorId, ...(Array.isArray(d.coAuthorIds) ? d.coAuthorIds : [])]
       .filter((u, i, arr) => u && arr.indexOf(u) === i);
