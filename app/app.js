@@ -10,9 +10,9 @@ import {
   cinfo, esc, para, yen, isDomestic, prefLabel, derivePrefs, pubSec, costTotalOf, fmtPeriod,
   STYLES, COST_ITEMS, DAYS_OPT, REGION_JP, REGION_EN, COUNTRY_LL, COUNTRY_ISO, COUNTRIES, PREF_GROUPS
 } from "../tabistock-render.js";
-import { ILL, BOARD_CATS, BOARD_GROUPS, groupOf, BOARD_SEED, JIKEN, normBoard } from "./board.js?v=202611290842";
-import { modelHtml, wireModels } from "./models.js?v=202611290842";
-import { attachTripReal } from "./real3d.js?v=202611290842";
+import { ILL, BOARD_CATS, BOARD_GROUPS, groupOf, BOARD_SEED, JIKEN, normBoard } from "./board.js?v=202611291050";
+import { modelHtml, wireModels } from "./models.js?v=202611291050";
+import { attachTripReal } from "./real3d.js?v=202611291050";
 
 const $ = (id) => document.getElementById(id);
 const I = {
@@ -106,12 +106,47 @@ function renderTab() {
 let aiLastTab = null;
 // アプリ（iPhone）では、下のタブを iOS 標準のタブバー（Liquid Glass）に任せる。
 // ネイティブ側に「tabbar」の窓口があるときだけ、Webのタブを隠して、選択中のタブと表示・非表示をネイティブへ伝える
+// ---------- 初回案内（iPhoneアプリで、ログインしていない人に、最初の1回だけ） ----------
+// 中身は onboard.html。ほかの画面の見た目とぶつからないように、枠（iframe）の中で動かす。
+// 見終わる・スキップすると、端末に印（tabistock_onb）を残して、次からは出さない。アプリを入れ直すと印が消えるので、また1回出る。
+// ONB_AUTO が false のあいだは自動では出ない（管理者だけが、マイページのメニューから確認できる）。
+const ONB_KEY = "tabistock_onb", ONB_AUTO = false;
+let onbEl = null, onbChecked = false;
+const isNativeApp = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+function openOnboard() {
+  if (onbEl) return;
+  onbEl = document.createElement("div");
+  onbEl.id = "onb";
+  onbEl.style.cssText = "position:fixed;inset:0;z-index:5000;background:#fbf9f4;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);box-sizing:border-box;opacity:0;transition:opacity .4s cubic-bezier(.3,.7,.3,1)";
+  onbEl.innerHTML = '<iframe src="./onboard.html?v=202611291050" title="Tabistockの使い方" style="display:block;width:100%;height:100%;border:0;background:#fbf9f4"></iframe>';
+  document.body.appendChild(onbEl);
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (onbEl) onbEl.style.opacity = "1"; }));
+  syncNativeTab();
+}
+function closeOnboard(kind) {
+  if (!onbEl) return;
+  try { localStorage.setItem(ONB_KEY, "1"); } catch (e) {}
+  const el = onbEl; onbEl = null;
+  if (kind === "signup") { try { sessionStorage.setItem("lg_mode", "signup"); } catch (e) {} location.hash = "#x-login"; }
+  el.style.opacity = "0"; setTimeout(() => el.remove(), 420);
+  syncNativeTab();
+}
+addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.tabistockOnb && onbEl) closeOnboard(e.data.tabistockOnb); });
+// 起動したとき：アプリで、ログインしていなくて、まだ見ていない人にだけ出す（起動のロゴが消えてから）
+function maybeOnboard() {
+  if (onbChecked) return; onbChecked = true;
+  let seen = true; try { seen = !!localStorage.getItem(ONB_KEY); } catch (e) {}
+  if (me) { try { localStorage.setItem(ONB_KEY, "1"); } catch (e) {} return; }   // ログイン済みの人には出さない（あとでログアウトしても出さない）
+  if (!ONB_AUTO || seen || !isNativeApp() || (location.hash && location.hash !== "#")) return;
+  const wait = () => { const sp = $("splash"); if (sp && !sp.hidden && !sp.classList.contains("out")) return setTimeout(wait, 150); if (!me) openOnboard(); };
+  wait();
+}
 const NTAB = () => !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tabbar);
 function syncNativeTab() {
   if (!NTAB()) return;
   document.documentElement.classList.add("ntab");
   const sp = $("splash");
-  const hidden = STACK.length > 0 || $("app").classList.contains("typing") || $("bs").classList.contains("show") || !!document.querySelector(".md-menu,.md-ov") || !!(sp && !sp.hidden && !sp.classList.contains("out"));   // 起動のロゴアニメーション中も隠す
+  const hidden = STACK.length > 0 || $("app").classList.contains("typing") || $("bs").classList.contains("show") || !!document.querySelector(".md-menu,.md-ov") || !!onbEl || !!(sp && !sp.hidden && !sp.classList.contains("out"));   // 起動のロゴアニメーション中も隠す
   try { window.webkit.messageHandlers.tabbar.postMessage({ tab: ({ saved: "me", sodan: "ai", ai: "search" })[curTab] || curTab, hidden }); } catch (e) {}
 }
 // 下シート（マイページのメニューなど）を開いているあいだは、ネイティブのタブを隠す（シートの下の項目に被らないように）
@@ -780,7 +815,7 @@ async function loadBoards() {
   // 管理者が開いたとき：記事・事件簿がまだ Firestore に1本もなければ、board.js の分を自動でコピーする（それぞれ最初の1回だけ）
   if (admin && list) {
     try {
-      const M = await import("./board-edit.js?v=202611290842");
+      const M = await import("./board-edit.js?v=202611291050");
       let n = 0;
       if (!list.some((d) => !d.jiken && !d.jikenHead)) n += await M.importSeed(me);
       if (!list.some((d) => d.jiken)) n += await M.importJiken(me);
@@ -1008,7 +1043,7 @@ async function pageBoard(el, id) {
     el.querySelector("[data-gedit]").onclick = async () => {
       // 自動のコピーに失敗していた（board.js の記事のまま）ときは、ここでもう一度コピーしてから編集する
       if (d._seed) {
-        try { const M = await import("./board-edit.js?v=202611290842"); await M.importSeed(me); BOARDS = null; renderBoard(); }
+        try { const M = await import("./board-edit.js?v=202611291050"); await M.importSeed(me); BOARDS = null; renderBoard(); }
         catch (e) { console.error(e); toast("記事を Firestore にコピーできませんでした"); return; }
       }
       location.hash = "#ge-" + encodeURIComponent(id);
@@ -1018,7 +1053,7 @@ async function pageBoard(el, id) {
 // 管理者の記事エディタ（app/board-edit.js）
 function pageBoardEditor(el, id) {
   const entry = STACK[STACK.length - 1];
-  import("./board-edit.js?v=202611290842").then((M) => M.pageBoardEdit(el, id, {
+  import("./board-edit.js?v=202611291050").then((M) => M.pageBoardEdit(el, id, {
     me: () => me, esc, toast, haptic, cat: boardCat,
     preview: (d) => boardArticleHtml(normBoard(d)),
     // 事件簿の「元の旅の記事」の候補（公開中の記事）
@@ -2032,6 +2067,7 @@ function meMenu() {
     <a class="srow" href="/privacy.html" target="_blank">プライバシーポリシー</a>
     <a class="srow" href="#x-contact">お問い合わせ・ご要望</a>
     <a class="srow" href="#x-inbox" id="mmInbox" style="display:none">お問い合わせの受信箱（管理者）</a>
+    <button class="srow" id="mmOnb" style="display:none">初回案内を見る（確認用・管理者）</button>
     <a class="srow" href="https://www.instagram.com/tabistock/" target="_blank" rel="noopener">Instagram</a>
     <p class="mlab">ACCOUNT</p>
     <button class="srow" id="mmOut">ログアウト</button>
@@ -2042,7 +2078,8 @@ function meMenu() {
   $("mmDel").onclick = deleteAccountSheet;
   $("mmPw").onclick = passwordSheet;
   $("mmPush").onclick = pushSheet;
-  isAdminMe().then((ok) => { const r = $("mmInbox"); if (r && ok) r.style.display = ""; });
+  isAdminMe().then((ok) => { const r = $("mmInbox"); if (r && ok) r.style.display = ""; const o = $("mmOnb"); if (o && ok) o.style.display = ""; });
+  $("mmOnb").onclick = () => { closeSheet(); openOnboard(); };
 }
 // パスワード変更（今のパスワードで本人確認 → 新しいパスワードに更新）。忘れた場合は再設定メールを送る
 function passwordSheet() {
@@ -2165,6 +2202,7 @@ function pageLogin(el) {
     msg("");
   };
   el.querySelectorAll("[data-lm]").forEach((b) => (b.onclick = () => { setMode(b.dataset.lm); haptic(); }));
+  try { if (sessionStorage.getItem("lg_mode") === "signup") { sessionStorage.removeItem("lg_mode"); setMode("signup"); } } catch (e) {}   // 初回案内の「新規登録」から来たときは、新規登録のタブで開く
   $$("lgGo").onclick = async () => {
     const email = $$("lgEmail").value.trim(), pw = $$("lgPw").value, nick = $$("lgNick").value.trim();
     if (!email || !pw) { msg("メールアドレスとパスワードを入力してください。"); return; }
@@ -2505,6 +2543,7 @@ onAuthStateChanged(auth, async (u) => {
   if (curTab === "me") renderMe();
   if (!$("folPane").hidden) renderFeed();
   if (curTab === "ai") { aiLoad(); aiRender(); }
+  maybeOnboard();
 });
 
 renderTab();

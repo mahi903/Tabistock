@@ -894,7 +894,8 @@ function draw(cv, M, S, view) {
   if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + "px"; }
   const g = cv.getContext("2d");
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.fillStyle = "#fbf6ee"; g.fillRect(0, 0, W, H);
+  const bare = !!cv.dataset.bare;   // 初回案内（onboard.html）用：背景なし・地名や図なしで、モデルだけを描く
+  if (bare) g.clearRect(0, 0, W, H); else { g.fillStyle = "#fbf6ee"; g.fillRect(0, 0, W, H); }
   g.lineJoin = "round"; g.lineCap = "round";
 
   const [SX, SY, SZ] = M.size, [CX, CY, CZ] = M.center;
@@ -1022,8 +1023,8 @@ function draw(cv, M, S, view) {
     }
     g.globalAlpha = 1;
   }
-  if (M.hud) M.hud(g, W, H, t, tagAt);
-  for (const lb of M.labels(t)) {
+  if (M.hud && !bare) M.hud(g, W, H, t, tagAt);
+  for (const lb of bare ? [] : M.labels(t)) {
     if (!lb) continue;
     const p = P(...lb.p);
     tagAt(lb.s, p[0], p[1], lb.c || INK, lb.size || 11, "center", lb.halo || "#fbf6ee");
@@ -1056,7 +1057,8 @@ export function initTerrain(root) {
   const settle = () => { clearTimeout(idle); idle = setTimeout(() => { if (!raf && !drag) { S = build(M, t, true); paint(); } }, 120); };
   const tick = () => {
     const dt = goal - t;
-    t = Math.abs(dt) < 0.004 ? goal : t + clamp(dt * 0.06, -0.03, 0.03);   // ゆっくり、同じくらいの速さで近づく
+    const sp = cv.dataset.bare ? 2.3 : 1;   // 初回案内では、少し速く動かす
+    t = Math.abs(dt) < 0.004 ? goal : t + clamp(dt * 0.06 * sp, -0.03 * sp, 0.03 * sp);   // ゆっくり、同じくらいの速さで近づく
     S = build(M, t, t === goal); paint();
     raf = t !== goal ? requestAnimationFrame(tick) : 0;
   };

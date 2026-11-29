@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tabistock</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Manrope:wght@700;800&family=Noto+Sans+JP:wght@400;500;700;900&family=Shippori+Mincho:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* 初回の案内：上に「動く見本」、下に一言。1枚に機能を1つ。動きはその画面に来たときに始まる */
+  --ink:#1b2330; --green:#1f6f5b; --green-d:#175243; --tint:#eef5f1; --bg:#fbf9f4; --line:#e2dccf; --muted:#6c7787; --terra:#e2683b;
+  --r:4px; --fast:.18s; --slow:.4s; --ease:cubic-bezier(.3,.7,.3,1);
+  --jp:"Noto Sans JP","Hiragino Kaku Gothic ProN",system-ui,sans-serif; --num:Manrope,"Noto Sans JP",sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#e6e0d4}
+body{font-family:var(--jp);color:var(--ink);-webkit-font-smoothing:antialiased;display:flex;align-items:center;justify-content:center}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border-radius:var(--r)}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+#phone{position:relative;width:100%;height:100%;background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
+@media (min-width:600px) and (min-height:700px){#phone{width:390px;height:min(820px,calc(100% - 40px));border:1.5px solid var(--ink);box-shadow:6px 6px 0 var(--green)}}
+
+.top{flex:none;display:flex;align-items:center;justify-content:space-between;height:48px;padding:0 8px 0 20px}
+.bars{display:flex;gap:5px}
+.bars i{width:20px;height:3px;background:var(--line);transition:background var(--slow)}
+.bars i.on{background:var(--ink)}
+.skip{height:40px;padding:0 12px;font-size:13px;font-weight:700;color:var(--muted)}
+.track{flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain}
+.track::-webkit-scrollbar{display:none}
+.slide{flex:none;width:100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;overflow:hidden}
+.stage{position:relative;flex:1;min-height:0;overflow:hidden}
+.cap{flex:none;order:-1;padding:4px 24px 12px;min-height:96px}
+.cap img{display:block;height:20px;width:auto}
+.cap small{font:800 11px/1 var(--num);letter-spacing:.12em;color:var(--green)}
+.cap h2{font-size:21px;font-weight:900;line-height:1.4;margin-top:7px}
+.cap h2:first-letter{margin-left:0}
+.cap p{font-size:13px;line-height:1.7;color:#3d4654;margin-top:5px}
+.foot{flex:none;padding:8px 24px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}
+.btn{height:50px;width:100%;font-size:15px;font-weight:700;border:1.5px solid var(--ink);background:#fff;transition:transform var(--fast) var(--ease),background var(--fast)}
+.btn.pri{background:var(--green);border-color:var(--green);color:#fff}
+.btn:active{transform:scale(.97)}
+.btn.quiet{border-color:#d3ccbd}
+#b2[hidden]{display:none}
+
+/* 旅カード（アプリのカードと同じ作り） */
+.oc{position:relative;display:block;overflow:hidden;border-radius:var(--r);background:#9aa center/cover;color:#fff;flex:none}
+.oc::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 42%,rgba(10,16,24,.82))}
+.oc .t{position:absolute;left:10px;right:10px;bottom:10px;z-index:1}
+.oc em{display:block;font:800 9.5px/1.2 var(--num);font-style:normal;letter-spacing:.04em;color:#8fd9bd}
+.oc b{display:block;font-size:13px;font-weight:900;line-height:1.38;margin-top:3px}
+.oc small{display:block;font-size:10px;opacity:.9;margin-top:5px}
+.g1{background-image:linear-gradient(180deg,#8fc1ea 0 52%,#e9f1f4 52% 58%,#3f7d55 58%)}
+.g2{background-image:linear-gradient(180deg,#0d1322 0 46%,#d9a441 46% 60%,#161b2b 60%)}
+.g3{background-image:linear-gradient(180deg,#7fb0de 0 44%,#b6432e 44% 62%,#d8c9a8 62%)}
+.g4{background-image:linear-gradient(180deg,#c9dcea 0 40%,#5b7fa6 40% 70%,#2c4a66 70%)}
+.g5{background-image:linear-gradient(180deg,#a9d0ee 0 50%,#c8b98a 50% 62%,#8d9a56 62%)}
+
+/* ① 流れる旅カード */
+.mq{position:absolute;left:0;right:0;display:flex}
+.mq{height:31.6%}.mq.a{top:.6%}.mq.b{top:34.2%}.mq.c{top:67.8%}
+.mqt{display:flex;gap:12px;padding-right:12px;height:100%;animation:mq 34s linear infinite}
+.mq.b .mqt{animation-direction:reverse;animation-duration:40s}
+.mq.c .mqt{animation-duration:46s}
+.mq .oc{width:138px;height:calc((100vh - 0px)*0);min-height:0}
+.s1 .oc{height:calc(100% - 6px);aspect-ratio:150/200;border:1.5px solid var(--ink);box-shadow:3px 3px 0 var(--green)}
+.s1 .oc b{font-size:12.5px}.s1 .oc em{font-size:9px}.s1 .oc small{font-size:10px}.s1 .oc .t{left:9px;right:9px;bottom:9px}
+@keyframes mq{to{transform:translateX(-50%)}}
+.slide:not(.in) .mqt{animation-play-state:paused}
+
+/* ② 記事がひらく */
+.art{position:absolute;inset:0;background:var(--bg);clip-path:inset(20% 31% 24% 31% round 4px);transition:clip-path .9s var(--ease)}
+.in .art{clip-path:inset(0 0 0 0 round 0)}
+.art .hero{height:30%;background:#9aa center 40%/cover;position:relative}
+.art .hero .t{position:absolute;left:14%;right:14%;bottom:12%;color:#fff;transition:opacity .4s;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.in .art .hero .t{opacity:0}
+.art .bd{padding:14px 22px 0}
+.art .bd>*{opacity:0;transform:translateY(8px);transition:opacity .5s var(--ease),transform .5s var(--ease)}
+.art .bd>.on{opacity:1;transform:none}
+.tags{font-size:11px;font-weight:700;color:var(--green)}
+.art h3{font-size:20px;font-weight:900;margin-top:6px}
+.costrow{display:flex;align-items:baseline;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1.5px solid var(--ink);font-size:12.5px;font-weight:700}
+.costrow strong{font:800 26px/1 var(--num)}
+.cbar{display:flex;height:7px;margin-top:8px;transform-origin:0 50%}
+.cbar i{display:block;height:100%}
+.art .bd>.cbar{transform:scaleX(0);opacity:1;transition:transform 1s var(--ease)}
+.art .bd>.cbar.on{transform:none}
+.day{position:relative;display:grid;grid-template-columns:36px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;font-weight:700}
+.day i{width:36px;height:36px;border:1.5px solid var(--green);border-radius:var(--r);display:grid;place-items:center;font:800 13px/1 var(--num);font-style:normal;color:var(--green)}
+.day small{display:block;font:800 10px/1.3 var(--num);color:var(--terra)}
+.day span{color:var(--muted);font-size:17px;font-weight:400;transition:transform var(--slow) var(--ease)}
+.day.open span{transform:rotate(45deg)}
+.day .tap{position:absolute;right:-9px;top:50%;width:36px;height:36px;margin-top:-18px;border-radius:50%;background:rgba(31,111,91,.28);transform:scale(0);opacity:0}
+.day .tap.go{animation:tap .7s var(--ease)}
+@keyframes tap{0%{transform:scale(.3);opacity:1}100%{transform:scale(1.5);opacity:0}}
+.dbody{display:grid;grid-template-rows:0fr;transition:grid-template-rows .6s var(--ease)}
+.dbody.open{grid-template-rows:1fr}
+.dbody>div{overflow:hidden;min-height:0}
+.dbody p{font-size:12px;line-height:1.7;color:#3d4654;padding:8px 0 0;display:grid;grid-template-columns:74px 1fr;gap:10px;align-items:start}
+.dbody img{width:74px;height:56px;object-fit:cover;border-radius:var(--r);display:block}
+
+/* ③ 探す：たくさんの旅が、条件をのせるたびに減っていく */
+.pad{position:absolute;inset:0;padding:10px 20px 0}
+.f3{display:flex;flex-direction:column}
+.big{display:flex;align-items:baseline;gap:8px}
+.big b{font:800 54px/1 var(--num);letter-spacing:-.02em;min-width:1.2em}
+.big span{font-size:14px;font-weight:700;color:var(--muted)}
+.conds{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.cond{padding:8px 12px 9px;border:1.5px solid var(--ink);border-radius:var(--r);background:#fff;opacity:0;transform:translateY(-18px) rotate(-5deg) scale(.8);transition:opacity .2s,transform .5s cubic-bezier(.2,1.5,.4,1),background var(--slow),color var(--slow),box-shadow var(--slow)}
+.cond.on{opacity:1;transform:none;box-shadow:3px 3px 0 var(--green)}
+.cond.done{background:var(--green);color:#fff;border-color:var(--green);box-shadow:none}
+.cond small{display:block;font-size:10px;font-weight:700;opacity:.65}
+.cond b{display:block;font-size:14.5px;font-weight:900;margin-top:1px}
+.pool{position:relative;flex:1;min-height:0;margin-top:14px}
+.tiles{display:grid;grid-template-columns:repeat(9,1fr);gap:5px;transition:opacity .5s}
+.tiles i{display:block;aspect-ratio:3/4;border-radius:2px;transition:transform .6s var(--ease),opacity .5s}
+.tiles i.out{transform:translateY(26px) scale(.2) rotate(18deg);opacity:0}
+.tiles.gone{opacity:0}
+.res{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.res .oc{height:150px;opacity:0;transform:scale(.5);transition:opacity .3s,transform .55s cubic-bezier(.2,1.4,.4,1)}
+.res .oc.on{opacity:1;transform:none}
+.res .oc b{font-size:11px}.res .oc em{font-size:8px}.res .oc small{font-size:9px}.res .oc .t{left:8px;right:8px;bottom:8px}
+.res .oc:first-child.on{box-shadow:4px 4px 0 var(--green);outline:1.5px solid var(--ink)}
+
+/* ④ 旅ひろば */
+.hh{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:900;padding-bottom:9px;border-bottom:1.5px solid var(--ink)}
+.hh svg{width:20px;height:20px;fill:none;stroke:var(--green);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+.post{display:grid;grid-template-columns:34px 1fr;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);opacity:0;transform:translateY(16px) scale(.86);transform-origin:20px 20px;transition:opacity .25s,transform .5s cubic-bezier(.2,1.6,.4,1)}
+.post .av{transform:scale(0) rotate(-30deg);transition:transform .45s cubic-bezier(.2,1.8,.4,1) .08s}
+.post.on .av{transform:none}
+.post .lk{opacity:0;transform:translateX(-10px) scale(.9);transition:opacity .25s .3s,transform .45s cubic-bezier(.2,1.6,.4,1) .3s}
+.post.on .lk{opacity:1;transform:none}
+.hrt{position:relative;transition:color var(--fast)}
+.hrt.on{color:var(--terra);animation:hpop .5s cubic-bezier(.2,1.6,.4,1)}
+.hrt.on::after{content:'♥';position:absolute;left:0;top:0;color:var(--terra);animation:hfly .8s ease-out forwards}
+@keyframes hpop{0%{transform:scale(1)}40%{transform:scale(1.7)}100%{transform:scale(1)}}
+@keyframes hfly{0%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-26px) scale(1.8)}}
+.post .nm em.ok{animation:stamp .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes stamp{0%{transform:scale(2) rotate(-10deg);opacity:0}100%{transform:none;opacity:1}}
+.post.on{opacity:1;transform:none}
+.post.re{margin-left:22px}
+.av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:800 13px/1 var(--num);color:#fff;background:var(--terra)}
+.av.m{background:var(--green)}.av.h{background:#5b7fa6}
+.post .nm{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:900}
+.post .nm em{font-style:normal;font-size:10px;font-weight:700;padding:1px 6px;border:1px solid var(--green);color:var(--green-d);border-radius:var(--r);margin-left:auto;transition:background var(--slow),color var(--slow)}
+.post .nm em.ok{background:var(--green);color:#fff}
+.post p{font-size:13px;line-height:1.6;margin-top:3px}
+.post .lk{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:5px 9px;border:1px solid #d3ccbd;border-radius:var(--r);background:#fff;font-size:11.5px;font-weight:700}
+.post .lk i{width:22px;height:22px;border-radius:2px;background:#0f1422 center/cover;display:block}
+.post .mt{display:flex;gap:14px;margin-top:6px;font:700 11px/1 var(--num);color:var(--muted)}
+.typing{display:flex;gap:4px;margin:10px 0 0 66px;height:18px;align-items:center;opacity:0;transition:opacity .3s}
+.typing.on{opacity:1}
+.typing i{width:6px;height:6px;border-radius:50%;background:#b9b3a8;animation:ty 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes ty{0%,60%,100%{transform:none;opacity:.5}30%{transform:translateY(-4px);opacity:1}}
+
+/* ⑤ 旅の掲示板：絵を円にならべる → 記事のかけらが飛び出す → 立体の地形をスライダーで動かす */
+.p5{padding:0}
+.ring{position:absolute;left:50%;top:46%;width:0;height:0}
+.ring>b{position:absolute;left:-80px;width:160px;top:-20px;text-align:center;font-size:23px;font-weight:900;line-height:40px;transition:opacity .25s,transform .4s var(--ease)}
+.ring.up>b{opacity:0;transform:scale(.6)}
+.ring .ic{position:absolute;left:-42px;top:-42px;width:84px;height:84px;border:1.5px solid var(--ink);border-radius:var(--r);background:#fff;box-shadow:4px 4px 0 var(--green);display:grid;place-items:center;opacity:0;transform:translate(var(--x),var(--y)) scale(.3) rotate(-20deg);transition:opacity .2s,transform .5s cubic-bezier(.2,1.5,.4,1),background var(--slow)}
+.ring .ic.on{opacity:1;transform:translate(var(--x),var(--y))}
+.ring .ic.hot{background:var(--tint)}
+.ring.up .ic{opacity:0;transform:translate(0,0) scale(.2) rotate(40deg);transition:opacity .35s .15s,transform .55s var(--ease)}
+.ring.up .ic.keep{opacity:1;background:var(--tint);transform:translate(0,var(--up)) scale(.62);transition:transform .7s var(--ease)}
+.say5{position:absolute;left:0;right:0;top:92px;text-align:center;font-size:18px;font-weight:900;opacity:0;transform:translateY(10px) scale(.9);transition:opacity .3s,transform .5s cubic-bezier(.2,1.5,.4,1)}
+.say5.on{opacity:1;transform:none}
+.say5 mark{background:linear-gradient(transparent 50%,rgba(226,104,59,.8) 50%);color:inherit}
+.ring .ic svg{width:44px;height:44px;fill:none;stroke:var(--ink);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ring svg .f{fill:var(--green);stroke:none}.ring svg .o{fill:var(--terra);stroke:none}
+.geo{position:absolute;inset:-96px 0 0;display:flex;flex-direction:column;justify-content:center;opacity:0;transform:scale(.6);transition:opacity .4s,transform .7s cubic-bezier(.2,1.3,.4,1)}
+.geo.on{opacity:1;transform:none}
+.geo .bfig{margin:0}
+.geo .mdl-h,.geo .mdl-hint,.geo .mdl-sl,.geo .mdl-res{display:none}
+.geo .where{text-align:center;font-size:13px;font-weight:700;letter-spacing:.06em;margin-top:-40px}
+.geo .where::before{content:'';display:inline-block;width:7px;height:7px;background:var(--green);margin-right:7px;vertical-align:1px}
+.geo canvas{display:block;width:100%;touch-action:pan-y}
+.geo .mdl-res{text-align:center;margin-top:2px;min-height:1.6em}
+.geo .mdl-res span{display:inline-block;font-size:16px;font-weight:900;animation:say .45s cubic-bezier(.2,1.5,.4,1)}
+@keyframes say{0%{opacity:0;transform:translateY(8px) scale(.9)}100%{opacity:1;transform:none}}
+
+/* ⑥ 投稿 → パスポート */
+.form{position:absolute;left:24px;right:24px;top:4%;transition:opacity .5s .2s}
+.form.gone{opacity:0}
+.form label{display:block;font-size:11px;font-weight:700;color:var(--muted);margin-top:12px}
+.form .inp{height:42px;border-bottom:1.5px solid var(--ink);display:flex;align-items:center;font-size:15px;font-weight:700}
+.form .inp i{width:1.5px;height:18px;background:var(--green);margin-left:1px;animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.form .btn{margin-top:14px;height:46px;opacity:.35;transition:opacity var(--slow),transform var(--fast),background var(--fast)}
+.form .btn.ready{opacity:1}
+.draft{border:1.5px solid var(--ink);border-radius:var(--r);background:#fff;box-shadow:4px 4px 0 var(--green);padding:12px;opacity:0;transform:translateY(24px) rotate(-3deg) scale(.85);transition:opacity .25s,transform .55s cubic-bezier(.2,1.5,.4,1)}
+.draft.on{opacity:1;transform:none}
+.dph{aspect-ratio:16/9;background:#9aa center/cover;border-radius:2px;transform:scale(.4) rotate(8deg);opacity:0;transition:opacity .2s,transform .5s cubic-bezier(.2,1.6,.4,1)}
+.dph.on{opacity:1;transform:none}
+.dch{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.dch b{padding:4px 9px;border:1.5px solid var(--ink);border-radius:var(--r);font-size:12px;font-weight:800;opacity:0;transform:scale(.3) rotate(-12deg);transition:opacity .2s,transform .45s cubic-bezier(.2,1.8,.4,1)}
+.dch b.on{opacity:1;transform:none}
+.dch b.yen{font-family:var(--num);background:var(--green);border-color:var(--green);color:#fff}
+.dcm{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.dcm small{font-size:11px;font-weight:700;color:var(--muted)}
+.dcm p{min-height:3.3em;font-size:15px;font-weight:700;line-height:1.65;margin-top:3px}
+.dcm p i{display:inline-block;width:1.5px;height:17px;background:var(--green);margin-left:2px;vertical-align:-3px;animation:bl 1s steps(1) infinite}
+.form .btn{position:relative}
+.form .btn .tap{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px;border-radius:50%;background:rgba(255,255,255,.45);transform:scale(0);opacity:0}
+.form .btn.push .tap{animation:tap .5s ease-out}
+.form.gone .draft{transform:translateY(120px) scale(.3) rotate(8deg);opacity:0;transition:opacity .4s .15s,transform .6s cubic-bezier(.5,0,.8,.4)}
+.form .btn.push{transform:scale(.96);background:var(--green-d)}
+#pphost{position:absolute;inset:0;--sb:0px;--muted:#6b7480;opacity:0;pointer-events:none;transition:opacity .4s}
+#pphost.on{opacity:1}
+#pphost .ppw{height:100%;min-height:0;padding:0!important;justify-content:center}
+#pphost .pp-stage{padding:0}
+#pphost .pp-strip,#pphost .pp .hint,#pphost .ppbar0{display:none!important}
+#pphost a{pointer-events:none}
+
+/* ⑦ 登録・ログインの入口（入力はここではしない。ボタンで、アプリの登録・ログインの画面へ進む） */
+.login{pointer-events:none;position:absolute;inset:0;padding:0 24px 24px;display:flex;flex-direction:column;justify-content:center}
+.llogo{display:block;height:34px;width:auto;margin:0 auto 26px;align-self:center}
+.cap.c7{min-height:0;padding-bottom:6px}
+.ltabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}
+.ltabs b{padding:10px 0;text-align:center;font-size:14px;font-weight:700;color:var(--muted)}
+.ltabs b.on{color:var(--ink);box-shadow:inset 0 -2px 0 var(--ink)}
+.lf{margin-top:15px;border-bottom:1.5px solid var(--ink);padding-bottom:9px}
+.lf small{display:block;font-size:11px;font-weight:700;color:var(--muted)}
+.lf p{font-size:16px;color:#a3aab4;margin-top:8px}
+.lnote{font-size:12.5px;line-height:1.75;color:#3d4654;margin-top:18px}
+.foot small{display:none;text-align:center;font-size:11.5px;line-height:1.6;color:var(--muted)}
+.foot.last small{display:block}
+
+#done{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;opacity:0;pointer-events:none;transition:opacity var(--slow)}
+#done.on{opacity:1;pointer-events:auto}
+#done p{font-size:14px;line-height:1.8;color:#3d4654}
+#done b{font-size:17px;font-weight:900}
+#done .btn{max-width:240px;height:44px;font-size:13.5px}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main id="phone">
+  <div class="top"><div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><button class="skip" id="skip" type="button">スキップ</button></div>
+
+  <div class="track" id="track">
+    <!-- ① -->
+    <section class="slide s1" aria-label="1：旅が集まる"><div class="stage">
+      <div class="mq a"><div class="mqt" id="mq1"></div></div>
+      <div class="mq b"><div class="mqt" id="mq2"></div></div>
+      <div class="mq c"><div class="mqt" id="mq3"></div></div>
+    </div><div class="cap"><img src="../images/wordmark.png" alt="Tabistock"><h2>若者のリアルな旅を、<br>一つの場所に。</h2></div></section>
+
+    <!-- ② -->
+    <section class="slide" aria-label="2：記事の中身"><div class="stage" data-seq="art">
+      <div class="art"><div class="hero" style="background-image:url(./onb/lake.jpg?v=202611291050)"><div class="t"><em style="font:800 9px/1 var(--num);font-style:normal;color:#8fd9bd">KAZAKHSTAN・KYRGYZSTAN</em><b style="display:block;font-size:12px;font-weight:900;margin-top:3px">中央アジア2週間</b></div></div>
+      <div class="bd">
+        <p class="tags">カザフスタン・キルギス　2週間　友達旅　バックパッカー</p>
+        <h3>中央アジア2週間</h3>
+        <div class="costrow"><span>この旅にかかった費用</span><strong>¥<span id="cost">0</span></strong></div>
+        <div class="cbar"><i style="width:53%;background:#1f6f5b"></i><i style="width:14%;background:#e2683b"></i><i style="width:12%;background:#4f9c84"></i><i style="width:9%;background:#f0a384"></i><i style="width:12%;background:#9cc4b4"></i></div>
+        <div class="day" style="margin-top:8px"><i>5</i><div><small>DAY 5</small>アラコル峠へ</div><span>＋</span></div>
+        <div><div class="day" id="d9"><i>9</i><div><small>DAY 9</small>Big Almaty Lakeとロシア式サウナ</div><span>＋</span><u class="tap" id="tap"></u></div>
+          <div class="dbody" id="d9b"><div><p><img src="./onb/pipe.jpg?v=202611291050" alt="">湖から水を引くパイプの上を登っていくと、その先にターコイズブルーの湖。</p></div></div></div>
+        <div class="day"><i>11</i><div><small>DAY 11</small>17時間のツアーに参加</div><span>＋</span></div>
+      </div></div>
+    </div><div class="cap"><small>記事</small><h2>リアルな旅程や費用を参考に。</h2></div></section>
+
+    <!-- ③ -->
+    <section class="slide" aria-label="3：探す"><div class="stage" data-seq="find"><div class="pad f3">
+      <div class="big"><b id="cnt">43</b><span>件の旅から</span></div>
+      <div class="conds"><div class="cond"><small>国・地域</small><b>ヨーロッパ</b></div><div class="cond"><small>予算</small><b>〜35万円</b></div><div class="cond"><small>日数</small><b>2週間</b></div><div class="cond"><small>スタイル</small><b>友達旅</b></div></div>
+      <div class="pool"><div class="tiles" id="tiles"></div><div class="res" id="res"></div></div>
+    </div></div><div class="cap"><small>探す</small><h2>国・予算・日数・旅のスタイルで<br>自分好みの旅を検索</h2></div></section>
+
+    <!-- ④ -->
+    <section class="slide" aria-label="4：旅ひろば"><div class="stage" data-seq="talk"><div class="pad">
+      <div class="post"><div class="av h">K</div><div><div class="nm">KENTO<em id="st">未解決</em></div><p>初めてのヨーロッパ周遊です。都市間の移動は、電車とバスのどちらがおすすめですか？</p><div class="mt"><span>1分前</span><span class="hrt" id="hr"><i id="hi" style="font-style:normal">♡</i> <b id="lk">0</b></span><span>返信 <b id="rc">0</b></span></div></div></div>
+      <div class="typing" id="ty"><i></i><i></i><i></i></div>
+      <div class="post re"><div class="av m">m</div><div><div class="nm">mahiro</div><p>自分はほぼバスでした。ウィーンからブラチスラバは1時間ほど。DAY 9に書いています。</p><span class="lk"><i class="g2"></i>中央ヨーロッパ周遊旅行 ›</span></div></div>
+      <div class="post re"><div class="av h">K</div><div><div class="nm">KENTO</div><p>ありがとうございます！記事も読んでみます。</p></div></div>
+    </div></div><div class="cap"><small>旅ひろば</small><h2>「旅ひろば」でリアルタイム相談</h2></div></section>
+
+    <!-- ⑤ -->
+    <section class="slide" aria-label="5：旅の掲示板"><div class="stage" data-seq="board"><div class="pad p5">
+      <div class="ring" id="ring"><b id="rc5"></b></div>
+      <p class="say5" id="say5"><mark>3Dモデル</mark>で、観光地を深掘り。</p>
+      <div class="geo" id="geo"></div>
+    </div></div><div class="cap"><small>旅の掲示板</small><h2>「旅の掲示板」で事前準備</h2></div></section>
+
+    <!-- ⑥ -->
+    <section class="slide" aria-label="6：投稿とパスポート"><div class="stage" data-seq="pass">
+      <div class="form" id="form">
+        <div class="draft"><div class="dph" style="background-image:url(./onb/lake.jpg?v=202611291050)"></div>
+          <div class="dch"><b>カザフスタン・キルギス</b><b>13日間</b><b class="yen">¥166,810</b></div>
+          <div class="dcm"><small>投稿者コメント</small><p><span id="cm"></span><i></i></p></div>
+        </div>
+        <button class="btn pri" id="pb" type="button" tabindex="-1">投稿する<span class="tap"></span></button>
+      </div>
+      <div id="pphost"></div>
+    </div><div class="cap"><small>投稿・パスポート</small><h2>自分の旅も、記録して共有</h2></div></section>
+
+    <!-- ⑦ -->
+    <section class="slide" aria-label="7：ログイン"><div class="stage"><div class="login">
+      <img class="llogo" src="../images/wordmark.png" alt="Tabistock">
+      <div class="ltabs"><b class="on">新規登録</b><b>ログイン</b></div>
+      <div class="lf"><small>ユーザーネーム</small><p>旅する名前</p></div>
+      <div class="lf"><small>メールアドレス</small><p>you@example.com</p></div>
+      <div class="lf"><small>パスワード</small><p>6文字以上</p></div>
+      <p class="lnote">登録すると、旅の保存・旅ひろばでの質問・投稿・パスポートが使えます。</p>
+    </div></div></section>
+  </div>
+
+  <div class="foot" id="foot"><button class="btn pri" id="b1" type="button">次へ</button><small>見る・探す・掲示板を読むのは、ログインなしでも使えます。</small><button class="btn quiet" id="b2" type="button" hidden>ログインせずに使う</button></div>
+  <div id="done" aria-live="polite"><b id="dt"></b><p id="dp"></p><button class="btn" id="again" type="button">最初からもう一度見る</button></div>
+</main>
+
+<script type="module">
+// 初回案内（iPhoneアプリで、ログインしていない人に最初の1回だけ出す）。app.js が枠（iframe）の中にこのページを開く。
+// 試作（Claudeで作った「はじめての案内」）をもとに組み立てたページ。写真は app/onb/ にある。
+import { terrainHtml, initTerrain } from "./terrain3d.js?v=202611291050";
+import { pagePassport } from "./passport.js?v=202611281516";
+window.__T3D = { terrainHtml, initTerrain };
+window.__PP = { pagePassport };
+</script>
+<script>
+window.__PPWAIT = 3100;   // パスポートが下から出てきて落ち着くまで待ってから、めくる
+window.__ONB = (kind) => { try { parent.postMessage({ tabistockOnb: kind || "guest" }, location.origin); } catch (e) {} };
+</script>
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const P2 = $('.art .hero').style.backgroundImage;
+// 旅カード：mahiro がいま公開している13本の記事（題名・国・写真はアプリのもの）
+const PH = {"t_6F3XPkdRSrfKPuXCqn8C": "./onb/t00.jpg?v=202611291050", "t_CnSBqXjDmd5zLDuwmaN4": "./onb/t01.jpg?v=202611291050", "t_Gux1TkXLVpGtsnHmWebd": "./onb/t02.jpg?v=202611291050", "t_LG9lbv5eospKfkeckg1y": "./onb/t03.jpg?v=202611291050", "h0_LG9lbv5eospKfkeckg1y": "./onb/h030.jpg?v=202611291050", "h1_LG9lbv5eospKfkeckg1y": "./onb/h031.jpg?v=202611291050", "h2_LG9lbv5eospKfkeckg1y": "./onb/h032.jpg?v=202611291050", "t_SpxLnZdAIeSVKcSRzkF2": "./onb/t04.jpg?v=202611291050", "t_TOswXYaiWuTZ68sLPVZp": "./onb/t05.jpg?v=202611291050", "t_bCZPDZsabp1g37tV9P9T": "./onb/t06.jpg?v=202611291050", "t_emDKD3CvcUtTzEAbZzyQ": "./onb/t07.jpg?v=202611291050", "t_jvGhTAn9ogibcKPDw327": "./onb/t08.jpg?v=202611291050", "h0_jvGhTAn9ogibcKPDw327": "./onb/h080.jpg?v=202611291050", "h1_jvGhTAn9ogibcKPDw327": "./onb/h081.jpg?v=202611291050", "h2_jvGhTAn9ogibcKPDw327": "./onb/h082.jpg?v=202611291050", "t_jvWX1zA2Lo54sqFEQONe": "./onb/t09.jpg?v=202611291050", "t_kmaUYEjS6e4W3cMlq6GN": "./onb/t10.jpg?v=202611291050", "t_sPsnH0I20bDtXSp2sTqP": "./onb/t11.jpg?v=202611291050", "h0_sPsnH0I20bDtXSp2sTqP": "./onb/h110.jpg?v=202611291050", "h1_sPsnH0I20bDtXSp2sTqP": "./onb/h111.jpg?v=202611291050", "h2_sPsnH0I20bDtXSp2sTqP": "./onb/h112.jpg?v=202611291050", "t_u55Q8DJki6P1K8ehSwQu": "./onb/t12.jpg?v=202611291050", "prof": "./onb/me.jpg?v=202611291050"}, ARTS = [{"id": "6F3XPkdRSrfKPuXCqn8C", "title": "モンゴル5泊6日｜大学生ひとり旅", "dateStart": "2025-03-30", "dateEnd": "2025-04-06", "countries": ["mongolia"], "styles": ["solo", "nature", "local"], "len": "6日間"}, {"id": "CnSBqXjDmd5zLDuwmaN4", "title": "初北京上陸！ノープラントランジット", "countries": ["china"], "styles": ["transit"], "type": "transit", "len": "乗り継ぎ"}, {"id": "Gux1TkXLVpGtsnHmWebd", "title": "上海11時間乗り換えプチ観光", "countries": ["china"], "styles": ["transit"], "type": "transit", "len": "乗り継ぎ"}, {"id": "LG9lbv5eospKfkeckg1y", "title": "中央ヨーロッパ周遊旅行", "dateStart": "2025-09-10", "dateEnd": "2025-09-25", "countries": ["croatia", "austria", "hungary", "slovakia"], "styles": ["friends", "nature", "city", "round-trip"], "len": "2週間", "heroes": 3}, {"id": "SpxLnZdAIeSVKcSRzkF2", "title": "ソウル1日乗り継ぎ", "countries": ["korea"], "styles": ["transit"], "type": "transit", "len": "乗り継ぎ"}, {"id": "TOswXYaiWuTZ68sLPVZp", "title": "東南アジア周遊旅行", "dateStart": "2026-02-25", "dateEnd": "2026-03-05", "countries": ["malaysia", "singapore", "philippines"], "styles": ["friends", "nature", "city", "round-trip"], "len": "9日間"}, {"id": "bCZPDZsabp1g37tV9P9T", "title": "北海道ぐるっと1週間旅", "dateStart": "2025-08-05", "dateEnd": "2025-08-12", "countries": ["japan"], "prefectures": ["北海道"], "styles": ["friends", "nature"], "len": "1週間"}, {"id": "emDKD3CvcUtTzEAbZzyQ", "title": "ドーハ3時間乗り換え！果たして入国できるのか", "countries": ["qatar"], "styles": ["transit"], "type": "transit", "len": "乗り継ぎ"}, {"id": "jvGhTAn9ogibcKPDw327", "title": "中央アジア2週間", "dateStart": "2026-09-09", "dateEnd": "2026-09-21", "countries": ["kazakhstan", "kyrgyzstan"], "prefectures": [], "styles": ["friends", "backpacker", "nature", "local", "round-trip"], "len": "13日間", "heroes": 3}, {"id": "jvWX1zA2Lo54sqFEQONe", "title": "青島乗り継ぎ1日観光", "countries": ["china"], "styles": ["transit"], "type": "transit", "len": "乗り継ぎ"}, {"id": "kmaUYEjS6e4W3cMlq6GN", "title": "タイ・カンボジアひとり旅", "dateStart": "2025-11-20", "dateEnd": "2025-11-26", "countries": ["thai", "cambodia"], "prefectures": [], "styles": ["solo", "backpacker", "city"], "len": "1週間"}, {"id": "sPsnH0I20bDtXSp2sTqP", "title": "北欧・バルト1人旅 & モルック世界大会", "dateStart": "2026-08-06", "dateEnd": "2026-08-26", "countries": ["finland", "sweden", "norway", "estonia", "latvia", "lithuania", "denmark"], "styles": ["solo", "friends", "backpacker", "nature", "city", "round-trip"], "len": "3週間", "heroes": 3}, {"id": "u55Q8DJki6P1K8ehSwQu", "title": "パース4日間1人旅", "dateStart": "2026-03-09", "dateEnd": "2026-03-13", "countries": ["australia"], "styles": ["solo", "backpacker", "nature", "city"], "len": "5日間"}], CN = {"korea": {"jp": "韓国", "en": "Korea"}, "china": {"jp": "中国", "en": "China"}, "singapore": {"jp": "シンガポール", "en": "Singapore"}, "japan": {"jp": "日本", "en": "Japan"}, "australia": {"jp": "オーストラリア", "en": "Australia"}, "slovakia": {"jp": "スロバキア", "en": "Slovakia"}, "kazakhstan": {"jp": "カザフスタン", "en": "Kazakhstan"}, "malaysia": {"jp": "マレーシア", "en": "Malaysia"}, "thai": {"jp": "タイ", "en": "Thailand"}, "hungary": {"jp": "ハンガリー", "en": "Hungary"}, "philippines": {"jp": "フィリピン", "en": "Philippines"}, "finland": {"jp": "フィンランド", "en": "Finland"}, "qatar": {"jp": "カタール", "en": "Qatar"}, "norway": {"jp": "ノルウェー", "en": "Norway"}, "estonia": {"jp": "エストニア", "en": "Estonia"}, "cambodia": {"jp": "カンボジア", "en": "Cambodia"}, "kyrgyzstan": {"jp": "キルギス", "en": "Kyrgyzstan"}, "latvia": {"jp": "ラトビア", "en": "Latvia"}, "mongolia": {"jp": "モンゴル", "en": "Mongolia"}, "sweden": {"jp": "スウェーデン", "en": "Sweden"}, "austria": {"jp": "オーストリア", "en": "Austria"}, "denmark": {"jp": "デンマーク", "en": "Denmark"}, "croatia": {"jp": "クロアチア", "en": "Croatia"}, "lithuania": {"jp": "リトアニア", "en": "Lithuania"}}, SIG = "B:26.0,67.5,3.80 30.0,61.1,3.77 34.0,53.8,3.65 38.0,46.3,3.46 42.0,39.7,3.19 46.0,34.9,2.88 50.0,32.5,2.52 54.0,32.8,2.26 58.0,36.0,2.63 62.0,41.5,2.97 66.0,48.8,3.28 70.0,56.9,3.53 74.0,65.0,3.70 78.0,71.9,3.79 82.0,76.9,3.79 86.0,79.6,3.70 90.0,79.8,3.54 94.0,77.6,3.30 98.0,73.6,2.99 102.0,68.5,2.65 106.0,63.1,2.28 110.0,58.3,2.50 114.0,54.9,2.86 118.0,53.4,3.18 122.0,54.0,3.45 126.0,56.6,3.65 130.0,60.8,3.77 134.0,66.1,3.80 138.0,71.7,3.74 142.0,76.8,3.60 146.0,80.8,3.39 150.0,83.2,3.11 154.0,83.6,2.77 158.0,82.1,2.41 162.0,78.9,2.37 166.0,74.3,2.73 170.0,69.0,3.07 174.0,63.6,3.36 178.0,58.5,3.58 182.0,54.4,3.73 186.0,51.5,3.80 190.0,49.9,3.77 194.0,49.6,3.66 198.0,50.4,3.47 202.0,51.9,3.21 206.0,53.7,2.89 210.0,55.6,2.54 214.0,57.1,2.23 218.0,58.0,2.61 222.0,58.3,2.96 226.0,57.8,3.26 230.0,56.9,3.51 234.0,55.7,3.69";
+const bg = (k) => (PH[k] ? `url('${PH[k]}')` : '');
+const CARDS = ARTS.map((d) => { const cs = d.type === 'transit' ? ['TRANSIT', (CN[d.countries[0]] || {}).jp] : d.prefectures && d.prefectures.length ? ['JAPAN', d.prefectures[0]] : d.countries.map((v) => (CN[v] || {}).en.toUpperCase()); return [cs.slice(0, 2).join('・') + (cs.length > 2 ? ' ほか' : ''), d.title, d.len, bg('t_' + d.id), '', d.id]; });
+const cardOf = (id) => CARDS.find((c) => c[5] === id);
+
+let ppOff = null;
+const fmtPeriod = (s, e) => { if (!s || !e) return ''; const p2 = (n) => String(n).padStart(2, '0'), a = new Date(s + 'T00:00:00'), b = new Date(e + 'T00:00:00'); const A = `${a.getFullYear()}.${p2(a.getMonth() + 1)}.${p2(a.getDate())}`; return `${A} - ${a.getFullYear() === b.getFullYear() ? '' : b.getFullYear() + '.'}${p2(b.getMonth() + 1)}.${p2(b.getDate())}`; };
+const card = ([em, b, s, img, g]) => `<div class="oc ${g}" ${img ? `style="background-image:${img.replace(/"/g, "'")}"` : ''}><div class="t"><em>${em}</em><b>${b}</b><small>${s}</small></div></div>`;
+$('#mq1').innerHTML = [8, 3, 11, 6, 0, 8, 3, 11, 6, 0].map((i) => card(CARDS[i])).join('');
+$('#mq2').innerHTML = [10, 12, 5, 1, 2, 10, 12, 5, 1, 2].map((i) => card(CARDS[i])).join('');
+$('#mq3').innerHTML = [7, 4, 9, 0, 12, 7, 4, 9, 0, 12].map((i) => card(CARDS[i])).join('');
+
+const S = (d) => `<svg viewBox="0 0 24 24">${d}</svg>`;
+const BOARD = [
+  ['準備', 'はじめての海外旅行ガイド', S('<rect class="f" x="6" y="12" width="12" height="3"/><rect x="4" y="8" width="16" height="12" rx="1"/><path d="M9 8V5h6v3M12 8v12"/>')],
+  ['航空券', '航空券を安く買う方法', S('<path class="f" d="M10.5 13.5L21 4l-5 16z"/><path d="M3 11l18-7-5 16-5.5-6.5z"/>')],
+  ['節約', '学生が海外旅行を安くする方法', S('<circle class="o" cx="13" cy="13" r="8"/><circle cx="11.5" cy="11.5" r="8"/><path d="M8.5 7.5l3 4 3-4M11.5 11.5v5M9 13h5"/>')],
+  ['国別ガイド', 'タイ｜旅の基本情報', S('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17"/><circle class="o" cx="16" cy="8" r="2.4"/>')],
+  ['旅と地理', 'フィヨルド｜ノルウェー', S('<path class="f" d="M9 9l4 6 2-3 6 8H3z"/><path d="M3 20L9 9l4 6 2-3 6 8z"/><circle cx="17.5" cy="6" r="2"/>')],
+];
+const track = $('#track'), slides = $$('.slide'), bars = $$('.bars i'), b1 = $('#b1'), b2 = $('#b2'), done = $('#done');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let cur = -1, timers = [];
+const T = (fn, ms) => timers.push(setTimeout(fn, reduce ? 0 : ms));
+const keep = new Map($$('.stage[data-seq]').map((s) => [s, s.innerHTML]));
+function count(el, from, to, ms) { const s = performance.now(); const f = (n) => { const k = Math.min(1, (n - s) / ms), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(from + (to - from) * e).toLocaleString('ja-JP'); if (k < 1 && el.isConnected) requestAnimationFrame(f); }; reduce ? (el.textContent = to.toLocaleString('ja-JP')) : requestAnimationFrame(f); }
+function type(el, text, ms, then) { let i = 0; const f = () => { el.textContent = text.slice(0, ++i); i < text.length ? T(f, ms) : then && then(); }; f(); }
+
+const SEQ = {
+  art(st) {
+    const kids = $$('.bd > *', st);
+    kids.forEach((k, i) => T(() => { k.classList.add('on'); if (k.classList.contains('costrow')) count($('#cost', st), 0, 166810, 1300); }, 900 + i * 260));
+    const at = 900 + kids.length * 260 + 500;
+    T(() => $('#tap', st).classList.add('go'), at);
+    T(() => { $('#d9', st).classList.add('open'); $('#d9b', st).classList.add('open'); }, at + 350);
+  },
+  find(st) {
+    const tones = ['#7fb0de', '#3f7d55', '#d9a441', '#b6432e', '#5b7fa6', '#c8b98a', '#9cc4b4', '#e2683b', '#2c4a66'];
+    const tiles = $('#tiles', st); tiles.innerHTML = Array.from({ length: 43 }, (_, i) => `<i style="background:${tones[(i * 7 + (i >> 2)) % tones.length]}"></i>`).join('');
+    $('#res', st).innerHTML = card(cardOf('LG9lbv5eospKfkeckg1y')) + '<div class="oc g4"></div><div class="oc g1"></div>';   // 2枚目・3枚目は、題名のない仮のカード
+    const tl = $$('i', tiles), cond = $$('.cond', st), cnt = $('#cnt', st), order = tl.map((_, i) => i).sort((a, b) => ((a * 31) % 43) - ((b * 31) % 43));
+    const left = [12, 7, 4, 3]; let n = 43, gone = 0;
+    left.forEach((to, i) => {
+      T(() => cond[i].classList.add('on'), 350 + i * 850);
+      T(() => { cond[i].classList.add('done'); for (; gone < 43 - to; gone++) tl[order[gone]].classList.add('out'); count(cnt, n, to, 400); n = to; }, 700 + i * 850);
+    });
+    T(() => tiles.classList.add('gone'), 700 + 4 * 850 - 200);
+    $$('.oc', $('#res', st)).forEach((c, i) => T(() => c.classList.add('on'), 700 + 4 * 850 + i * 120));
+  },
+  talk(st) {
+    const p = $$('.post', st), ty = $('#ty', st);
+    $$('.av.m', st).forEach((x) => { x.textContent = ''; x.style.background = `${bg('prof')} center/cover`; });
+    $('.lk i', st).style.backgroundImage = bg('t_LG9lbv5eospKfkeckg1y');
+    const like = (n) => { const h = $('#hr', st); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); $('#hi', st).textContent = '♥'; $('#lk', st).textContent = n; };
+    T(() => p[0].classList.add('on'), 250);
+    T(() => ty.classList.add('on'), 850);
+    T(() => { ty.classList.remove('on'); p[1].classList.add('on'); $('#rc', st).textContent = 1; }, 1650);
+    T(() => like(1), 2250);
+    T(() => { p[2].classList.add('on'); $('#rc', st).textContent = 2; }, 2800);
+    T(() => like(2), 3250);
+    T(() => { const e = $('#st', st); e.textContent = '✓ 解決済み'; e.classList.add('ok'); }, 3650);
+  },
+  board(st) {
+    const ring = $('#ring', st), mid = $('#rc5', st), R = 132;
+    // 1) 5つの絵が、大きな円のかたちに「ぽん、ぽん」と並ぶ。真ん中に、その名前
+    BOARD.forEach(([k, , svg], i) => {
+      const a = -Math.PI / 2 + (i * 2 * Math.PI) / BOARD.length;
+      ring.insertAdjacentHTML('beforeend', `<i class="ic" style="--x:${Math.round(R * Math.cos(a))}px;--y:${Math.round(R * Math.sin(a))}px">${svg}</i>`);
+      T(() => { const ic = $$('.ic', ring); ic.forEach((x) => x.classList.remove('hot')); ic[i].classList.add('on', 'hot'); mid.textContent = k; }, 250 + i * 420);
+    });
+    let at = 250 + BOARD.length * 420 + 450;
+    // 2) 「旅と地理」の絵だけが上に残り、ほかは真ん中に集まって消える。ひとことが出る
+    T(() => { const ic = $$('.ic', ring), k = ic[ic.length - 1]; k.style.setProperty('--up', (34 - ring.offsetTop) + 'px'); k.classList.add('keep'); ring.classList.add('up'); }, at);
+    T(() => $('#say5', st).classList.add('on'), at + 450);
+    at += 700;
+    // 3) ウユニ塩湖の立体モデル。地名も説明もなし。乾いた白い大地に、だんだん水がたまって鏡になる
+    const geo = $('#geo', st);
+    if (window.__T3D) {
+      geo.innerHTML = window.__T3D.terrainHtml({ k: 'uyuni', m: 8 });
+      geo.insertAdjacentHTML('beforeend', '<p class="where">ボリビア・ウユニ塩湖</p>');
+      const root = $('.mdl', geo); $('canvas', root).dataset.bare = '1'; window.__T3D.initTerrain(root);
+      const sl = $('.mdl-m', root);
+      T(() => geo.classList.add('on'), at);
+      [[12, 800], [8, 2500], [12, 4200]].forEach(([s, d]) => T(() => { sl.value = s; sl.dispatchEvent(new Event('input', { bubbles: true })); }, at + d));
+    }
+  },
+  pass(st) {
+    const pp = $('#pp', st), cm = $('#cm', st), TXT = '中央アジアは観光客がまだ少なめ。物価も安いので、ぜひ！';
+    // 下書きのカードが出て、写真・国・日数・費用が「ぽん」と入り、コメントが1文字ずつ書かれる
+    T(() => $('.draft', st).classList.add('on'), 250);
+    T(() => $('.dph', st).classList.add('on'), 600);
+    $$('.dch b', st).forEach((x, i) => T(() => x.classList.add('on'), 950 + i * 200));
+    [...TXT].forEach((c, i) => T(() => { cm.textContent += c; }, 1650 + i * 75));
+    let at = 1650 + TXT.length * 75 + 250;
+    T(() => $('#pb', st).classList.add('ready'), at);
+    T(() => $('#pb', st).classList.add('push'), at + 450);
+    // 投稿したら、アプリと同じパスポートが出てくる。表紙からパラパラめくれて、その旅のページにスタンプが押される
+    T(() => {
+      $('#form', st).classList.add('gone');
+      const host = $('#pphost', st); host.classList.add('on');
+      if (!window.__PP) return;
+      if (ppOff) { try { ppOff(); } catch (e) {} }
+      host.style.setProperty('--ppw', Math.round(Math.min(320, host.clientWidth * 0.84)) + 'px');
+      ppOff = window.__PP.pagePassport(host, {
+        me: 'mahiro', esc: (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
+        bar: (ti, right) => `<div class="ppbar0">${right || ''}</div>`, haptic: null, cinfo: (v) => CN[v], fmtPeriod,
+        profile: { nickname: 'mahiro', photoURL: PH.prof, tags: ['自然', '海外旅', 'トレッキング'] }, created: '2026-05-01',
+        arts: ARTS.map((d) => ({ ...d, status: 'published', thumbUrl: PH['t_' + d.id], heroUrls: d.heroes ? [0, 1, 2].map((i) => PH['h' + i + '_' + d.id] || PH['t_' + d.id]) : [PH['t_' + d.id]] })),
+        loadSig: async () => SIG, saveSig: null,
+      });
+    }, at + 800);
+    T(() => {
+      const host = $('#pphost', st), h3 = $$('.pp .ttl h3', host).find((x) => x.textContent === '中央アジア2週間'); if (!h3) return;
+      const th = $(`.pp-strip .th[aria-label="${$('.pno', h3.closest('.face')).textContent}ページ"]`, host); if (th) th.click();
+    }, at + (window.__PPWAIT || 2300));
+  },
+};
+
+function show(i) {
+  if (i === cur) return;
+  timers.forEach(clearTimeout); timers = [];
+  cur = i;
+  bars.forEach((b, k) => b.classList.toggle('on', k <= i));
+  slides.forEach((s, k) => {
+    const st = $('.stage[data-seq]', s);
+    if (k !== i) { s.classList.remove('in'); return; }
+    if (st) { st.innerHTML = keep.get(st); void st.offsetWidth; }
+    requestAnimationFrame(() => requestAnimationFrame(() => { s.classList.add('in'); if (st) SEQ[st.dataset.seq](st); }));
+  });
+  const last = i === slides.length - 1;
+  b1.textContent = last ? '新規登録' : '次へ'; $('#foot').classList.toggle('last', last);
+  b2.hidden = !last; $('#skip').style.visibility = last ? 'hidden' : '';
+}
+const go = (i) => track.scrollTo({ left: track.clientWidth * i, behavior: reduce ? 'auto' : 'smooth' });
+let raf = 0;
+track.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => show(Math.round(track.scrollLeft / track.clientWidth))); });
+const finish = (t, p, kind) => { if (window.__ONB) return window.__ONB(kind); $('#dt').textContent = t; $('#dp').textContent = p; done.classList.add('on'); $('#again').focus(); };
+b1.addEventListener('click', () => (cur < slides.length - 1 ? go(cur + 1) : finish('ここで、新規登録に進みます', '本番では、いまある新規登録・ログインの画面につながります。', 'signup')));
+b2.addEventListener('click', () => finish('ここで、ホームが開きます', '本番では、ログインしないままホームへ進みます。この案内は、次からは出ません。', 'guest'));
+$('#skip').addEventListener('click', () => go(slides.length - 1));
+$('#again').addEventListener('click', () => { done.classList.remove('on'); track.scrollTo({ left: 0, behavior: 'auto' }); cur = -1; show(0); b1.focus(); });
+addEventListener('keydown', (e) => { if (done.classList.contains('on')) return; if (e.key === 'ArrowRight' && cur < slides.length - 1) go(cur + 1); if (e.key === 'ArrowLeft' && cur > 0) go(cur - 1); });
+addEventListener('resize', () => track.scrollTo({ left: track.clientWidth * cur, behavior: 'auto' }));
+show(0);
+</script>
+</body>
+</html>
