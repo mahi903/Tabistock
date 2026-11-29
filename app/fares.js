@@ -1,6 +1,5 @@
 // Tabistock アプリ版：航空券の相場（日本発・往復の月別最安値）
-// データは /api/fares（記事を1本以上公開した人にだけ返す）。地図は探すの地図と同じ陸地の形で描く。
-import { auth } from "../firebase-config.js";
+// データは /api/fares（ログインなしで、だれでも見られる）。地図は探すの地図と同じ陸地の形で描く。
 import { esc, yen } from "../tabistock-render.js";
 
 // 都市の一覧（flights.html と同じ。地域 → [コード, 都市, 国]）・都市→国・都市の座標 [経度, 緯度]
@@ -52,11 +51,8 @@ const minOf = (code) => { const h = series(code).filter((x) => x.p); return h.le
 export async function pageFares(el, ctx) {
   C = ctx; root = el;
   el.innerHTML = C.bar("航空券の相場") + '<div class="ps under2 nb" id="fScroll"><p class="loading" style="padding-top:60px">読み込み中…</p></div>';
-  if (!C.me) return lock("login");
   try {
-    const res = await fetch("/api/fares", { method: "POST", headers: { Authorization: "Bearer " + (await auth.currentUser.getIdToken()) } });
-    if (res.status === 401) return lock("login");
-    if (res.status === 403) return lock("noarticle");
+    const res = await fetch("/api/fares");   // ログインなしで、だれでも見られる
     if (!res.ok) throw new Error("status " + res.status);
     const d = await res.json();
     FARES = d.fares || {}; SKY = d.sky || {}; UPDATED = d.updated || "";
@@ -69,8 +65,6 @@ function lock(kind) {
   const box = root.querySelector("#fScroll");
   const head = '<div class="fhero"><small class="num">FLIGHT COST CALENDAR</small><h2>航空券、何月が安い？</h2><p>日本発・往復の最安値を、61都市・12か月ぶん。</p></div>';
   const msg = {
-    login: ['ログインすると見られます', '記事を1本公開した人に、ひと足先に公開している機能です。', '<a class="fcta" href="#x-login">ログインする</a>'],
-    noarticle: ['記事を1本公開すると、全61都市の相場が見られます', '開発中の機能を、旅の記事を書いてくれた人にひと足先に公開しています。', '<a class="fcta" href="#p">旅程を投稿する</a>'],
     error: ['読み込めませんでした', '通信状況を確認して、もう一度開いてください。', '<button class="fcta" id="fRetry">もう一度読み込む</button>']
   }[kind];
   box.innerHTML = head + `<div class="flock"><b>${msg[0]}</b><p>${msg[1]}</p>${msg[2]}</div>`;

@@ -107,7 +107,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Kaku G
   <p class="note">※ 試作版です。複数の航空券比較サイトで直近に見つかった往復の最安値（安い方）をもとにした目安です（2026年11月14日時点）。日程が出ているものは具体的な旅程（3〜21日間）の最安値、「月別の最安値」は月ごとの最安値のみの目安です。最新の価格・空席は予約サイトで確認してください。「集計中」の月は、まだデータがありません。</p>
 </div>
 <script>
-let FARES = {TYO:{},OSA:{}}; // 本物のデータは /api/fares から受け取る（記事を公開した人のみ）
+let FARES = {TYO:{},OSA:{}}; // 本物のデータは /api/fares から受け取る
 let SKY = {TYO:{},OSA:{}};
 const REG = [
  ['asia','アジア',[['SEL','ソウル','韓国'],['PUS','釜山','韓国'],['TPE','台北','台湾'],['HKG','香港','香港'],['SHA','上海','中国'],['BJS','北京','中国'],['BKK','バンコク','タイ'],['SGN','ホーチミン','ベトナム'],['HAN','ハノイ','ベトナム'],['DAD','ダナン','ベトナム'],['SIN','シンガポール','シンガポール'],['KUL','クアラルンプール','マレーシア'],['MNL','マニラ','フィリピン'],['CEB','セブ','フィリピン'],['DPS','バリ島','インドネシア'],['DEL','デリー','インド'],['KTM','カトマンズ','ネパール'],['ALA','アルマトイ','カザフスタン'],['TAS','タシケント','ウズベキスタン'],['DXB','ドバイ','UAE'],['IST','イスタンブール','トルコ']]],
@@ -268,22 +268,12 @@ window.applyFares=function(d){ FARES=d.fares||{TYO:{},OSA:{}}; SKY=d.sky||{TYO:{
 render();
 </script>
 <script type="module">
-// ログイン状態を確認し、条件を満たす人にだけ /api/fares から本物のデータを受け取る
-import { auth } from "./firebase-config.js";
-import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-let started=false;
-onAuthStateChanged(auth, async (user)=>{
-  if(started) return;
-  if(!user){ window.setFareLock('login'); return; }
-  started=true;
-  try{
-    const res=await fetch('/api/fares',{method:'POST',headers:{Authorization:'Bearer '+await user.getIdToken()}});
-    if(res.status===401){ started=false; window.setFareLock('login'); return; }
-    if(res.status===403){ window.setFareLock('noarticle'); return; }
-    if(!res.ok) throw new Error('status '+res.status);
-    window.applyFares(await res.json());
-  }catch(e){ console.warn('相場データの読み込みに失敗',e); window.setFareLock('error'); }
-});
+// /api/fares から相場データを受け取る（ログインなしで、だれでも見られる）
+try{
+  const res=await fetch('/api/fares');
+  if(!res.ok) throw new Error('status '+res.status);
+  window.applyFares(await res.json());
+}catch(e){ console.warn('相場データの読み込みに失敗',e); window.setFareLock('error'); }
 </script>
 <script type="module">
 import { db } from "./firebase-config.js";
