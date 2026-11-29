@@ -1159,6 +1159,7 @@ html.native #splash{top:calc(-1 * env(safe-area-inset-top,0px))}
 .ti b{display:flex;align-items:center;justify-content:center;height:19px;min-width:19px;padding:0 5px;border-radius:10px;line-height:1;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:0}
 /* アプリでネイティブのタブバー（Liquid Glass）を使うときは、Webの下のタブを出さない */
 html.ntab .tab{display:none}
+html.ntab .sfab{bottom:calc(env(safe-area-inset-bottom) + 68px)}
 
 /* AIのシンボル（3枚の星） */
 .aisym{display:block;overflow:visible;flex:none}
@@ -1293,7 +1294,7 @@ html.ntab .tab{display:none}
 .sart{display:flex;gap:10px;margin-top:8px;border:1px solid var(--line);padding:8px;background:#fff;border-radius:4px;color:inherit}
 .sart i{width:64px;height:48px;flex:none;background:#ccc center/cover;border-radius:3px}
 .sart b{font-size:12.5px;display:block;line-height:1.4}.sart small{font-size:11px;color:var(--muted)}
-.sfab{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom) + 96px);z-index:20;height:46px;padding:0 18px;background:var(--ink);color:#fff;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;border-radius:23px;box-shadow:0 6px 16px rgba(0,0,0,.18)}
+.sfab{position:fixed;right:18px;bottom:calc(env(safe-area-inset-bottom) + 78px);z-index:20;height:46px;padding:0 18px;background:var(--ink);color:#fff;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;border-radius:23px;box-shadow:0 6px 16px rgba(0,0,0,.18)}
 #sodan[hidden] .sfab{display:none}
 .scmp{position:absolute;left:0;right:0;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);padding:8px 12px calc(env(safe-area-inset-bottom) + 8px)}
 .scmp .srow{display:flex;gap:6px;align-items:flex-end}

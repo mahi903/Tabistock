@@ -1969,7 +1969,7 @@ function renderSaved() {
 function renderMe() {
   const box = $("meBody");
   if (!me) {
-    box.innerHTML = `<div class="lt">マイページ</div><p class="sub" style="padding-top:6px">ログインすると、保存・フォロー・投稿ができます。</p>
+    box.innerHTML = `<div class="lt lts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20.5c1.4-4 4.4-6 8-6s6.6 2 8 6"/></svg>マイページ</div><p class="sub" style="padding-top:6px">ログインすると、保存・フォロー・投稿ができます。</p>
       <div class="plist"><a class="pnew" href="#x-login"><span class="pt2"><b>ログイン・新規登録</b><small>サイトと同じアカウントで使えます</small></span><span class="pa">→</span></a></div>`;
     return;
   }
@@ -2251,6 +2251,13 @@ async function pageBlocks(el) {
 
 // ---------- ログイン・新規登録（#x-login） ----------
 const AUTH_ERR = { "auth/invalid-email": "メールアドレスの形式が正しくありません。", "auth/missing-password": "パスワードを入力してください。", "auth/weak-password": "パスワードは6文字以上にしてください。", "auth/email-already-in-use": "このメールアドレスは既に登録されています。ログインしてください。", "auth/invalid-credential": "メールアドレスかパスワードが違います。", "auth/invalid-login-credentials": "メールアドレスかパスワードが違います。", "auth/user-not-found": "アカウントが見つかりません。新規登録してください。", "auth/wrong-password": "パスワードが違います。", "auth/too-many-requests": "試行回数が多すぎます。しばらく待ってから再度お試しください。", "auth/network-request-failed": "通信エラーです。接続を確認してください。" };
+// 旅ひろばの「投稿する」：ログインしていないときは、そのまま新規登録の画面を開く
+document.querySelector(".sfab").addEventListener("click", (e) => {
+  if (me) return;
+  e.preventDefault(); haptic();
+  try { sessionStorage.setItem("lg_mode", "signup"); } catch (err) {}
+  location.hash = "#x-login";
+});
 // 登録・ログインの処理（ログインの画面と、初回案内の7枚目の両方から使う）
 // authCheck：入力もれがあれば、その注意の文を返す（なければ ""）
 function authCheck(mode, { email, pw, nick, agree }) {
