@@ -133,8 +133,8 @@ function openOnboard() {
   if (onbEl) return;
   onbEl = document.createElement("div");
   onbEl.id = "onb";
-  onbEl.style.cssText = "position:fixed;inset:0;z-index:5000;background:#fbf9f4;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);box-sizing:border-box;opacity:0;transition:opacity .4s cubic-bezier(.3,.7,.3,1)";
-  onbEl.innerHTML = '<iframe src="./onboard.html?v=202611291050" title="Tabistockの使い方" style="display:block;width:100%;height:100%;border:0;background:#fbf9f4"></iframe>';
+  onbEl.style.cssText = "position:fixed;inset:0;z-index:5000;background:#fbf9f4;padding:env(safe-area-inset-top,0px) 0 0;box-sizing:border-box;opacity:0;transition:opacity .4s cubic-bezier(.3,.7,.3,1)";
+  onbEl.innerHTML = '<iframe src="./onboard.html?v=202611300640" title="Tabistockの使い方" style="display:block;width:100%;height:100%;border:0;background:#fbf9f4"></iframe>';
   document.body.appendChild(onbEl);
   requestAnimationFrame(() => requestAnimationFrame(() => { if (onbEl) onbEl.style.opacity = "1"; }));
   syncNativeTab();
@@ -144,6 +144,7 @@ function closeOnboard(kind) {
   try { localStorage.setItem(ONB_KEY, "1"); } catch (e) {}
   const el = onbEl; onbEl = null;
   if (kind === "signup") { try { sessionStorage.setItem("lg_mode", "signup"); } catch (e) {} location.hash = "#x-login"; }
+  if (kind === "login") location.hash = "#x-login";
   el.style.opacity = "0"; setTimeout(() => el.remove(), 420);
   syncNativeTab();
 }
@@ -2241,7 +2242,7 @@ function pageLogin(el) {
   el.innerHTML = bar("") + `<div class="ps under2 nb"><div class="lgn">
     <img src="./logo.png" alt="Tabistock" class="lglogo">
     <p class="lgsub">若者のリアルな旅を、一つの場所に。</p>
-    <div class="mtabs" style="margin:26px 0 6px"><button class="on" data-lm="login">ログイン</button><button data-lm="signup">新規登録</button></div>
+    <div class="mtabs" style="margin:26px 0 6px"><button data-lm="signup">新規登録</button><button class="on" data-lm="login">ログイン</button></div>
     <form id="lgForm" method="post" action="about:blank" target="lgSink" onsubmit="return false" autocomplete="on">
     <label class="pfl" id="lgNickW" hidden>ユーザーネーム（記事に表示される名前）<input id="lgNick" maxlength="30" autocomplete="nickname"></label>
     <label class="pfl">メールアドレス<input id="lgEmail" name="email" type="email" autocomplete="username" autocapitalize="off" placeholder="you@example.com"></label>
