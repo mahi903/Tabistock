@@ -42,6 +42,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border
 .btn{height:50px;width:100%;font-size:15px;font-weight:700;border:1.5px solid var(--ink);background:#fff;transition:transform var(--fast) var(--ease),background var(--fast)}
 .btn.pri{background:var(--green);border-color:var(--green);color:#fff}
 .btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.55}
 .btn.quiet{border-color:#d3ccbd}
 #b2[hidden]{display:none}
 
@@ -221,19 +222,29 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border
 #pphost .pp-strip,#pphost .pp .hint,#pphost .ppbar0{display:none!important}
 #pphost a{pointer-events:none}
 
-/* ⑦ 登録・ログインの入口（入力はここではしない。ボタンで、アプリの登録・ログインの画面へ進む） */
-.login{position:absolute;inset:0;padding:0 24px 24px;display:flex;flex-direction:column;justify-content:center}
-.llogo{display:block;height:34px;width:auto;margin:0 auto 26px;align-self:center}
+/* ⑦ 登録・ログイン（この画面のまま入力できる。送信はアプリ本体（app.js）にたのむ） */
+.login{position:absolute;inset:0;padding:0 24px;display:flex;flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.login::-webkit-scrollbar{display:none}
+.login form{margin:auto 0;padding:12px 0 20px}
+.llogo{display:block;height:34px;width:auto;margin:0 auto 26px}
 .cap.c7{min-height:0;padding-bottom:6px}
 .ltabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}
-.ltabs b{padding:10px 0;text-align:center;font-size:14px;font-weight:700;color:var(--muted);cursor:pointer}
-.ltabs b:active,.lf:active{opacity:.6}
-.lf{cursor:pointer}
-.ltabs b.on{color:var(--ink);box-shadow:inset 0 -2px 0 var(--ink)}
-.lf{margin-top:15px;border-bottom:1.5px solid var(--ink);padding-bottom:9px}
+.ltabs button{padding:10px 0;text-align:center;font-size:14px;font-weight:700;color:var(--muted);transition:color var(--fast),box-shadow var(--fast)}
+.ltabs button.on{color:var(--ink);box-shadow:inset 0 -2px 0 var(--ink)}
+.lf{display:block;margin-top:15px;border-bottom:1.5px solid var(--ink);padding-bottom:6px;transition:border-color var(--fast)}
+.lf:focus-within{border-color:var(--green)}
+.lf[hidden],.lagree[hidden],.lfg[hidden]{display:none}
 .lf small{display:block;font-size:11px;font-weight:700;color:var(--muted)}
-.lf p{font-size:16px;color:#a3aab4;margin-top:8px}
-.lnote{font-size:12.5px;line-height:1.75;color:#3d4654;margin-top:18px}
+.lf input{display:block;width:100%;margin-top:4px;padding:4px 0;border:0;border-radius:0;outline:0;background:transparent;font:inherit;font-size:16px;color:var(--ink);-webkit-appearance:none;appearance:none}
+.lf input::placeholder{color:#a3aab4}
+.lagree{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.6;margin-top:16px}
+.lagree input{width:18px;height:18px;margin-top:1px;accent-color:var(--green);flex:none}
+.lagree a{color:var(--green);text-decoration:underline}
+.lmsg{font-size:12.5px;line-height:1.7;margin-top:12px;min-height:0;color:#d4493f}
+.lmsg.ok{color:var(--green)}
+.lmsg:empty{display:none}
+.lnote{font-size:12.5px;line-height:1.75;color:#3d4654;margin-top:16px}
+.lfg{display:block;margin:14px auto 0;font-size:12.5px;color:var(--muted);text-decoration:underline}
 .foot small{display:none;text-align:center;font-size:11.5px;line-height:1.6;color:var(--muted)}
 .foot.last small{display:block}
 
@@ -307,14 +318,17 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border
     </div><div class="cap"><small>投稿・パスポート</small><h2>自分の旅も、記録して共有</h2></div></section>
 
     <!-- ⑦ -->
-    <section class="slide" aria-label="7：ログイン"><div class="stage"><div class="login">
+    <section class="slide" aria-label="7：ログイン"><div class="stage"><div class="login" id="login"><form id="lform" method="post" action="about:blank" target="lsink" autocomplete="on" novalidate>
       <img class="llogo" src="../images/wordmark.png" alt="Tabistock">
-      <div class="ltabs"><b class="on" data-to="signup" role="button">新規登録</b><b data-to="login" role="button">ログイン</b></div>
-      <div class="lf" data-to="signup"><small>ユーザーネーム</small><p>旅する名前</p></div>
-      <div class="lf" data-to="signup"><small>メールアドレス</small><p>you@example.com</p></div>
-      <div class="lf" data-to="signup"><small>パスワード</small><p>6文字以上</p></div>
-      <p class="lnote">登録すると、旅の保存・旅ひろばでの質問・投稿・パスポートが使えます。</p>
-    </div></div></section>
+      <div class="ltabs"><button type="button" class="on" data-lm="signup">新規登録</button><button type="button" data-lm="login">ログイン</button></div>
+      <label class="lf" id="lNickW"><small>ユーザーネーム</small><input id="lNick" maxlength="30" autocomplete="nickname" placeholder="旅する名前" enterkeyhint="next"></label>
+      <label class="lf"><small>メールアドレス</small><input id="lEmail" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="you@example.com" enterkeyhint="next"></label>
+      <label class="lf"><small>パスワード</small><input id="lPw" name="password" type="password" autocomplete="new-password" placeholder="6文字以上" enterkeyhint="go"></label>
+      <label class="lagree" id="lAgreeW"><input type="checkbox" id="lAgree"><span><a href="/terms.html" target="_blank" rel="noopener">利用規約</a>と<a href="/privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a>に同意します</span></label>
+      <p class="lmsg" id="lMsg" role="status"></p>
+      <p class="lnote" id="lNote">登録すると、旅の保存・旅ひろばでの質問・投稿・パスポートが使えます。</p>
+      <button class="lfg" id="lForgot" type="button" hidden>パスワードを忘れた方</button>
+    </form><iframe name="lsink" title="" hidden></iframe></div></div></section>
   </div>
 
   <div class="foot" id="foot"><button class="btn pri" id="b1" type="button">次へ</button><small>見る・探す・掲示板を読むのは、ログインなしでも使えます。</small><button class="btn quiet" id="b2" type="button" hidden>ログインせずに使う</button></div>
@@ -455,6 +469,7 @@ const SEQ = {
   },
 };
 
+let lmode = 'signup';   // 7枚目で選んでいるタブ
 function show(i) {
   if (i === cur) return;
   timers.forEach(clearTimeout); timers = [];
@@ -467,22 +482,58 @@ function show(i) {
     requestAnimationFrame(() => requestAnimationFrame(() => { s.classList.add('in'); if (st) SEQ[st.dataset.seq](st); }));
   });
   const last = i === slides.length - 1;
-  b1.textContent = last ? '新規登録' : '次へ'; $('#foot').classList.toggle('last', last);
+  b1.textContent = last ? (lmode === 'login' ? 'ログイン' : '登録する') : '次へ'; $('#foot').classList.toggle('last', last);
+  if (!last && document.activeElement && document.activeElement.blur) document.activeElement.blur();   // ほかのページへ動いたら、キーボードを閉じる
   b2.hidden = !last; $('#skip').style.visibility = last ? 'hidden' : '';
 }
 const go = (i) => track.scrollTo({ left: track.clientWidth * i, behavior: reduce ? 'auto' : 'smooth' });
 let raf = 0;
 track.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => show(Math.round(track.scrollLeft / track.clientWidth))); });
 const finish = (t, p, kind) => { if (window.__ONB) return window.__ONB(kind); $('#dt').textContent = t; $('#dp').textContent = p; done.classList.add('on'); $('#again').focus(); };
-b1.addEventListener('click', () => (cur < slides.length - 1 ? go(cur + 1) : finish('ここで、新規登録に進みます', '本番では、いまある新規登録・ログインの画面につながります。', 'signup')));
+b1.addEventListener('click', () => (cur < slides.length - 1 ? go(cur + 1) : submit()));
 b2.addEventListener('click', () => finish('ここで、ホームが開きます', '本番では、ログインしないままホームへ進みます。この案内は、次からは出ません。', 'guest'));
 $('#skip').addEventListener('click', () => go(slides.length - 1));
-// 7枚目のタブ・入力欄：押したら、アプリの本物の画面へ進む（「ログイン」はログイン、ほかは新規登録）
-$$('.login [data-to]').forEach((x) => x.addEventListener('click', () => (x.dataset.to === 'login'
-  ? finish('ここで、ログインに進みます', '本番では、いまあるログインの画面につながります。', 'login')
-  : finish('ここで、新規登録に進みます', '本番では、いまある新規登録・ログインの画面につながります。', 'signup'))));
+// ---- 7枚目：この画面のまま、新規登録・ログインができる ----
+// 入力した内容は、アプリ本体（app.js）へ渡して、いつもの登録・ログインと同じ処理をしてもらう（同じサイトの中だけでやりとりする）。
+// このページだけを直接開いているとき（確認用）は、送らずに説明を出す。
+const inApp = parent !== window;
+const lmsg = (t, ok) => { const m = $('#lMsg'); m.textContent = t || ''; m.classList.toggle('ok', !!ok); if (t) m.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+function setLMode(m) {
+  lmode = m;
+  $$('.ltabs [data-lm]').forEach((b) => b.classList.toggle('on', b.dataset.lm === m));
+  $('#lNickW').hidden = m !== 'signup'; $('#lAgreeW').hidden = m !== 'signup'; $('#lNote').hidden = m !== 'signup'; $('#lForgot').hidden = m !== 'login';
+  $('#lPw').autocomplete = m === 'login' ? 'current-password' : 'new-password';
+  if (cur === slides.length - 1) b1.textContent = m === 'login' ? 'ログイン' : '登録する';
+  lmsg('');
+}
+$$('.ltabs [data-lm]').forEach((b) => b.addEventListener('click', () => setLMode(b.dataset.lm)));
+let authSeq = 0, authWait = null;
+const ask = (data) => new Promise((ok) => {
+  if (!inApp) return ok({ msg: '本番では、ここで' + (data.mode === 'login' ? 'ログイン' : data.mode === 'forgot' ? '再設定メールの送信' : '新規登録') + 'をします（このページだけを開いているので、送っていません）。', ok: true, demo: true });
+  const id = ++authSeq; authWait = { id, ok };
+  parent.postMessage({ tabistockOnbAuth: { id, ...data } }, location.origin);
+});
+addEventListener('message', (e) => { const r = e.origin === location.origin && e.data && e.data.tabistockOnbAuthRes; if (r && authWait && r.id === authWait.id) { const w = authWait; authWait = null; w.ok(r); } });
+let busy = false;
+async function submit() {
+  if (busy) return;
+  const mode = lmode, email = $('#lEmail').value.trim(), pw = $('#lPw').value, nick = $('#lNick').value.trim(), agree = $('#lAgree').checked;
+  busy = true; b1.disabled = true; lmsg(mode === 'login' ? 'ログイン中…' : '登録中…', true);
+  const r = await ask({ mode, email, pw, nick, agree });
+  busy = false; b1.disabled = false;
+  if (r.ok && !r.demo) { try { $('#lform').submit(); } catch (e) {} }   // iPhoneの「パスワードを保存しますか？」を出す（どこにも送信されない）
+  if (r.ok && r.to === 'login') { setLMode('login'); lmsg(r.msg, true); return; }   // 登録できた → 確認メールの案内を出して、ログインのタブへ
+  lmsg(r.msg || '', r.ok);
+}
+$('#lform').addEventListener('submit', (e) => { if (!e.isTrusted) return; e.preventDefault(); submit(); });
+$('#lNick').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#lEmail').focus(); } });
+$('#lEmail').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#lPw').focus(); } });
+$('#lPw').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); submit(); } });
+$('#lForgot').addEventListener('click', async () => { const r = await ask({ mode: 'forgot', email: $('#lEmail').value.trim() }); lmsg(r.msg || '', r.ok); });
+// 入力欄を選んだら、キーボードに隠れないように、その欄を見える位置へ動かす
+$$('.login input:not([type=checkbox])').forEach((x) => x.addEventListener('focus', () => setTimeout(() => x.scrollIntoView({ block: 'center', behavior: 'smooth' }), 320)));
 $('#again').addEventListener('click', () => { done.classList.remove('on'); track.scrollTo({ left: 0, behavior: 'auto' }); cur = -1; show(0); b1.focus(); });
-addEventListener('keydown', (e) => { if (done.classList.contains('on')) return; if (e.key === 'ArrowRight' && cur < slides.length - 1) go(cur + 1); if (e.key === 'ArrowLeft' && cur > 0) go(cur - 1); });
+addEventListener('keydown', (e) => { if (done.classList.contains('on') || /^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return; if (e.key === 'ArrowRight' && cur < slides.length - 1) go(cur + 1); if (e.key === 'ArrowLeft' && cur > 0) go(cur - 1); });
 addEventListener('resize', () => track.scrollTo({ left: track.clientWidth * cur, behavior: 'auto' }));
 show(0);
 </script>

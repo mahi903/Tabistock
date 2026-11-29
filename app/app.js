@@ -134,7 +134,7 @@ function openOnboard() {
   onbEl = document.createElement("div");
   onbEl.id = "onb";
   onbEl.style.cssText = "position:fixed;inset:0;z-index:5000;background:#fbf9f4;padding:env(safe-area-inset-top,0px) 0 0;box-sizing:border-box;opacity:0;transition:opacity .4s cubic-bezier(.3,.7,.3,1)";
-  onbEl.innerHTML = '<iframe src="./onboard.html?v=202611300640" title="Tabistockの使い方" style="display:block;width:100%;height:100%;border:0;background:#fbf9f4"></iframe>';
+  onbEl.innerHTML = '<iframe src="./onboard.html?v=202611300700" title="Tabistockの使い方" style="display:block;width:100%;height:100%;border:0;background:#fbf9f4"></iframe>';
   document.body.appendChild(onbEl);
   requestAnimationFrame(() => requestAnimationFrame(() => { if (onbEl) onbEl.style.opacity = "1"; }));
   syncNativeTab();
@@ -149,6 +149,20 @@ function closeOnboard(kind) {
   syncNativeTab();
 }
 addEventListener("message", (e) => { if (e.origin === location.origin && e.data && e.data.tabistockOnb && onbEl) closeOnboard(e.data.tabistockOnb); });
+// 初回案内の7枚目で入力された内容を受け取り、いつもの登録・ログインをして、結果を案内のページへ返す。ログインできたら案内を閉じる
+addEventListener("message", async (e) => {
+  const q = e.origin === location.origin && e.data && e.data.tabistockOnbAuth;
+  if (!q || !onbEl || !e.source) return;
+  const reply = (r) => { try { e.source.postMessage({ tabistockOnbAuthRes: { id: q.id, ...r } }, location.origin); } catch (err) {} };
+  const v = { email: String(q.email || "").trim(), pw: String(q.pw || ""), nick: String(q.nick || "").trim().slice(0, 30), agree: !!q.agree };
+  if (q.mode === "forgot") return reply(await authForgot(v.email));
+  const mode = q.mode === "login" ? "login" : "signup";
+  const pre = authCheck(mode, v);
+  if (pre) return reply({ msg: pre });
+  const r = await authRun(mode, v);
+  reply(r);
+  if (r.ok && !r.to) { toast("ログインしました"); haptic(); setTimeout(() => closeOnboard("guest"), 500); }
+});
 // 起動したとき：アプリで、ログインしていなくて、まだ見ていない人にだけ出す（起動のロゴが消えてから）
 function maybeOnboard() {
   if (onbChecked) return; onbChecked = true;
@@ -2237,6 +2251,44 @@ async function pageBlocks(el) {
 
 // ---------- ログイン・新規登録（#x-login） ----------
 const AUTH_ERR = { "auth/invalid-email": "メールアドレスの形式が正しくありません。", "auth/missing-password": "パスワードを入力してください。", "auth/weak-password": "パスワードは6文字以上にしてください。", "auth/email-already-in-use": "このメールアドレスは既に登録されています。ログインしてください。", "auth/invalid-credential": "メールアドレスかパスワードが違います。", "auth/invalid-login-credentials": "メールアドレスかパスワードが違います。", "auth/user-not-found": "アカウントが見つかりません。新規登録してください。", "auth/wrong-password": "パスワードが違います。", "auth/too-many-requests": "試行回数が多すぎます。しばらく待ってから再度お試しください。", "auth/network-request-failed": "通信エラーです。接続を確認してください。" };
+// 登録・ログインの処理（ログインの画面と、初回案内の7枚目の両方から使う）
+// authCheck：入力もれがあれば、その注意の文を返す（なければ ""）
+function authCheck(mode, { email, pw, nick, agree }) {
+  if (!email || !pw) return "メールアドレスとパスワードを入力してください。";
+  if (mode === "signup" && !nick) return "ユーザーネームを入力してください。";
+  if (mode === "signup" && !agree) return "利用規約とプライバシーポリシーへの同意が必要です。";
+  return "";
+}
+// authRun：結果を { ok, msg, to } で返す。登録できたら to:"login"（確認メールを送って、ログインはまだしない）。ログインできたら ok だけ
+async function authRun(mode, { email, pw, nick }) {
+  try {
+    const A = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
+    if (mode === "signup") {
+      const dup = await getDocs(query(collection(db, "publicProfiles"), where("nickname", "==", nick)));
+      if (!dup.empty) return { msg: "このユーザーネームは既に使われています。別の名前にしてください。" };
+      const cred = await A.createUserWithEmailAndPassword(auth, email, pw);
+      await A.updateProfile(cred.user, { displayName: nick });
+      await setDoc(doc(db, "users", cred.user.uid), { nickname: nick, email, createdAt: serverTimestamp() });
+      await setDoc(doc(db, "publicProfiles", cred.user.uid), { nickname: nick, createdAt: serverTimestamp() }, { merge: true });
+      PROF[cred.user.uid] = { ...(PROF[cred.user.uid] || {}), nickname: nick };
+      try { await A.sendEmailVerification(cred.user); } catch (e) {}
+      await A.signOut(auth);   // メールの確認が済むまではログインしない（サイトと同じ）
+      return { ok: true, to: "login", msg: "確認メールを送りました。メールのリンクを開いて認証してから、ログインしてください。" };
+    }
+    const cred = await A.signInWithEmailAndPassword(auth, email, pw);
+    if (!cred.user.emailVerified) {
+      try { await A.sendEmailVerification(cred.user); } catch (e) {}
+      await A.signOut(auth);
+      return { msg: "メールアドレスが未確認です。確認メールのリンクを開いて認証してください（確認メールを再送しました）。" };
+    }
+    return { ok: true };
+  } catch (e) { return { msg: AUTH_ERR[e && e.code] || "エラー：" + ((e && e.code) || "不明") }; }
+}
+async function authForgot(email) {
+  if (!email) return { msg: "上にメールアドレスを入れてから押してください。" };
+  try { const A = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"); await A.sendPasswordResetEmail(auth, email); return { ok: true, msg: `${email} に再設定メールを送りました。` }; }
+  catch (e) { return { msg: AUTH_ERR[e && e.code] || "メールを送れませんでした。" }; }
+}
 function pageLogin(el) {
   let mode = "login";
   el.innerHTML = bar("") + `<div class="ps under2 nb"><div class="lgn">
@@ -2270,42 +2322,16 @@ function pageLogin(el) {
   try { if (sessionStorage.getItem("lg_mode") === "signup") { sessionStorage.removeItem("lg_mode"); setMode("signup"); } } catch (e) {}   // 初回案内の「新規登録」から来たときは、新規登録のタブで開く
   $$("lgGo").onclick = async () => {
     const email = $$("lgEmail").value.trim(), pw = $$("lgPw").value, nick = $$("lgNick").value.trim();
-    if (!email || !pw) { msg("メールアドレスとパスワードを入力してください。"); return; }
-    if (mode === "signup" && !nick) { msg("ユーザーネームを入力してください。"); return; }
-    if (mode === "signup" && !$$("lgAgree").checked) { msg("利用規約とプライバシーポリシーへの同意が必要です。"); return; }
+    const pre = authCheck(mode, { email, pw, nick, agree: $$("lgAgree").checked });
+    if (pre) { msg(pre); return; }
     const go = $$("lgGo"); go.disabled = true; msg(mode === "login" ? "ログイン中…" : "登録中…", true);
-    try {
-      const A = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
-      if (mode === "signup") {
-        const dup = await getDocs(query(collection(db, "publicProfiles"), where("nickname", "==", nick)));
-        if (!dup.empty) { msg("このユーザーネームは既に使われています。別の名前にしてください。"); go.disabled = false; return; }
-        const cred = await A.createUserWithEmailAndPassword(auth, email, pw);
-        await A.updateProfile(cred.user, { displayName: nick });
-        await setDoc(doc(db, "users", cred.user.uid), { nickname: nick, email, createdAt: serverTimestamp() });
-        await setDoc(doc(db, "publicProfiles", cred.user.uid), { nickname: nick, createdAt: serverTimestamp() }, { merge: true });
-        PROF[cred.user.uid] = { ...(PROF[cred.user.uid] || {}), nickname: nick };
-        try { await A.sendEmailVerification(cred.user); } catch (e) {}
-        await A.signOut(auth);   // メールの確認が済むまではログインしない（サイトと同じ）
-        savePw();
-        setMode("login");
-        msg("確認メールを送りました。メールのリンクを開いて認証してから、ログインしてください。", true);
-      } else {
-        const cred = await A.signInWithEmailAndPassword(auth, email, pw);
-        if (!cred.user.emailVerified) {
-          try { await A.sendEmailVerification(cred.user); } catch (e) {}
-          await A.signOut(auth);
-          msg("メールアドレスが未確認です。確認メールのリンクを開いて認証してください（確認メールを再送しました）。");
-        } else { savePw(); toast("ログインしました"); haptic(); setTimeout(back, 300); }
-      }
-    } catch (e) { msg(AUTH_ERR[e && e.code] || "エラー：" + ((e && e.code) || "不明")); }
+    const r = await authRun(mode, { email, pw, nick });
+    if (r.ok && r.to === "login") { savePw(); setMode("login"); msg(r.msg, true); }
+    else if (r.ok) { savePw(); toast("ログインしました"); haptic(); setTimeout(back, 300); }
+    else msg(r.msg);
     go.disabled = false;
   };
-  $$("lgForgot").onclick = async () => {
-    const email = $$("lgEmail").value.trim();
-    if (!email) { msg("上にメールアドレスを入れてから押してください。"); return; }
-    try { const A = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"); await A.sendPasswordResetEmail(auth, email); msg(`${email} に再設定メールを送りました。`, true); }
-    catch (e) { msg(AUTH_ERR[e && e.code] || "メールを送れませんでした。"); }
-  };
+  $$("lgForgot").onclick = async () => { const r = await authForgot($$("lgEmail").value.trim()); msg(r.msg, r.ok); };
 }
 
 // ---------- 通知（#n） ----------
