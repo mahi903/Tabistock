@@ -134,7 +134,7 @@ function openOnboard() {
   onbEl = document.createElement("div");
   onbEl.id = "onb";
   onbEl.style.cssText = "position:fixed;inset:0;z-index:5000;background:#fbf9f4;padding:env(safe-area-inset-top,0px) 0 0;box-sizing:border-box;opacity:0;transition:opacity .4s cubic-bezier(.3,.7,.3,1)";
-  onbEl.innerHTML = '<iframe src="./onboard.html?v=202611300700" title="Tabistockの使い方" style="display:block;width:100%;height:100%;border:0;background:#fbf9f4"></iframe>';
+  onbEl.innerHTML = '<iframe src="./onboard.html?v=202611300650b" title="Tabistockの使い方" style="display:block;width:100%;height:100%;border:0;background:#fbf9f4"></iframe>';
   document.body.appendChild(onbEl);
   requestAnimationFrame(() => requestAnimationFrame(() => { if (onbEl) onbEl.style.opacity = "1"; }));
   syncNativeTab();

@@ -225,7 +225,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border
 /* ⑦ 登録・ログイン（この画面のまま入力できる。送信はアプリ本体（app.js）にたのむ） */
 .login{position:absolute;inset:0;padding:0 24px;display:flex;flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .login::-webkit-scrollbar{display:none}
-.login form{margin:auto 0;padding:12px 0 20px}
+.login form{margin:0;padding:clamp(20px,9vh,72px) 0 20px}
 .llogo{display:block;height:34px;width:auto;margin:0 auto 26px}
 .cap.c7{min-height:0;padding-bottom:6px}
 .ltabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}
