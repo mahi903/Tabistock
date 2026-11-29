@@ -226,7 +226,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border
 .login{position:absolute;inset:0;padding:0 24px;display:flex;flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .login::-webkit-scrollbar{display:none}
 .login form{margin:0;padding:clamp(20px,9vh,72px) 0 20px}
-.llogo{display:block;height:34px;width:auto;margin:0 auto 26px}
+.llogo{display:block;height:34px;width:auto;margin:0 auto 10px}
+.lsub{text-align:center;font-size:12.5px;line-height:1.6;color:var(--muted);margin-bottom:22px}
 .cap.c7{min-height:0;padding-bottom:6px}
 .ltabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}
 .ltabs button{padding:10px 0;text-align:center;font-size:14px;font-weight:700;color:var(--muted);transition:color var(--fast),box-shadow var(--fast)}
@@ -320,6 +321,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border
     <!-- ⑦ -->
     <section class="slide" aria-label="7：ログイン"><div class="stage"><div class="login" id="login"><form id="lform" method="post" action="about:blank" target="lsink" autocomplete="on" novalidate>
       <img class="llogo" src="../images/wordmark.png" alt="Tabistock">
+      <p class="lsub">若者のリアルな旅を、一つの場所に。</p>
       <div class="ltabs"><button type="button" class="on" data-lm="signup">新規登録</button><button type="button" data-lm="login">ログイン</button></div>
       <label class="lf" id="lNickW"><small>ユーザーネーム</small><input id="lNick" maxlength="30" autocomplete="nickname" placeholder="旅する名前" enterkeyhint="next"></label>
       <label class="lf"><small>メールアドレス</small><input id="lEmail" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="you@example.com" enterkeyhint="next"></label>

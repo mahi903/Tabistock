@@ -109,8 +109,8 @@ let aiLastTab = null;
 // ---------- 初回案内（iPhoneアプリで、ログインしていない人に、最初の1回だけ） ----------
 // 中身は onboard.html。ほかの画面の見た目とぶつからないように、枠（iframe）の中で動かす。
 // 見終わる・スキップすると、端末に印（tabistock_onb）を残して、次からは出さない。アプリを入れ直すと印が消えるので、また1回出る。
-// ONB_AUTO が false のあいだは自動では出ない（管理者だけが、マイページのメニューから確認できる）。
-const ONB_KEY = "tabistock_onb", ONB_AUTO = false;
+// ONB_AUTO が true のあいだ、自動で出る（false にすると止まる）。管理者は、マイページのメニューからいつでも確認できる。
+const ONB_KEY = "tabistock_onb", ONB_AUTO = true;
 let onbEl = null, onbChecked = false;
 const isNativeApp = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 // ---------- 閲覧数（どのページがどれくらい開かれているか）----------
@@ -134,7 +134,7 @@ function openOnboard() {
   onbEl = document.createElement("div");
   onbEl.id = "onb";
   onbEl.style.cssText = "position:fixed;inset:0;z-index:5000;background:#fbf9f4;padding:env(safe-area-inset-top,0px) 0 0;box-sizing:border-box;opacity:0;transition:opacity .4s cubic-bezier(.3,.7,.3,1)";
-  onbEl.innerHTML = '<iframe src="./onboard.html?v=202611300650b" title="Tabistockの使い方" style="display:block;width:100%;height:100%;border:0;background:#fbf9f4"></iframe>';
+  onbEl.innerHTML = '<iframe src="./onboard.html?v=202611300655" title="Tabistockの使い方" style="display:block;width:100%;height:100%;border:0;background:#fbf9f4"></iframe>';
   document.body.appendChild(onbEl);
   requestAnimationFrame(() => requestAnimationFrame(() => { if (onbEl) onbEl.style.opacity = "1"; }));
   syncNativeTab();
