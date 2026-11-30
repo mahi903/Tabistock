@@ -1743,8 +1743,8 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 /* 引っぱって更新：画面の上に出る、緑の輪（引くほど描かれ、離すと回る） */
 #ptr{position:absolute;left:50%;top:calc(var(--st) + 8px);z-index:35;width:30px;height:30px;display:grid;place-items:center;opacity:0;transform:translate(-50%,-44px);pointer-events:none}
 #ptr svg{width:22px;height:22px;fill:none;stroke:var(--green);stroke-width:2.4;stroke-linecap:round}
-#ptr.spin svg{animation:ptrspin .8s linear infinite}
-#ptr.spin circle{stroke-dashoffset:14px !important;transition:stroke-dashoffset var(--fast)}
+#ptr.ptr-on svg{animation:ptrspin .8s linear infinite}
+#ptr.ptr-on circle{stroke-dashoffset:14px !important;transition:stroke-dashoffset var(--fast)}
 @keyframes ptrspin{to{transform:rotate(360deg)}}
 /* いちばん上で、ブラウザのびよーんと引っぱって更新が二重にならないように */
 #app .view{overscroll-behavior-y:none}

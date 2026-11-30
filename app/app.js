@@ -2705,11 +2705,11 @@ async function refreshNow() {
     const s = st; st = null;
     if (!s.lock) return;
     if (!s.armed) { put(0, true); return; }
-    busy = true; put(HOLD, true); ind.classList.add("spin");
+    busy = true; put(HOLD, true); ind.classList.add("ptr-on");
     const t0 = Date.now();
     try { await refreshNow(); } catch (e) { console.error(e); toast("更新できませんでした"); }
     await new Promise((r) => setTimeout(r, Math.max(0, 700 - (Date.now() - t0))));   // 一瞬で消えてチラつかないよう、少しだけ回して見せる
-    ind.classList.remove("spin"); put(0, true);
+    ind.classList.remove("ptr-on"); put(0, true);
     setTimeout(() => { const v = $(curTab); if (v) v.style.transition = ""; svg.style.transform = ""; ring.style.strokeDashoffset = C; busy = false; }, 450);
   };
   app.addEventListener("touchend", end);
