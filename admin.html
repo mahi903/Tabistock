@@ -10,68 +10,124 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
+  :root{--green:#1f6f5b;--green-d:#175243;--green-t:#eef5f1;--ink:#1b2330;--muted:#6c7787;--line:#d3ccbd;--bg:#fbf9f4;--red:#b53d3d;--r:4px;--fast:.18s;--slow:.4s;--ease:cubic-bezier(.3,.7,.3,1)}
   *{box-sizing:border-box}
-  body{margin:0;font-family:"Noto Sans JP",-apple-system,BlinkMacSystemFont,"Helvetica Neue","Yu Gothic",sans-serif;color:#1b2330;background:#fbf9f4 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .35 0 0 0 0 .2 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
-  a{color:#1f6f5b}
-  .top{display:flex;align-items:center;justify-content:space-between;padding:18px 6%}
-  .logo{font-size:26px;font-weight:900;letter-spacing:-0.04em;color:#1f6f5b;text-decoration:none}
-  .wrap{max-width:920px;margin:20px auto 80px;padding:0 20px}
-  h1{font-size:24px;margin:0 0 4px}
-  .sub{color:#6c7787;font-size:13px;margin:0 0 24px}
-  .tabbar{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
-  .tabbar button{padding:9px 16px;border:1px solid #e7ddcb;background:#fff;border-radius:999px;font-weight:700;font-size:13px;cursor:pointer;color:#6c7787;font-family:inherit}
-  .tabbar button.on{background:#1f6f5b;color:#fff;border-color:#1f6f5b}
-  .item{display:flex;gap:16px;background:#fff;border:1px solid #e7ddcb;border-radius:16px;padding:16px;margin-bottom:14px;align-items:center}
-  .thumb{width:120px;height:84px;border-radius:10px;background-size:cover;background-position:center;background-color:#e7ddcb;flex-shrink:0}
-  .u-avatar{width:56px;height:56px;border-radius:50%;background:#1f6f5b;background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;font-weight:800;flex-shrink:0}
+  body{margin:0;font-family:"Noto Sans JP",-apple-system,BlinkMacSystemFont,"Helvetica Neue","Yu Gothic",sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+  a{color:var(--green)}
+  button{font-family:inherit}
+  /* 上のバー：文字ロゴ＋アカウント */
+  .top{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--line);background:#fff;position:sticky;top:0;z-index:5}
+  .logo img{height:22px;display:block}
+  .top .acc{font-size:13px;font-weight:700;color:var(--ink);text-decoration:none;padding:6px 12px;border:1px solid var(--line);border-radius:var(--r);transition:background var(--fast)}
+  .top .acc:hover{background:var(--green-t)}
+  .wrap{max-width:920px;margin:28px auto 80px;padding:0 20px}
+  /* 見出し：アイコン＋文字 */
+  .hd{display:flex;align-items:center;gap:10px;margin:0 0 6px}
+  .hd svg{width:26px;height:26px;flex-shrink:0;color:var(--green)}
+  h1{font-size:22px;font-weight:900;margin:0;letter-spacing:-.01em}
+  .badge-admin{font-size:11px;font-weight:800;color:var(--green-d);background:var(--green-t);border:1px solid #bfe3d3;border-radius:var(--r);padding:2px 7px}
+  .sub{color:var(--muted);font-size:13px;line-height:1.7;margin:0 0 22px}
+  /* タブ：黒い線のボタン。選んでいるものは黒い面 */
+  .tabbar{display:flex;gap:8px;margin-bottom:18px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .tabbar::-webkit-scrollbar{display:none}
+  .tabbar .grp{display:flex;border:1.5px solid var(--ink);border-radius:var(--r);overflow:hidden;flex-shrink:0;background:#fff}
+  .tabbar .grp+.grp{margin-left:auto}
+  .tabbar button{padding:9px 14px;border:0;border-right:1px solid var(--line);background:transparent;font-weight:700;font-size:13px;cursor:pointer;color:var(--ink);white-space:nowrap;transition:background var(--fast),color var(--fast)}
+  .tabbar button:last-child{border-right:0}
+  .tabbar button:hover{background:var(--green-t)}
+  .tabbar button.on{background:var(--ink);color:#fff}
+  #repBadge{color:#e2683b;font-weight:900}
+  .tabbar button.on #repBadge{color:#ffb894}
+  .count{font-size:12px;font-weight:700;color:var(--muted);margin:0 0 10px}
+  /* 一覧の行 */
+  .item{display:flex;gap:16px;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:10px;align-items:center;transition:border-color var(--fast)}
+  .item:hover{border-color:var(--ink)}
+  .thumb{width:112px;height:78px;border-radius:var(--r);background-size:cover;background-position:center;background-color:var(--green-t);flex-shrink:0}
+  .u-avatar{width:52px;height:52px;border-radius:50%;background:var(--green);background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;font-weight:800;flex-shrink:0}
   .meta{flex:1;min-width:0}
-  .meta h3{margin:0 0 4px;font-size:16px}
-  .meta .who{font-size:12px;color:#6c7787;margin:0 0 4px}
-  .meta .lead{font-size:13px;color:#48515f;margin:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-  .status-pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;margin-left:6px}
-  .s-pending{background:#fff3e6;color:#c4691f}
-  .s-published{background:#e9f5ef;color:#1f6f5b}
-  .s-rejected{background:#fdecec;color:#b53d3d}
-  .s-draft{background:#eeeef1;color:#5b6472}
-  .actions{display:flex;flex-direction:column;gap:8px;flex-shrink:0}
-  .actions a,.actions button{display:block;text-align:center;padding:9px 14px;border-radius:999px;font-size:13px;font-weight:800;text-decoration:none;cursor:pointer;font-family:inherit;border:none;white-space:nowrap}
-  .b-view{background:#faf6ee;color:#1f6f5b;border:1.5px solid #1f6f5b !important}
-  .b-approve{background:#1f6f5b;color:#fff}
-  .b-reject{background:#f3e6d6;color:#a06a1f}
-  .b-del{background:#fdecec;color:#b53d3d}
-  .empty{text-align:center;color:#6c7787;padding:50px 0}
-  .note{font-size:13px;padding:11px 14px;border-radius:10px;margin:18px 0}
-  .note.err{background:#fdecec;color:#b53d3d;border:1px solid #f3c9c9}
-  .note.ok{background:#e9f5ef;color:#1f6f5b;border:1px solid #bfe3d3}
-  @media(max-width:640px){ .item{flex-wrap:wrap} .thumb{width:100%;height:150px} .actions{flex-direction:row;width:100%;flex-wrap:wrap} .actions a,.actions button{flex:1} }
+  .meta h3{margin:0 0 4px;font-size:15px;font-weight:800;line-height:1.45;display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
+  .meta .who{font-size:12px;color:var(--muted);margin:0 0 4px}
+  .meta .lead{font-size:13px;color:#48515f;line-height:1.6;margin:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .status-pill{display:inline-block;font-size:11px;font-weight:800;padding:1px 7px;border-radius:var(--r);border:1px solid currentColor;line-height:1.6}
+  .s-pending{color:#c4691f;background:#fff6ec}
+  .s-published{color:var(--green);background:var(--green-t)}
+  .s-rejected{color:var(--red);background:#fdf1f1}
+  .s-draft{color:#5b6472;background:#f3f3f5}
+  /* ボタン：押せるものは黒い線1.5px。主役は緑の塗り */
+  .actions{display:flex;flex-direction:column;gap:6px;flex-shrink:0;min-width:116px}
+  .actions a,.actions button{display:block;text-align:center;padding:8px 12px;border-radius:var(--r);font-size:12.5px;font-weight:800;text-decoration:none;cursor:pointer;border:1.5px solid var(--ink);background:#fff;color:var(--ink);white-space:nowrap;transition:transform var(--fast) var(--ease),background var(--fast),color var(--fast)}
+  .actions a:active,.actions button:active{transform:scale(.97)}
+  .b-view:hover,.b-reject:hover{background:var(--green-t)}
+  .b-approve{background:var(--green) !important;color:#fff !important}
+  .b-approve:hover{background:var(--green-d) !important}
+  .b-reject{color:#a06a1f !important}
+  .b-del{color:var(--red) !important;border-color:var(--red) !important}
+  .b-del:hover{background:#fdf1f1 !important}
+  .empty{text-align:center;color:var(--muted);font-size:13px;padding:56px 0;border:1px dashed var(--line);border-radius:var(--r);background:#fff}
+  .note{font-size:13px;padding:10px 14px;border-radius:var(--r);margin:0 0 14px}
+  .note.err{background:#fdf1f1;color:var(--red);border:1px solid #f0c4c4}
+  .note.ok{background:var(--green-t);color:var(--green-d);border:1px solid #bfe3d3}
+  /* 道具（サムネイル作成） */
+  .tool{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);background:#fff;font-size:12.5px;line-height:1.6;color:#48515f}
+  .tool b{color:var(--ink);font-size:13px}
+  .tool .tx{flex:1;min-width:220px}
+  .tool button{padding:7px 14px;border:1.5px solid var(--ink);border-radius:var(--r);background:var(--green);color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;transition:transform var(--fast) var(--ease),background var(--fast)}
+  .tool button:hover{background:var(--green-d)}
+  .tool button:disabled{opacity:.5;cursor:default}
+  .tool #thumbMsg{color:var(--muted);font-size:12px}
+  /* ユーザーの集計 */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 10px}
+  .stat{background:#fff;border:1.5px solid var(--ink);box-shadow:4px 4px 0 var(--green);border-radius:var(--r);padding:12px 14px;min-width:0}
+  .stat p{margin:0}
+  .stat .l{font-size:11.5px;color:var(--muted);font-weight:700}
+  .stat .b{font-size:22px;font-weight:900;margin-top:4px;letter-spacing:-.01em}
+  .stat .b.sm{font-size:16px;line-height:1.4;margin-top:6px}
+  .stat .s{font-size:11px;color:var(--muted);margin-top:2px}
+  @media(max-width:760px){ .stats{grid-template-columns:repeat(2,1fr)} }
+  @media(max-width:640px){
+    .wrap{margin-top:20px}
+    .item{flex-wrap:wrap;gap:12px;align-items:flex-start}
+    .thumb{width:88px;height:64px}
+    .tabbar{flex-wrap:wrap;overflow:visible}
+    .actions{flex-direction:row;width:100%;flex-wrap:wrap;min-width:0}
+    .actions a,.actions button{flex:1}
+    .tabbar .grp+.grp{margin-left:0}
+  }
 </style>
 </head>
 <body>
   <div class="top">
-    <a class="logo" href="./index.html">Tabistock</a>
-    <a href="./account.html" style="font-size:13px;text-decoration:none;color:#6c7787">アカウント</a>
+    <a class="logo" href="./index.html"><img src="./images/wordmark.png" alt="Tabistock"></a>
+    <a class="acc" href="./account.html">アカウント</a>
   </div>
 
   <div class="wrap">
-    <h1>投稿の管理</h1>
-    <p class="sub">承認待ちの投稿を確認し、公開・却下・削除できます。（管理者のみ）</p>
+    <div class="hd">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+      <h1>投稿の管理</h1><span class="badge-admin">管理者のみ</span>
+    </div>
+    <p class="sub">承認待ちの投稿を確認して、公開・却下・削除できます。</p>
 
     <div id="gate"></div>
 
     <div id="panel" style="display:none">
       <div class="tabbar">
-        <button id="tab-pending" class="on" type="button">承認待ち</button>
-        <button id="tab-published" type="button">公開中</button>
-        <button id="tab-rejected" type="button">却下</button>
-        <button id="tab-draft" type="button">下書き</button>
-        <button id="tab-reports" type="button" style="margin-left:auto">通報<span id="repBadge"></span></button>
-        <button id="tab-users" type="button">ユーザー</button>
+        <div class="grp">
+          <button id="tab-pending" class="on" type="button">承認待ち</button>
+          <button id="tab-published" type="button">公開中</button>
+          <button id="tab-rejected" type="button">却下</button>
+          <button id="tab-draft" type="button">下書き</button>
+        </div>
+        <div class="grp">
+          <button id="tab-reports" type="button">通報<span id="repBadge"></span></button>
+          <button id="tab-users" type="button">ユーザー</button>
+        </div>
       </div>
       <div id="msg"></div>
-      <div id="thumbBox" style="margin:10px 0;padding:10px 12px;border:1.5px solid #1b2330;background:#fff;font-size:13px;line-height:1.6">
-        <b>写真を軽くする（1回だけ）</b><br>サムネイルがまだない公開中の記事に、一覧用の小さい写真（長辺720px）を作ります。
-        <button id="thumbGo" type="button" style="margin-left:8px;padding:4px 10px;border:1.5px solid #1b2330;background:#1f6f5b;color:#fff;font-weight:700">作る</button>
-        <span id="thumbMsg" style="margin-left:8px;color:#5d6b63"></span>
+      <div id="thumbBox" class="tool">
+        <div class="tx"><b>写真を軽くする（1回だけ）</b><br>サムネイルがまだない公開中の記事に、一覧用の小さい写真（長辺720px）を作ります。</div>
+        <button id="thumbGo" type="button">作る</button>
+        <span id="thumbMsg"></span>
       </div>
       <div id="list"><div class="empty">読み込み中…</div></div>
     </div>
@@ -103,7 +159,7 @@ async function loadList(){
     const ts = d => (currentTab==="draft" ? (d.updatedAt?.seconds || d.createdAt?.seconds) : d.createdAt?.seconds) || 0;
     docs.sort((a,b) => ts(b) - ts(a));
     if(!docs.length){ $("list").innerHTML = `<div class="empty">該当する投稿はありません。</div>`; return; }
-    $("list").innerHTML = docs.map(renderItem).join("");
+    $("list").innerHTML = `<p class="count">${docs.length}件</p>` + docs.map(renderItem).join("");
     bindButtons();
   }catch(err){
     console.error(err);
@@ -261,16 +317,16 @@ let USTAT = null;
 const SRC_JP = { ios:"アプリ", web:"ウェブ" };
 function uTag(id){
   const s = USTAT && USTAT.byUid[id]; if(!s) return '';
-  return `${s.v ? '' : '・<span style="color:#c2410c">メール未確認</span>'}${SRC_JP[s.src] ? '・'+SRC_JP[s.src]+'から登録' : ''}`;
+  return `${s.v ? '' : '・<span style="color:#c4691f;font-weight:700">メール未確認</span>'}${SRC_JP[s.src] ? '・'+SRC_JP[s.src]+'から登録' : ''}`;
 }
 function statBox(s, n){
-  const cell = (label, big, small) => `<div style="flex:1;min-width:120px;background:#fff;border:1.5px solid #1b2330;box-shadow:3px 3px 0 #1f6f5b;border-radius:4px;padding:12px 14px"><p style="margin:0;font-size:12px;color:#6c7787;font-weight:700">${label}</p><p style="margin:4px 0 0;font-size:24px;font-weight:900">${big}</p><p style="margin:2px 0 0;font-size:11.5px;color:#6c7787">${small}</p></div>`;
+  const cell = (label, big, small, sm) => `<div class="stat"><p class="l">${label}</p><p class="b${sm?' sm':''}">${big}</p><p class="s">${small}</p></div>`;
   if(!s) return `<p class="sub" style="margin:0 0 14px">登録ユーザー：${n}人（くわしい集計は読み込めませんでした）</p>`;
-  return `<div style="display:flex;flex-wrap:wrap;gap:12px;margin:0 0 10px">
+  return `<div class="stats">
     ${cell("登録アカウント", s.total+"人", "うちメール確認済み "+s.verified+"人")}
     ${cell("今日の新規", s.today+"人", "うちメール確認済み "+s.todayV+"人")}
     ${cell("7日間の新規", s.week+"人", "うちメール確認済み "+s.weekV+"人")}
-    ${cell("どこから登録", "アプリ "+s.src.ios+"・ウェブ "+s.src.web, "記録前（11/30より前）"+s.src.unknown+"人")}
+    ${cell("どこから登録", "アプリ "+s.src.ios+"<br>ウェブ "+s.src.web, "記録前（11/30より前）"+s.src.unknown+"人", true)}
   </div><p class="sub" style="margin:0 0 14px">メール未確認の人は、まだログインできません。日付は日本時間。</p>`;
 }
 async function loadUsers(){
