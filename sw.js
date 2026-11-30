@@ -8,7 +8,7 @@
 //   - HTML（ページ遷移）はネット優先＋失敗時キャッシュ（更新を即反映）。
 //   - CSS/JS/画像は stale-while-revalidate（まず表示→裏で更新）。
 
-const VERSION = 'tabistock-v459';
+const VERSION = 'tabistock-v460';
 const CACHE = VERSION;
 
 // ---- プッシュ通知（FCM）----
@@ -59,6 +59,8 @@ const PRECACHE = [
   '/',
   '/index.html',
   '/flights.html',
+  '/flightmap.html',
+  '/flight-routes.json',
   '/privacy.html',
   '/terms.html',
   '/support.html',

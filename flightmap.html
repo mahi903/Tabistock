@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>フライトマップ｜Tabistock</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1f6f5b">
+<link rel="icon" href="/favicon-32x32.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{ --green:#1f6f5b; --green-d:#175243; --green-l:#eef5f1; --or:#e2683b; --ink:#1b2330; --mut:#6c7787; --bg:#fbf9f4; --thin:#d3ccbd; --r:4px; --fast:.18s; --slow:.4s; --ease:cubic-bezier(.2,.7,.2,1); }
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP","Noto Sans CJK JP",system-ui,sans-serif;line-height:1.55;display:flex;flex-direction:column}
+button,select{font-family:inherit;color:inherit}
+.top{flex:0 0 auto;padding:14px 16px 10px;max-width:760px;width:100%;margin:0 auto}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bar img{height:20px;display:block}
+.bar .when{font-size:11.5px;color:var(--mut)}
+h1{margin:10px 0 10px;font-size:24px;font-weight:900;letter-spacing:-.02em;line-height:1.2}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1.5px solid var(--ink);border-radius:var(--r);overflow:hidden;background:#fff}
+.seg button{height:44px;border:0;background:none;font-size:13.5px;font-weight:700;cursor:pointer;transition:background var(--fast) var(--ease),color var(--fast) var(--ease)}
+.seg button + button{border-left:1px solid var(--thin)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.lab{margin:12px 0 6px;font-size:12px;font-weight:700;color:var(--mut)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;height:44px;padding:0 13px;border:1.5px solid var(--ink);border-radius:var(--r);background:#fff;font-size:13px;font-weight:700;cursor:pointer;transition:background var(--fast) var(--ease),color var(--fast) var(--ease)}
+.chip[aria-pressed="true"],.chip[data-on="true"]{background:var(--green);border-color:var(--green);color:#fff}
+.chip[disabled]{border-color:var(--thin);color:#8b93a0;cursor:default}
+.chip small{font-weight:500;font-size:11px;margin-left:4px}
+select.chip{appearance:none;-webkit-appearance:none;padding-right:26px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 14px) 19px,calc(100% - 9px) 19px;background-size:5px 5px;background-repeat:no-repeat}
+.mapwrap{flex:1 1 auto;position:relative;min-height:300px;border-top:1px solid var(--thin);border-bottom:1px solid var(--thin)}
+#map{position:absolute;inset:0;background:#e6ecea}
+.leaflet-container{background:#e6ecea;font-family:inherit}
+.leaflet-control-attribution{background:rgba(255,255,255,.6)!important;font-size:9px}
+.leaflet-interactive{outline:none}
+.count{position:absolute;left:10px;top:10px;z-index:500;background:#fff;border:1.5px solid var(--ink);border-radius:var(--r);padding:5px 9px;font-size:12px;font-weight:700}
+.count b{color:var(--green);font-size:15px}
+.tip{background:#fff;border:1px solid var(--ink);border-radius:var(--r);box-shadow:none;color:var(--ink);font-size:11px;font-weight:700;padding:1px 5px}
+.tip::before{display:none}
+.bottom{flex:0 0 auto;max-width:760px;width:100%;margin:0 auto;padding:10px 16px calc(14px + env(safe-area-inset-bottom))}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--ink)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:22px;border-top:2.5px solid var(--green)}
+.legend i.o{border-top:2.5px dashed var(--or)}
+.legend i.g{border-top:2.5px solid #8b93a0}
+.sheet{margin-top:10px;border-top:1.5px solid var(--ink);padding-top:10px;min-height:118px}
+.sheet .hd{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.sheet h2{margin:0;font-size:20px;font-weight:900}
+.sheet .sub{font-size:12px;color:var(--mut);text-align:right}
+.sheet p{margin:6px 0 0;font-size:13px}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.tag{font-size:11.5px;padding:3px 7px;border:1px solid var(--thin);border-radius:var(--r);background:#fff}
+.tag.l{border-color:var(--green);background:var(--green-l);color:var(--green-d);font-weight:700}
+.warn{margin-top:8px;font-size:12px;color:#a8431f}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.acts a{display:flex;align-items:center;justify-content:center;height:46px;border:1.5px solid var(--ink);border-radius:var(--r);font-size:13.5px;font-weight:700;text-decoration:none;color:var(--ink);background:#fff}
+.acts a.p{background:var(--green);border-color:var(--green);color:#fff}
+.src{margin-top:10px;font-size:11px;color:var(--mut)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="bar"><a href="/"><img src="/images/wordmark.png" alt="Tabistock"></a><span class="when" id="when"></span></div>
+  <h1>フライトマップ</h1>
+  <div class="seg" role="group" aria-label="表示の切り替え">
+    <button type="button" data-mode="lcc" aria-pressed="true">LCCだけ</button>
+    <button type="button" data-mode="all" aria-pressed="false">直行便</button>
+    <button type="button" data-mode="via" aria-pressed="false">乗り継ぎ</button>
+  </div>
+  <div id="fromBox">
+    <div class="lab">どこから出発する？</div>
+    <div class="chips" id="fromChips"></div>
+  </div>
+  <div id="hubBox" hidden>
+    <div class="lab">どこで乗り継ぐ？</div>
+    <div class="chips" id="hubChips"></div>
+  </div>
+</div>
+<div class="mapwrap"><div id="map"></div><div class="count" id="count" aria-live="polite"></div></div>
+<div class="bottom">
+  <div class="legend" id="legend"></div>
+  <div class="sheet" id="sheet" aria-live="polite"></div>
+  <div class="src" id="src"></div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var esc = function(s){ return String(s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+  if(typeof L === 'undefined'){ $('sheet').textContent = '地図を読み込めませんでした。通信環境をご確認ください。'; return; }
+
+  var GREEN='#1f6f5b', OR='#e2683b', INK='#1b2330', GREY='#8b93a0';
+  var MAIN = ['成田','羽田','関西','中部','福岡','新千歳','那覇'];
+  var JAPAN = [36.2, 138.2];
+  var state = { mode:'lcc', from:'全国', hub:'seoul', pick:null };
+  var D = null, lccSet = null;
+
+  var map = L.map('map', { minZoom:1, maxZoom:7, zoomSnap:0.25, zoomControl: window.innerWidth > 640, worldCopyJump:false }).setView([24,128], 3);
+  map.attributionControl.setPrefix('').addAttribution('Natural Earth');
+  var layer = L.layerGroup().addTo(map);
+  fetch('/world-base.json').then(function(r){ return r.json(); }).then(function(g){
+    var st = { color:'#ffffff', weight:0.8, fillColor:'#f7f2e9', fillOpacity:1 };
+    L.geoJSON(g,{ interactive:false, style:st }).addTo(map).bringToBack();
+    // 太平洋をまたぐ線のために、同じ地図を東へもう1枚ならべる
+    L.geoJSON(g,{ interactive:false, style:st, coordsToLatLng:function(c){ return L.latLng(c[1], c[0]+360); } }).addTo(map).bringToBack();
+  }).catch(function(){});
+  setTimeout(function(){ map.invalidateSize(); }, 200);
+  window.addEventListener('resize', function(){ map.invalidateSize(); });
+
+  // 南北アメリカ・ハワイ・タヒチは、日本から東まわりで線を引く
+  function east(ll){ return ll[1] < -30 ? [ll[0], ll[1]+360] : ll; }
+  function arc(a, b){
+    var pts = [], n = 24, dx = b[1]-a[1], dy = b[0]-a[0], len = Math.sqrt(dx*dx+dy*dy) || 1;
+    var bend = Math.min(len*0.14, 9), mx = (a[1]+b[1])/2 - dy/len*bend, my = (a[0]+b[0])/2 + Math.abs(dx)/len*bend;
+    for(var i=0;i<=n;i++){ var t=i/n, u=1-t; pts.push([u*u*a[0]+2*u*t*my+t*t*b[0], u*u*a[1]+2*u*t*mx+t*t*b[1]]); }
+    return pts;
+  }
+  function isLcc(code){ return lccSet.has(code); }
+
+  // いまの条件で行ける都市の一覧をつくる
+  function directList(){
+    var aps = state.from === '全国' ? Object.keys(D.routes) : [state.from];
+    var m = {};
+    aps.forEach(function(ap){
+      var r = D.routes[ap] || {};
+      Object.keys(r).forEach(function(city){
+        var codes = r[city].filter(function(c){ return state.mode !== 'lcc' || isLcc(c); });
+        if(!codes.length) return;
+        var e = m[city] || (m[city] = { city:city, c:D.cities[city].c, ll:D.cities[city].ll, codes:[], from:[] });
+        codes.forEach(function(c){ if(e.codes.indexOf(c) < 0) e.codes.push(c); });
+        e.from.push(ap);
+      });
+    });
+    return Object.keys(m).map(function(k){ return m[k]; });
+  }
+  function dot(ll, color, hollow, big){
+    return L.circleMarker(ll, { radius: big?8:5.5, color: hollow?color:'#fff', weight: hollow?2.5:1.5, fillColor: hollow?'#fff':color, fillOpacity:1 });
+  }
+
+  function draw(){
+    layer.clearLayers();
+    var pts = [], n = 0, countries = new Set();
+    if(state.mode === 'via'){
+      var hub = D.hubs.filter(function(h){ return h.k === state.hub; })[0];
+      var hll = D.cities[hub.city].ll;
+      L.polyline(arc(JAPAN, hll), { color:GREEN, weight:4, interactive:false }).addTo(layer);
+      dot(JAPAN, INK, false, false).addTo(layer).bindTooltip('日本', { permanent:true, direction:'right', className:'tip', offset:[6,0] });
+      (hub.onward||[]).forEach(function(o){
+        L.polyline(arc(hll, o.ll), { color:OR, weight:2, dashArray:'5 5', interactive:false }).addTo(layer);
+        var on = state.pick && state.pick.city === o.city;
+        dot(o.ll, OR, false, on).addTo(layer).bindTooltip(o.c, { permanent: !!on, direction:'top', className:'tip', offset:[0,-6] })
+          .on('click', function(){ state.pick = { via:true, city:o.city }; draw(); });
+        pts.push(o.ll); countries.add(o.c); n++;
+      });
+      dot(hll, GREEN, true, true).addTo(layer).bindTooltip(hub.jp, { permanent:true, direction:'bottom', className:'tip', offset:[0,8] })
+        .on('click', function(){ state.pick = null; draw(); });
+      pts.push(hll, JAPAN);
+      $('count').innerHTML = hub.jp + '経由で <b>' + countries.size + '</b> か国';
+    } else {
+      var org = state.from === '全国' ? JAPAN : D.airports[state.from];
+      var list = directList();
+      list.forEach(function(e){
+        var ll = east(e.ll), lcc = e.codes.some(isLcc), col = lcc ? GREEN : GREY;
+        var on = state.pick && state.pick.city === e.city;
+        L.polyline(arc(org, ll), { color:col, weight: on?3.5:1.3, opacity: on?1:.75, interactive:false }).addTo(layer);
+        dot(ll, col, false, on).addTo(layer).bindTooltip(e.city, { direction:'top', className:'tip', offset:[0,-6], permanent: !!on })
+          .on('click', function(){ state.pick = { city:e.city }; draw(); });
+        pts.push(ll); countries.add(e.c); n++;
+      });
+      dot(org, INK, false, false).addTo(layer).bindTooltip(state.from === '全国' ? '日本' : state.from, { permanent:true, direction:'right', className:'tip', offset:[6,0] });
+      pts.push(org);
+      $('count').innerHTML = '<b>' + countries.size + '</b> の国と地域・' + n + '都市';
+      if(state.pick && !list.some(function(e){ return e.city === state.pick.city; })) state.pick = null;
+    }
+    drawSheet();
+    return pts;
+  }
+  function fit(pts){
+    if(!pts.length) return;
+    var b = L.latLngBounds(pts);
+    map.fitBounds(b, { paddingTopLeft:[28,52], paddingBottomRight:[64,28], maxZoom:5, animate:true, duration:.4 });
+  }
+
+  function actions(country){
+    return '<div class="acts"><a class="p" href="/search.html?q=' + encodeURIComponent(country) + '">' + esc(country) + 'の旅を見る</a><a href="/flights.html">航空券相場を見る</a></div>';
+  }
+  function drawSheet(){
+    var el = $('sheet'), p = state.pick;
+    if(state.mode === 'via'){
+      var hub = D.hubs.filter(function(h){ return h.k === state.hub; })[0];
+      var o = p && (hub.onward||[]).filter(function(x){ return x.city === p.city; })[0];
+      if(!o){
+        el.innerHTML = '<div class="hd"><h2>' + esc(hub.jp) + 'で乗り継ぐ</h2><span class="sub">日本から直行のLCCがない国</span></div><p>' + esc(hub.note||'') + '。オレンジの点を押すと、行き先がわかります。</p><p class="warn">日本〜' + esc(hub.jp) + 'と、その先は別々の予約になります。乗り継ぎ時間は長めにとりましょう。</p>';
+        return;
+      }
+      el.innerHTML = '<div class="hd"><h2>' + esc(o.c) + '</h2><span class="sub">' + esc(hub.jp) + 'から ' + esc(o.city) + '</span></div>'
+        + '<div class="tags"><span class="tag l">' + esc(o.al) + '</span>' + (o.season ? '<span class="tag">' + esc(o.season) + '</span>' : '') + '</div>'
+        + (o.check ? '<p class="warn">この路線は運航が変わりやすいので、予約の前に航空会社の公式サイトで確認しましょう。</p>' : '')
+        + actions(o.c);
+      return;
+    }
+    var e = p && directList().filter(function(x){ return x.city === p.city; })[0];
+    if(!e){
+      el.innerHTML = '<div class="hd"><h2>' + (state.mode === 'lcc' ? 'LCCで行ける都市' : '直行便で行ける都市') + '</h2><span class="sub">' + esc(state.from === '全国' ? '日本の全空港' : state.from + '発') + '</span></div><p>地図の点を押すと、航空会社と出発できる空港がわかります。</p>';
+      return;
+    }
+    var codes = e.codes.slice().sort(function(a,b){ return (isLcc(b)?1:0) - (isLcc(a)?1:0); });
+    var tags = codes.map(function(c){ return '<span class="tag' + (isLcc(c) ? ' l' : '') + '">' + esc(D.airlines[c] || c) + (isLcc(c) ? '・LCC' : '') + '</span>'; }).join('');
+    var from = state.from === '全国' ? '<p>出発できる空港：' + esc(e.from.join('、')) + '</p>' : '';
+    el.innerHTML = '<div class="hd"><h2>' + esc(e.city) + '</h2><span class="sub">' + esc(e.c) + '</span></div><div class="tags">' + tags + '</div>' + from + actions(e.c);
+  }
+
+  function chips(){
+    var others = Object.keys(D.routes).filter(function(a){ return MAIN.indexOf(a) < 0; });
+    var h = ['全国'].concat(MAIN).map(function(a){ return '<button type="button" class="chip" data-from="' + a + '" aria-pressed="' + (state.from === a) + '">' + a + '</button>'; }).join('');
+    h += '<select class="chip" id="otherAp" aria-label="ほかの空港" data-on="' + (others.indexOf(state.from) >= 0) + '"><option value="">ほかの空港</option>' + others.map(function(a){ return '<option' + (state.from === a ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select>';
+    $('fromChips').innerHTML = h;
+    $('hubChips').innerHTML = D.hubs.map(function(x){
+      return x.ready ? '<button type="button" class="chip" data-hub="' + x.k + '" aria-pressed="' + (state.hub === x.k) + '">' + esc(x.jp) + '</button>'
+                     : '<button type="button" class="chip" disabled>' + esc(x.jp) + '<small>準備中</small></button>';
+    }).join('');
+    document.querySelectorAll('.seg button').forEach(function(b){ b.setAttribute('aria-pressed', String(b.dataset.mode === state.mode)); });
+    $('fromBox').hidden = state.mode === 'via';
+    $('hubBox').hidden = state.mode !== 'via';
+    $('legend').innerHTML = state.mode === 'via'
+      ? '<span><i></i>日本から乗り継ぎ地</span><span><i class="o"></i>その先（LCC）</span>'
+      : (state.mode === 'lcc' ? '<span><i></i>LCCの直行便</span>' : '<span><i></i>LCCあり</span><span><i class="g"></i>LCCなし</span>');
+  }
+  function refresh(refit){ chips(); var pts = draw(); if(refit) fit(pts); }
+
+  document.querySelector('.seg').addEventListener('click', function(ev){
+    var b = ev.target.closest('button'); if(!b || !D) return;
+    state.mode = b.dataset.mode; state.pick = null; refresh(true);
+  });
+  $('fromChips').addEventListener('click', function(ev){
+    var b = ev.target.closest('button[data-from]'); if(!b) return;
+    state.from = b.dataset.from; state.pick = null; refresh(true);
+  });
+  $('fromChips').addEventListener('change', function(ev){
+    if(ev.target.id !== 'otherAp' || !ev.target.value) return;
+    state.from = ev.target.value; state.pick = null; refresh(true);
+  });
+  $('hubChips').addEventListener('click', function(ev){
+    var b = ev.target.closest('button[data-hub]'); if(!b) return;
+    state.hub = b.dataset.hub; state.pick = null; refresh(true);
+  });
+
+  fetch('/flight-routes.json').then(function(r){ return r.json(); }).then(function(d){
+    D = d; lccSet = new Set(d.lcc);
+    $('when').textContent = '2026年冬ダイヤ時点';
+    $('src').textContent = '出典：' + d.source + '。乗り継ぎ先は各航空会社の発表をもとにTabistockがまとめたものです。運休や新しい就航は反映が遅れることがあるので、最新の運航は航空会社の公式サイトで確認しましょう。';
+    refresh(true);
+  }).catch(function(){ $('sheet').textContent = '路線のデータを読み込めませんでした。少し時間をおいて、もう一度開いてみてください。'; });
+})();
+</script>
+</body></html>
