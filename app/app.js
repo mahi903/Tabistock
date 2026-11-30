@@ -2645,6 +2645,77 @@ onAuthStateChanged(auth, async (u) => {
   maybeOnboard();
 });
 
+// ---------- 引っぱって更新：下のタブの画面のいちばん上で下に引くと、ぐるぐるが出て、最新の状態に読み直す ----------
+// どこを読み直すか：ホームの「フォロー中」「旅の掲示板」はその中身だけ、旅ひろばは質問の一覧、それ以外は記事を全部読み直す
+async function refreshNow() {
+  const k = curTab;
+  if (k === "home" && !$("folPane").hidden) return renderFeed();
+  if (k === "home" && !$("boardPane").hidden) { BOARDS = null; return renderBoard(); }
+  if (k === "sodan") { const M = await SD(); return M.renderSodan(); }
+  await loadAll();
+  if (me) { delete PROF[me]; await loadProfiles([me]); }
+  if (k !== "home") renderView(k);
+}
+(() => {
+  const app = $("app");
+  const R = 9, C = 2 * Math.PI * R;
+  const MAX = 110, GO = 64, HOLD = 52;   // 引ける長さ／ここまで引いたら更新／更新中に止めておく位置
+  const ind = document.createElement("div");
+  ind.id = "ptr"; ind.setAttribute("aria-hidden", "true");
+  ind.innerHTML = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="${R}"/></svg>`;
+  app.appendChild(ind);
+  const svg = ind.firstChild, ring = svg.firstChild;
+  ring.style.strokeDasharray = C; ring.style.strokeDashoffset = C;
+  let st = null, busy = false;
+  const view = () => (STACK.length ? null : $(curTab));
+  const ok = () => !busy && !STACK.length && SWIPE.includes(curTab) && !onbEl
+    && !app.classList.contains("swiping") && !app.classList.contains("typing") && !$("bs").classList.contains("show");
+  const put = (y, anim) => {
+    const v = view(); if (!v) return;
+    v.style.transition = anim ? "transform var(--slow) var(--ease)" : "none";
+    ind.style.transition = anim ? "transform var(--slow) var(--ease), opacity var(--slow)" : "none";
+    v.style.transform = y ? `translateY(${y}px)` : "";
+    ind.style.transform = `translate(-50%, ${y - 44}px)`;
+    ind.style.opacity = y ? Math.min(1, y / GO) : 0;
+  };
+  app.addEventListener("touchstart", (e) => {
+    st = null;
+    if (e.touches.length !== 1 || !ok()) return;
+    const v = view(); if (!v || v.scrollTop > 0) return;
+    st = { x: e.touches[0].clientX, y: e.touches[0].clientY, lock: 0, d: 0, armed: false };
+  }, { passive: true });
+  app.addEventListener("touchmove", (e) => {
+    if (!st) return;
+    const t = e.touches[0], dx = t.clientX - st.x, dy = t.clientY - st.y;
+    if (!st.lock) {
+      if (Math.hypot(dx, dy) < 8) return;
+      const v = view();
+      if (v && dy > 0 && dy > Math.abs(dx) * 1.2 && v.scrollTop <= 0) st.lock = 1; else { st = null; return; }
+    }
+    e.preventDefault();
+    const d = Math.min(MAX, Math.max(0, dy) * 0.5); st.d = d;   // 指の半分だけ動く（重さを出す）
+    put(d, false);
+    ring.style.strokeDashoffset = C * (1 - Math.min(1, d / GO) * 0.8);   // 引くほど輪が描かれていく
+    svg.style.transform = `rotate(${d * 3}deg)`;
+    if (!st.armed && d >= GO) { st.armed = true; haptic(); }
+    else if (st.armed && d < GO) st.armed = false;
+  }, { passive: false });
+  const end = async () => {
+    if (!st) return;
+    const s = st; st = null;
+    if (!s.lock) return;
+    if (!s.armed) { put(0, true); return; }
+    busy = true; put(HOLD, true); ind.classList.add("spin");
+    const t0 = Date.now();
+    try { await refreshNow(); } catch (e) { console.error(e); toast("更新できませんでした"); }
+    await new Promise((r) => setTimeout(r, Math.max(0, 700 - (Date.now() - t0))));   // 一瞬で消えてチラつかないよう、少しだけ回して見せる
+    ind.classList.remove("spin"); put(0, true);
+    setTimeout(() => { const v = $(curTab); if (v) v.style.transition = ""; svg.style.transform = ""; ring.style.strokeDashoffset = C; busy = false; }, 450);
+  };
+  app.addEventListener("touchend", end);
+  app.addEventListener("touchcancel", end);
+})();
+
 renderTab();
 loadAll().then(route).finally(hideSplash);
 countView("t-home");
