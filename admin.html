@@ -93,6 +93,7 @@
     .actions a,.actions button{flex:1}
     .tabbar .grp+.grp{margin-left:0}
   }
+  .in-app .top{display:none}
 </style>
 </head>
 <body>
@@ -133,6 +134,26 @@
     </div>
   </div>
 
+<script>
+// アプリ（/app/ の中の枠）で開いたときは、プロフィールや記事のリンクをアプリの画面で開く（ウェブ版に飛ばさない）
+(function(){
+  let app = null;
+  try { if (window.top !== window && window.top.location.pathname.indexOf('/app/') === 0) app = window.top; } catch (e) {}
+  if (!app) return;
+  document.documentElement.classList.add('in-app');
+  document.addEventListener('click', function(e){
+    const a = e.target.closest && e.target.closest('a[href]');
+    if (!a) return;
+    const h = a.getAttribute('href') || '';
+    let m, to = '';
+    if ((m = h.match(/user\.html\?uid=([^&#]+)/))) to = '#u-' + m[1];
+    else if ((m = h.match(/view\.html\?id=([^&#]+)/))) to = '#a-' + m[1];
+    if (!to) return;
+    e.preventDefault();
+    app.location.hash = to;
+  }, true);
+})();
+</script>
 <script type="module">
 import { auth, db } from "./firebase-config.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";

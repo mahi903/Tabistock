@@ -1110,7 +1110,7 @@ function pageBoardEditor(el, id) {
 // 記事(#a-ID)・プロフィール(#u-UID)・DM一覧(#dm)・DM(#dm-UID)・埋め込みページ(#w-名前) を右から重ねて開く。
 // 戻るボタン／左端スワイプは history.back() で閉じる。
 const STACK = [];
-const FRAMES = { "terms": ["/terms.html", "利用規約"], "privacy": ["/privacy.html", "プライバシーポリシー"], "post": ["/post.html", "旅程を投稿"], "post-transit": ["/post-transit.html", "トランジットを投稿"], "account": ["/account.html", "設定"], "notify": ["/account.html#notifications", "通知"], "ask": ["/ask.html", "AI相談"], "flights": ["/flights.html", "航空券の相場"] };
+const FRAMES = { "terms": ["/terms.html", "利用規約"], "privacy": ["/privacy.html", "プライバシーポリシー"], "post": ["/post.html", "旅程を投稿"], "post-transit": ["/post-transit.html", "トランジットを投稿"], "account": ["/account.html", "設定"], "notify": ["/account.html#notifications", "通知"], "ask": ["/ask.html", "AI相談"], "flights": ["/flights.html", "航空券の相場"], "admin": ["/admin.html", "管理ページ"] };
 const TI = {
   grid: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="5" height="5" rx="1.2"/><rect x="9.5" y="3" width="5" height="5" rx="1.2"/><rect x="16" y="3" width="5" height="5" rx="1.2"/><rect x="3" y="9.5" width="5" height="5" rx="1.2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2"/><rect x="16" y="9.5" width="5" height="5" rx="1.2"/><rect x="3" y="16" width="5" height="5" rx="1.2"/><rect x="9.5" y="16" width="5" height="5" rx="1.2"/><rect x="16" y="16" width="5" height="5" rx="1.2"/></svg>',
   transit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3.5l3.5 3.5L17 10.5"/><path d="M4 11V9.5a2.5 2.5 0 0 1 2.5-2.5h14"/><path d="M7 20.5L3.5 17 7 13.5"/><path d="M20 13v1.5a2.5 2.5 0 0 1-2.5 2.5h-14"/></svg>',
@@ -2146,6 +2146,7 @@ function meMenu() {
     <a class="srow" href="#x-contact">お問い合わせ・ご要望</a>
     <a class="srow" href="#x-inbox" id="mmInbox" style="display:none">お問い合わせの受信箱（管理者）</a>
     <a class="srow" href="#x-stats" id="mmStats" style="display:none">閲覧数（管理者）</a>
+    <a class="srow" href="#w-admin" id="mmAdmin" style="display:none">管理ページ（管理者）</a>
     <button class="srow" id="mmOnb" style="display:none">初回案内を見る（確認用・管理者）</button>
     <a class="srow" href="https://www.instagram.com/tabistock/" target="_blank" rel="noopener">Instagram</a>
     <p class="mlab">ACCOUNT</p>
@@ -2157,7 +2158,7 @@ function meMenu() {
   $("mmDel").onclick = deleteAccountSheet;
   $("mmPw").onclick = passwordSheet;
   $("mmPush").onclick = pushSheet;
-  isAdminMe().then((ok) => { const r = $("mmInbox"); if (r && ok) r.style.display = ""; const o = $("mmOnb"); if (o && ok) o.style.display = ""; const v = $("mmStats"); if (v && ok) v.style.display = ""; });
+  isAdminMe().then((ok) => { const r = $("mmInbox"); if (r && ok) r.style.display = ""; const o = $("mmOnb"); if (o && ok) o.style.display = ""; const v = $("mmStats"); if (v && ok) v.style.display = ""; const a = $("mmAdmin"); if (a && ok) a.style.display = ""; });
   $("mmOnb").onclick = () => { closeSheet(); openOnboard(); };
 }
 // パスワード変更（今のパスワードで本人確認 → 新しいパスワードに更新）。忘れた場合は再設定メールを送る
