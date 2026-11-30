@@ -1736,3 +1736,7 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 .vst-r b{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
 .vst-r small{grid-column:1/-1;font-size:11px;color:var(--muted);margin-top:2px}
 .vst-r i{position:absolute;left:0;bottom:-1px;height:2px;background:var(--green)}
+/* 投稿の日程：「＋」を、一言の入力欄と同じ行の右はしに置く（＋だけの空いた行をなくす） */
+.pdr{display:flex;align-items:flex-end;gap:4px}
+.pdr .pfi{flex:1;min-width:0}
+.pdr .pdx{flex:none;width:auto;padding:0 0 6px}
