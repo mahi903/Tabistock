@@ -50,6 +50,9 @@ select.chip{appearance:none;-webkit-appearance:none;padding-right:26px;backgroun
 .sheet p{margin:6px 0 0;font-size:13px}
 .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
 .tag{font-size:11.5px;padding:3px 7px;border:1px solid var(--thin);border-radius:var(--r);background:#fff}
+.tag.n{border-color:var(--or);background:#fdf0ea;color:#a8431f;font-weight:700}
+.legend b.gd{display:inline-block;width:10px;height:10px;border-radius:50%;background:#8b93a0}
+.count{line-height:1.5}
 .tag.l{border-color:var(--green);background:var(--green-l);color:var(--green-d);font-weight:700}
 .warn{margin-top:8px;font-size:12px;color:#a8431f}
 .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
@@ -146,17 +149,21 @@ select.chip{appearance:none;-webkit-appearance:none;padding-right:26px;backgroun
       var hll = D.cities[hub.city].ll;
       L.polyline(arc(JAPAN, hll), { color:GREEN, weight:4, interactive:false }).addTo(layer);
       dot(JAPAN, INK, false, false).addTo(layer).bindTooltip('日本', { permanent:true, direction:'right', className:'tip', offset:[6,0] });
-      (hub.onward||[]).forEach(function(o){
-        L.polyline(arc(hll, o.ll), { color:OR, weight:2, dashArray:'5 5', interactive:false }).addTo(layer);
-        var on = state.pick && state.pick.city === o.city;
-        dot(o.ll, OR, false, on).addTo(layer).bindTooltip(o.c, { permanent: !!on, direction:'top', className:'tip', offset:[0,-6] })
-          .on('click', function(){ state.pick = { via:true, city:o.city }; draw(); });
-        pts.push(o.ll); countries.add(o.c); n++;
+      var west = hll[1] < 90;   // 中東の乗り継ぎ地からは、南北アメリカへ西まわりで線を引く
+      var nod = 0;
+      (hub.onward||[]).slice().sort(function(x,y){ return (x.d?0:1) - (y.d?0:1); }).forEach(function(o){
+        var ll = west ? o.ll : east(o.ll);
+        var on = state.pick && state.pick.c === o.c;
+        if(!o.d || on) L.polyline(arc(hll, ll), { color: o.d?GREY:OR, weight: on?3:1.6, dashArray:'5 5', opacity: on?1:.85, interactive:false }).addTo(layer);
+        dot(ll, o.d?GREY:OR, false, on).addTo(layer).bindTooltip(o.c, { permanent: !!on, direction:'top', className:'tip', offset:[0,-6] })
+          .on('click', function(){ state.pick = { via:true, c:o.c }; draw(); });
+        if(!o.d){ pts.push(ll); nod++; }
+        countries.add(o.c); n++;
       });
       dot(hll, GREEN, true, true).addTo(layer).bindTooltip(hub.jp, { permanent:true, direction:'bottom', className:'tip', offset:[0,8] })
         .on('click', function(){ state.pick = null; draw(); });
       pts.push(hll, JAPAN);
-      $('count').innerHTML = hub.jp + '経由で <b>' + countries.size + '</b> か国';
+      $('count').innerHTML = hub.jp + '経由で <b>' + countries.size + '</b> の国と地域<br>うち直行便がない国 <b style="color:#e2683b">' + nod + '</b>';
     } else {
       var org = state.from === '全国' ? JAPAN : D.airports[state.from];
       var list = directList();
@@ -189,14 +196,13 @@ select.chip{appearance:none;-webkit-appearance:none;padding-right:26px;backgroun
     var el = $('sheet'), p = state.pick;
     if(state.mode === 'via'){
       var hub = D.hubs.filter(function(h){ return h.k === state.hub; })[0];
-      var o = p && (hub.onward||[]).filter(function(x){ return x.city === p.city; })[0];
+      var o = p && (hub.onward||[]).filter(function(x){ return x.c === p.c; })[0];
       if(!o){
-        el.innerHTML = '<div class="hd"><h2>' + esc(hub.jp) + 'で乗り継ぐ</h2><span class="sub">日本から直行のLCCがない国</span></div><p>' + esc(hub.note||'') + '。オレンジの点を押すと、行き先がわかります。</p><p class="warn">日本〜' + esc(hub.jp) + 'と、その先は別々の予約になります。乗り継ぎ時間は長めにとりましょう。</p>';
+        el.innerHTML = '<div class="hd"><h2>' + esc(hub.jp) + 'で乗り継ぐ</h2><span class="sub">1回の乗り継ぎで行ける国</span></div><p>' + esc(hub.note||'') + '。オレンジの点は、日本からの直行便がない国です。</p><p class="warn">同じ航空会社で通しの航空券を買うと、乗り継ぎで困りにくくなります。別々に予約するときは、乗り継ぎ時間を長めにとりましょう。</p>';
         return;
       }
-      el.innerHTML = '<div class="hd"><h2>' + esc(o.c) + '</h2><span class="sub">' + esc(hub.jp) + 'から ' + esc(o.city) + '</span></div>'
-        + '<div class="tags"><span class="tag l">' + esc(o.al) + '</span>' + (o.season ? '<span class="tag">' + esc(o.season) + '</span>' : '') + '</div>'
-        + (o.check ? '<p class="warn">この路線は運航が変わりやすいので、予約の前に航空会社の公式サイトで確認しましょう。</p>' : '')
+      el.innerHTML = '<div class="hd"><h2>' + esc(o.c) + '</h2><span class="sub">' + esc(hub.jp) + 'から ' + esc(o.city) + ' など</span></div>'
+        + '<div class="tags"><span class="tag' + (o.d ? '' : ' n') + '">' + (o.d ? '日本からの直行便もある' : '日本からの直行便はない') + '</span>' + (o.season ? '<span class="tag">季節運航</span>' : '') + '</div>'
         + actions(o.c);
       return;
     }
@@ -224,7 +230,7 @@ select.chip{appearance:none;-webkit-appearance:none;padding-right:26px;backgroun
     $('fromBox').hidden = state.mode === 'via';
     $('hubBox').hidden = state.mode !== 'via';
     $('legend').innerHTML = state.mode === 'via'
-      ? '<span><i></i>日本から乗り継ぎ地</span><span><i class="o"></i>その先（LCC）</span>'
+      ? '<span><i></i>日本から乗り継ぎ地</span><span><i class="o"></i>直行便がない国</span><span><b class="gd"></b>直行便もある国</span>'
       : (state.mode === 'lcc' ? '<span><i></i>LCCの直行便</span>' : '<span><i></i>LCCあり</span><span><i class="g"></i>LCCなし</span>');
   }
   function refresh(refit){ chips(); var pts = draw(); if(refit) fit(pts); }
@@ -249,7 +255,7 @@ select.chip{appearance:none;-webkit-appearance:none;padding-right:26px;backgroun
   fetch('/flight-routes.json').then(function(r){ return r.json(); }).then(function(d){
     D = d; lccSet = new Set(d.lcc);
     $('when').textContent = '2026年冬ダイヤ時点';
-    $('src').textContent = '出典：' + d.source + '。乗り継ぎ先は各航空会社の発表をもとにTabistockがまとめたものです。運休や新しい就航は反映が遅れることがあるので、最新の運航は航空会社の公式サイトで確認しましょう。';
+    $('src').textContent = '出典：' + d.source + '。乗り継ぎ先は' + (d.viaSource||'') + 'をもとに、Tabistockが国ごとにまとめたものです。北京は首都空港の路線です。運休や新しい就航は反映が遅れることがあるので、最新の運航は航空会社の公式サイトで確認しましょう。';
     refresh(true);
   }).catch(function(){ $('sheet').textContent = '路線のデータを読み込めませんでした。少し時間をおいて、もう一度開いてみてください。'; });
 })();
