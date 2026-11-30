@@ -445,7 +445,7 @@ function dayHtml(d, i) {
   const pins = d.places.length ? d.places.map((p) => esc(p.name || "名前なしのピン")).join("、") : "";
   return `<div class="pday" data-day="${i}">
     <div class="pdh"><b class="num">DAY ${i + 1}</b><small>${dayDate(i)}</small><button class="pdm" data-daymenu="${i}" aria-label="並べ替え・追加・削除">⋯</button></div>
-    <div class="pdr"><input class="pfi" data-df="summary" value="${esc(d.summary)}" placeholder="${i === 0 ? esc(ex("sum")) : "この日を一言で"}">
+    <div class="pdrow"><input class="pfi" data-df="summary" value="${esc(d.summary)}" placeholder="${i === 0 ? esc(ex("sum")) : "この日を一言で"}">
     <button class="pdx ${d.open ? "on" : ""}" data-dayopen="${i}" aria-label="${d.open ? "閉じる" : "文章・写真・場所を追加"}"><span>${d.open ? "−" : "＋"}</span></button></div>
     <div class="pdmore" ${d.open ? "" : "hidden"}>
       ${fld("その日の文章", `<textarea class="pfi" data-df="text" rows="5" placeholder="観光地を挙げるだけでもOK">${esc(d.text)}</textarea>`, "任意")}
