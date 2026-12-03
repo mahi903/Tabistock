@@ -17,5 +17,7 @@ const firebaseConfig = {
 
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
+// 確認メール・パスワード再設定メールを日本語で送る（指定しないと、Firebaseの既定の言語＝英語で届く）
+auth.languageCode = "ja";
 export const db = getFirestore(app);
 export const storage = getStorage(app);
