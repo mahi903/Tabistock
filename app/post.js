@@ -860,20 +860,18 @@ function showSurvey(onDone) {
     <div class="fbk pq-b">
       <p class="fbk-lab">投稿してみて、どうでしたか？</p>
       <p class="fbk-lead">書きにくかった点、気になった点、付け加えてほしいものなど、自由に書いてください。今後の改善に使います。</p>
-      <textarea maxlength="1900" placeholder="例：費用の入力がわかりにくかった&#10;例：写真をまとめて選べるようにしてほしい&#10;例：〇〇を書く欄がほしい"></textarea>
+      <textarea maxlength="1900" placeholder="例：〇〇を追加してほしい"></textarea>
       <button class="fbk-send" type="button" disabled>送信する</button>
     </div>`;
   root.appendChild(ov);
   requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add("on")));
-  setTimeout(() => ov.classList.add("s2"), 2800);   // お礼をしばらく見せてから、アンケートに切り替える
+  setTimeout(() => ov.classList.add("s2"), 1900);   // お礼をしばらく見せてから、アンケートに切り替える
   const ta = ov.querySelector("textarea"), send = ov.querySelector(".fbk-send"), uid = S.uid, nickname = S.nickname || "";
   let closed = false;
   const close = () => { if (closed) return; closed = true; onDone(); };
   ta.oninput = () => { send.disabled = !ta.value.trim(); };
-  // 入力中は、キーボードに隠れないように全体を上へ寄せる（入力をやめたら、元の位置に戻す）
-  const box = ov.querySelector(".fbk");
-  ta.addEventListener("focus", () => { const up = box.getBoundingClientRect().top - ov.getBoundingClientRect().top - 64; box.style.transform = up > 0 ? `translateY(${-up}px)` : ""; });
-  ta.addEventListener("blur", () => { box.style.transform = ""; });
+  // キーボードが出たときの位置は、iPhone側の動き（入力欄が見えるところまで自動で寄せる）にまかせる。
+  // こちらでも上に動かすと、二重にずれて入力欄が画面の外に出てしまう
   ov.querySelector(".pq-skip").onclick = close;
   send.onclick = async () => {
     const text = ta.value.trim(); if (!text) return;

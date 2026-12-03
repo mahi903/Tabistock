@@ -112,6 +112,9 @@ let aiLastTab = null;
 // ONB_AUTO が true のあいだ、自動で出る（false にすると止まる）。管理者は、マイページのメニューからいつでも確認できる。
 const ONB_KEY = "tabistock_onb", ONB_AUTO = true;
 let onbEl = null, onbChecked = false;
+// パスポートを開け閉めする緑の円と、下タブの出し入れをそろえるための印（1：開いている途中、-1：閉じている途中、0：ふだん）
+let ppTabHold = 0;
+const raf2 = (f) => requestAnimationFrame(() => requestAnimationFrame(f));
 const isNativeApp = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 // ---------- 閲覧数（どのページがどれくらい開かれているか）----------
 // 数だけを /api/view に送る（だれが開いたかは送らない）。同じページは、1日に1回だけ数える（開き直しで増えないように）。
@@ -177,7 +180,9 @@ function syncNativeTab() {
   if (!NTAB()) return;
   document.documentElement.classList.add("ntab");
   const sp = $("splash");
-  const hidden = STACK.length > 0 || $("app").classList.contains("typing") || $("bs").classList.contains("show") || !!document.querySelector(".md-menu,.md-ov") || !!onbEl || !!(sp && !sp.hidden && !sp.classList.contains("out"));   // 起動のロゴアニメーション中も隠す
+  // パスポートの緑の円：開くときは円が下タブに届くまでタブを残し（ppTabHold=1）、閉じるときは円が下タブを通りすぎるまで隠したままにする（-1）
+  const stackHides = ppTabHold > 0 ? STACK.length > 1 : (STACK.length > 0 || ppTabHold < 0);
+  const hidden = stackHides || $("app").classList.contains("typing") || $("bs").classList.contains("show") || !!document.querySelector(".md-menu,.md-ov") || !!onbEl || !!(sp && !sp.hidden && !sp.classList.contains("out"));   // 起動のロゴアニメーション中も隠す
   try { window.webkit.messageHandlers.tabbar.postMessage({ tab: ({ saved: "me", sodan: "ai", ai: "search" })[curTab] || curTab, hidden }); } catch (e) {}
 }
 // 下シート（マイページのメニューなど）を開いているあいだは、ネイティブのタブを隠す（シートの下の項目に被らないように）
@@ -1135,7 +1140,10 @@ function pushPage(h) {
   el.className = "page"; el.style.zIndex = 40 + STACK.length; el.dataset.k = (h.match(/^#([a-z]+)/) || [])[1] || "";
   $("pages").appendChild(el);
   STACK.push({ hash: h, el });
-  $("tab").classList.add("hide"); $("aiCmp").hidden = true; syncNativeTab();
+  // パスポートは緑の円が広がって開く。下タブは、円におおわれてから隠す（先に消えると不自然なので）
+  const viaCircle = h === "#pass" && STACK.length === 1;
+  if (viaCircle) ppTabHold = 1; else $("tab").classList.add("hide");
+  $("aiCmp").hidden = true; syncNativeTab();
   swipeBack(el);
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("open")));
   const m = h.match(/^#(a|ge|g|c|u|dm|w|fare|pass|f|x|n|p)-?(.*)$/);
@@ -1149,7 +1157,7 @@ function pushPage(h) {
   else if (kind === "dm") pageThread(el, arg);
   else if (kind === "w") pageFrame(el, arg);
   else if (kind === "f") pageFollows(el, arg);
-  else if (kind === "pass") { const entry = STACK[STACK.length - 1]; el.classList.add("ppg"); ppCircle(true, () => el.classList.add("shown")); import("./passport.js?v=202612040015").then((M) => { const pf = PASS_FOCUS; PASS_FOCUS = null; const c = M.pagePassport(el, { focus: pf, me, esc, bar, haptic, cinfo, fmtPeriod, profile: PROF[me] || {}, arts: [...MY.trips, ...MY.transit].filter((d) => d.authorId === me || d._collab), loadSig: async () => ((await getDoc(doc(db, "users", me))).data() || {}).ppSig || "", saveSig: (d) => setDoc(doc(db, "users", me), { ppSig: d }, { merge: true }), created: (auth.currentUser && auth.currentUser.metadata && auth.currentUser.metadata.creationTime) ? new Date(auth.currentUser.metadata.creationTime).toISOString().slice(0, 10) : "" }); if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("Tabistock パスポート") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
+  else if (kind === "pass") { const entry = STACK[STACK.length - 1]; el.classList.add("ppg"); ppCircle(true, () => { el.classList.add("shown"); if (STACK.includes(entry)) $("tab").classList.add("hide"); }, { edge: () => { if (ppTabHold > 0) { ppTabHold = 0; syncNativeTab(); } } }); import("./passport.js?v=202612040045").then((M) => new Promise((ok) => raf2(() => ok(M)))).then((M) => { const pf = PASS_FOCUS; PASS_FOCUS = null; const c = M.pagePassport(el, { focus: pf, me, esc, bar, haptic, cinfo, fmtPeriod, profile: PROF[me] || {}, arts: [...MY.trips, ...MY.transit].filter((d) => d.authorId === me || d._collab), loadSig: async () => ((await getDoc(doc(db, "users", me))).data() || {}).ppSig || "", saveSig: (d) => setDoc(doc(db, "users", me), { ppSig: d }, { merge: true }), created: (auth.currentUser && auth.currentUser.metadata && auth.currentUser.metadata.creationTime) ? new Date(auth.currentUser.metadata.creationTime).toISOString().slice(0, 10) : "" }); if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("Tabistock パスポート") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
   else if (kind === "x" && arg === "profile") pageProfileEdit(el);
   else if (kind === "x" && arg === "login") pageLogin(el);
   else if (kind === "x" && arg === "saved") pageSaved(el);
@@ -1159,34 +1167,57 @@ function pushPage(h) {
   else if (kind === "x") pageBlocks(el);
   else if (kind === "n") pageNotify(el);
   else if (kind === "fare") { const entry = STACK[STACK.length - 1]; import("./fares.js?v=202611300725").then((M) => M.pageFares(el, { me, bar, haptic, loadLeaflet, all: () => ALL, thumb: thumbOf, rings: ringsOf, shapes: async () => (SHAPES = SHAPES || (await fetch("/country-shapes.json").then((r) => r.json()))) })).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("航空券の相場") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
-  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612040015").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
+  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612040045").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
   haptic();
 }
 // パスポートを開く・閉じるとき：バッジの位置から緑の円が画面いっぱいに広がる／バッジへ縮んで戻る
-function ppCircle(open, mid) {
+// open … 緑の円が広がって画面をおおう（mid：おおいきった瞬間）／閉じるときは、緑でおおってから円が縮む（mid：おおいきった瞬間）
+// opt.edge … 円のふちが下タブのあたりを通った瞬間に呼ぶ（開くとき：タブに届いた／閉じるとき：タブを通りすぎた）
+// opt.later … 閉じるとき、円が縮み始めたあとで呼ぶ（重い後片付けを、動き出しとずらすため）
+function ppCircle(open, mid, opt = {}) {
   const o = window.__ppFrom || { x: innerWidth / 2, y: innerHeight / 3 };
+  let edged = false;
+  const edge = () => { if (!edged) { edged = true; if (opt.edge) opt.edge(); } };
+  const near = Math.max(0, innerHeight - 100 - o.y);   // 円の中心から、下タブのいちばん近いところまでの距離
+  const watch = (c) => {
+    const tick = () => {
+      if (edged) return;
+      if (!c.isConnected) return edge();
+      let r = 0; try { r = 20 * new DOMMatrixReadOnly(getComputedStyle(c).transform).a; } catch (e) { return edge(); }
+      if (open ? r >= near : r <= near) return edge();
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  };
   const c = document.createElement("div"); c.className = "ppcirc"; c.style.left = o.x + "px"; c.style.top = o.y + "px";
   document.body.appendChild(c);
   const R = Math.hypot(Math.max(o.x, innerWidth - o.x), Math.max(o.y, innerHeight - o.y)) / 20 + 1;
   const big = `scale(${R.toFixed(2)})`, small = "scale(.9)";
   if (open) {
     c.animate([{ transform: small }, { transform: big }], { duration: 850, easing: "cubic-bezier(.6,0,.25,1)", fill: "forwards" })
-      .onfinish = () => (mid && mid(), c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, easing: "ease-out", fill: "forwards" }).onfinish = () => c.remove());
+      .onfinish = () => (edge(), mid && mid(), c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, easing: "ease-out", fill: "forwards" }).onfinish = () => c.remove());
+    watch(c);
   } else {
     c.style.transform = big;
     c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, easing: "ease-in", fill: "forwards" }).onfinish = () => {
       if (mid) mid();
       c.animate([{ transform: big }, { transform: small }], { duration: 850, easing: "cubic-bezier(.6,0,.25,1)", fill: "forwards" })
-        .onfinish = () => c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: "forwards" }).onfinish = () => c.remove();
+        .onfinish = () => (edge(), c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: "forwards" }).onfinish = () => c.remove());
+      watch(c);
+      if (opt.later) raf2(opt.later);
     };
   }
 }
 function popPage() {
   const top = STACK.pop(); if (!top) return;
   if (top.cleanup) try { top.cleanup(); } catch (e) {}
-  if (top.el.classList.contains("ppg")) { ppCircle(false, () => top.el.remove()); }
-  else { top.el.classList.remove("open"); setTimeout(() => top.el.remove(), 380); }
-  if (!STACK.length) { $("tab").classList.remove("hide"); $("aiCmp").hidden = curTab !== "ai" || !AI_OPEN; }
+  const showTab = () => { if (!STACK.length) { $("tab").classList.remove("hide"); $("aiCmp").hidden = curTab !== "ai" || !AI_OPEN; } };
+  if (top.el.classList.contains("ppg")) {
+    // パスポートを閉じる：緑でおおいきってから、うしろで下タブを戻す。iPhoneアプリの本物のタブは、縮む円が通りすぎた瞬間に出す
+    //（緑になったとたんにタブが上に乗って見えるのを防ぐ）。ページの後片付けは、円が縮み始めてから
+    ppTabHold = -1;
+    ppCircle(false, () => { top.el.style.visibility = "hidden"; showTab(); }, { later: () => top.el.remove(), edge: () => { if (ppTabHold < 0) { ppTabHold = 0; syncNativeTab(); } } });
+  } else { top.el.classList.remove("open"); setTimeout(() => top.el.remove(), 380); showTab(); }
   // 旅ひろばの投稿から戻ったら、一覧を描き直す（回答した・いいねした・解決済みにした数をすぐ反映）
   if (!STACK.length && curTab === "sodan" && SDM) SDM.renderSodan();
   syncNativeTab();
@@ -1995,7 +2026,7 @@ function renderMe() {
   // パスポート：プロフィール画像の右下に小さなパスポート。タップで開く
   Promise.resolve(true).then(() => {
     const im = box.querySelector(".uhead .row > img"); if (!im || im.closest(".ppav")) return;
-    import("./passport.js?v=202612040015").then((M) => M.warmFonts && M.warmFonts()).catch(() => {});
+    import("./passport.js?v=202612040045").then((M) => M.warmFonts && M.warmFonts()).catch(() => {});
     const a = document.createElement("a"); a.className = "ppav"; a.href = "#pass"; a.setAttribute("aria-label", "パスポートを開く");
     a.addEventListener("click", () => { const r = (a.querySelector("i") || a).getBoundingClientRect(); window.__ppFrom = { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
     im.replaceWith(a); a.appendChild(im);

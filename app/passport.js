@@ -562,7 +562,7 @@ export function pagePassport(el, ctx) {
     fit();
     // 次にめくる・見えてくるページを先にGPUへ載せておく（めくり始めの引っかかりを防ぐ）
     // 前後のページだけGPUに載せ、離れたページは描かない（重なって見えないので、描くだけ無駄）
-    if (!fluttering) leaves.forEach((l, i) => { l.style.willChange = i >= idx - 1 && i <= idx + 1 ? "transform" : ""; l.style.visibility = i >= idx - 2 && i <= idx + 2 ? "" : "hidden"; });
+    if (!fluttering && !cer) leaves.forEach((l, i) => { l.style.willChange = i >= idx - 1 && i <= idx + 1 ? "transform" : ""; l.style.visibility = i >= idx - 2 && i <= idx + 2 ? "" : "hidden"; });
     book.classList.toggle("shift", idx > 0 && !zoom);
     book.classList.toggle("open", idx > 0 && !zoom);
     book.classList.toggle("one", idx > 0 && zoom);
@@ -758,18 +758,23 @@ export function pagePassport(el, ctx) {
     if (k >= 0) {
       cer = true; sigAsked = true;   // 演出中は、署名の画面を出さない
       el.classList.add("ppcer");
+      // これからめくるページを、動き出す前に表示して描かせておく（めくり始め・閉じ始めの一瞬の引っかかりを防ぐ）。
+      // 演出中は render() がページの出し入れを切り替えないので、ここで決めたものがそのまま保たれる
+      const T = Math.ceil((3 + k) / 2);
+      const warm = (a, b) => { for (let i = Math.max(0, a); i <= Math.min(N - 1, b); i++) { leaves[i].style.visibility = ""; leaves[i].style.willChange = "transform"; } };
+      warm(T - 8, T + 1);
       let left = false;
       const leave = () => { if (left) return; left = true; if (el.isConnected && location.hash === "#pass") history.back(); };
       el.addEventListener("click", leave);
-      Promise.all([appeared, sigReady]).then(() => setTimeout(() => {
+      appeared.then(() => setTimeout(() => {
         if (!el.isConnected || left) return;
         // スタンプが押されたら、パスポートの下にひとこと出す。少し見せてから消して、閉じる
         const cap = document.createElement("p"); cap.className = "ppcap"; cap.textContent = "新しいスタンプがパスポートに押されました！"; el.appendChild(cap);
         jumpTo(3 + k, () => {
-          cap.classList.add("on");
+          cap.classList.add("on"); warm(0, Math.min(7, T - 1)); warm(T, T + 1);   // 閉じるときにめくり戻すページも、文言を見せている間に用意しておく
           setTimeout(() => { cap.classList.remove("on"); setTimeout(() => { if (el.isConnected && !left) closeAll(leave); }, 350); }, 2400);
         });
-      }, 300));
+      }, 120));
     }
   }
   return () => removeEventListener("resize", render);
