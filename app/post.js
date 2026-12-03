@@ -387,7 +387,7 @@ const BODY = {
     return fld("国", pick("pkCountry", cs, "国を選ぶ（複数可）") + '<p class="qhint">周遊なら複数選べます。1つ目の国で地域が決まります。</p>')
       + (isDom() ? fld("都道府県", pick("pkPref", F.prefectures.join("、"), "都道府県を選ぶ（複数可）")) : "")
       + (!isDom() && F.countries.length ? `<label class="pck"><input type="checkbox" data-f="notFromJapan" ${F.notFromJapan ? "checked" : ""}><span class="bx"></span>出発地が日本以外（留学先や世界一周中など）</label>` : "")
-      + fld("旅行時期", `<div class="pdt"><input type="date" data-f="dateStart" value="${esc(F.dateStart)}"><span>〜</span><input type="date" data-f="dateEnd" value="${esc(F.dateEnd)}"></div><p class="qhint" id="pNights">${n > 0 ? `${n - 1}泊${n}日・DAYを${n}日ぶん用意します` : n < 0 || (F.dateStart && F.dateEnd && n < 1) ? "終了日が開始日より前になっています" : "開始日と終了日を選ぶと、DAYが日数ぶん用意されます"}</p>`)
+      + fld("旅行時期", `<div class="pdt"><input type="date" data-f="dateStart" value="${esc(F.dateStart)}"><span>〜</span><input type="date" data-f="dateEnd" value="${esc(F.dateEnd)}"></div><p class="qhint" id="pNights">${n > 0 ? `${n - 1}泊${n}日` : n < 0 || (F.dateStart && F.dateEnd && n < 1) ? "終了日が開始日より前になっています" : "開始日と終了日を選んでください"}</p>`)
       + fld("旅スタイル", pick("pkStyle", F.styles.map((v) => (STYLES.find((s) => s.v === v) || {}).l).filter(Boolean).join("、"), "選ぶ（複数可）"));
   },
   top() {
@@ -480,7 +480,7 @@ function onInput(e) {
 }
 function onChange(e) {
   const t = e.target;
-  if (t.dataset.f === "dateStart" || t.dataset.f === "dateEnd") { syncDays(); drawStep(); return; }
+  if (t.dataset.f === "dateStart" || t.dataset.f === "dateEnd") { dirty(); drawStep(); return; }
   if (t.dataset.f === "notFromJapan") { drawStep(); return; }
   if (t.dataset.phin) { addFiles(t.dataset.phin, [...t.files]); t.value = ""; }
 }

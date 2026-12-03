@@ -380,7 +380,7 @@
   <!-- ===== 5. 日程 ===== -->
   <section class="card">
     <h2><span class="num">5</span>日程（旅程＆旅の記録）</h2>
-    <p class="hint">旅行時期を入れると、日数ぶんのDAYが用意されます。各日を<b>一言</b>でOK <span class="req">必須</span>（<b>旅程タイムライン</b>に出ます）。文章・写真・地図は「＋」から。</p>
+    <p class="hint">「＋ 日を追加」でDAYを足せます。各日を<b>一言</b>でOK <span class="req">必須</span>（<b>旅程タイムライン</b>に出ます）。文章・写真・地図は「＋」から。</p>
     <div id="dayList"></div>
     <button class="addbtn" id="addDay" type="button">＋ 日を追加</button>
     <div class="autoall">
@@ -780,8 +780,8 @@ function autoDays(sync){
   const v = n<1 ? '' : n===1 ? 'daytrip' : n===2 ? '1night' : n<=5 ? '3-5' : n<=9 ? '1w' : n<=16 ? '2w' : '3w-plus';
   if(v) $('days').value=v; else $('days').selectedIndex=-1;
   updateMeta();
-  if(sync===false){ if(typeof renumberDays==='function') renumberDays(); }
-  else syncDayCount(n);
+  // DAYは日数に合わせて自動で増やさない（投稿者が「＋ 日を追加」で足す）。日付の表示だけ付け直す
+  if(typeof renumberDays==='function') renumberDays();
 }
 // 旅行時期の日数ぶん、一文サマリーの欄（DAY）を用意しておく。
 // 足りなければ足し、多すぎるときは後ろの「何も書いていないDAY」だけ消す（書いた日は消さない）
