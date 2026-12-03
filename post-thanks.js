@@ -4,8 +4,8 @@
 // 全員同じ内容。動画ファイルは使わず HTML/CSS の動きだけで作っている。
 
 const CSS = `
-.pt{position:fixed;inset:0;z-index:3000;background:#fbf9f4;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 20px calc(24px + env(safe-area-inset-bottom));font-family:"Noto Sans JP",-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;color:#1b2330;opacity:0;transition:opacity .3s ease;overflow:hidden}
-.pt.on{opacity:1}
+.ptk{position:fixed;inset:0;z-index:3000;background:#fbf9f4;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 20px calc(24px + env(safe-area-inset-bottom));font-family:"Noto Sans JP",-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;color:#1b2330;opacity:0;transition:opacity .3s ease;overflow:hidden}
+.ptk.on{opacity:1}
 .pt-skip{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:14px;border:none;background:none;font:inherit;font-size:13px;font-weight:700;color:#6c7787;padding:8px;cursor:pointer}
 
 /* 1. ありがとう */
@@ -15,15 +15,15 @@ const CSS = `
 .pt-check path{fill:none;stroke:#1f6f5b;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:60;stroke-dashoffset:60;animation:ptDraw .4s .75s ease forwards}
 .pt-thanks h2{margin:18px 0 6px;font-size:22px;font-weight:900;opacity:0;animation:ptUp .5s .9s ease forwards}
 .pt-thanks p{margin:0;font-size:13.5px;color:#4b5563;line-height:1.7;opacity:0;animation:ptUp .5s 1.1s ease forwards}
-.pt.step2 .pt-thanks{transform:translateY(-6px) scale(.86);margin-bottom:6px}
-.pt.step2 .pt-check{width:44px;height:44px}
-.pt.step2 .pt-thanks h2{font-size:17px;margin-top:8px}
-.pt.step2 .pt-thanks p{display:none}
+.ptk.step2 .pt-thanks{transform:translateY(-6px) scale(.86);margin-bottom:6px}
+.ptk.step2 .pt-check{width:44px;height:44px}
+.ptk.step2 .pt-thanks h2{font-size:17px;margin-top:8px}
+.ptk.step2 .pt-thanks p{display:none}
 
 /* 2. スマホの見本 */
 .pt-demo{display:none;flex-direction:column;align-items:center;opacity:0;transition:opacity .4s ease}
-.pt.step2 .pt-demo{display:flex}
-.pt.step2.show .pt-demo{opacity:1}
+.ptk.step2 .pt-demo{display:flex}
+.ptk.step2.show .pt-demo{opacity:1}
 .pt-lead{margin:0 0 12px;font-size:13px;font-weight:800;color:#1f6f5b;letter-spacing:.02em}
 .pt-phone{position:relative;width:216px;height:432px;border-radius:34px;background:#1b2330;padding:9px;box-shadow:0 18px 40px rgba(27,35,48,.22)}
 .pt-screen{position:relative;width:100%;height:100%;border-radius:26px;overflow:hidden;background:#fbf9f4}
@@ -102,7 +102,7 @@ const CSS = `
 @keyframes ptTap{50%{transform:var(--pos) scale(.75)}}
 @keyframes ptRipple{from{transform:scale(.6);opacity:1}to{transform:scale(2.2);opacity:0}}
 @media (max-height:640px){.pt-phone{transform:scale(.85);margin:-32px 0}}
-@media (prefers-reduced-motion:reduce){.pt *{animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.01s!important}}
+@media (prefers-reduced-motion:reduce){.ptk *{animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.01s!important}}
 `;
 
 const HTML = `
@@ -165,7 +165,7 @@ export function showPostThanks({ onDone, goLabel } = {}){
     document.head.appendChild(st);
   }
   const el = document.createElement("div");
-  el.className = "pt";
+  el.className = "ptk";
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-label", "投稿ありがとうございます");
   el.innerHTML = HTML;
