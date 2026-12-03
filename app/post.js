@@ -1,7 +1,7 @@
 // Tabistock アプリ版：旅程の投稿・編集（1画面1ステップ）
 // 保存の中身はサイトと共通（../post-core.js）。保存されるデータの形はサイトの post.html と同じ。
 import { auth, db } from "../firebase-config.js";
-import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, getDoc, addDoc, collection, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   COUNTRIES, STYLES, COST_ITEMS, PREF_GROUPS, MOVE_MODES, REGION_JP, COUNTRY_LL, COUNTRY_ISO, BUDGETS,
   esc, yen, cinfo, budgetFromYen, derivePrefs
@@ -10,7 +10,6 @@ import {
   SERVICE_CATS, COUNTRY_YOMI, acNorm, airlineMatches, daysVOf, nightsOf, currencyOf, languageOf, saveArticle, loadMyTransits, saveTransit, loadMyTrips
 } from "../post-core.js";
 import { collab, initCollabBox, loadCollabFrom, isMember, sameMembers, currentMembers, membersOf } from "../collab.js";
-import { showPostThanks } from "../post-thanks.js";
 
 let C = null;          // app.js から渡される道具（bar / back / toast / haptic / シート / Leaflet など）
 let F = null;          // フォームの中身
@@ -845,6 +844,48 @@ function banner(saved) {
   b.querySelector("#pbNo").onclick = () => { try { localStorage.removeItem(S.asKey); } catch (e) {} S.paused = false; b.innerHTML = ""; };
 }
 
+// ---------- 投稿したあとのアンケート ----------
+// 初めて投稿（申請）した直後に、投稿画面の上に出す。
+// 1. 画面の真ん中に「投稿ありがとうございます！」  2. それが消えて、同じ真ん中にアンケート（書きにくかった点などを自由に書いてもらう）
+// 送った内容は、お問い合わせ（feedback・種類は「投稿フォームについて」）として運営の受信箱に届く。書かずにスキップもできる。
+function showSurvey(onDone) {
+  const ov = document.createElement("div");
+  ov.className = "pq";
+  ov.innerHTML = `<button class="pq-skip" type="button">スキップ</button>
+    <div class="pq-a">
+      <svg class="pq-ck" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="36"/><path d="M24 41l11 11 21-23"/></svg>
+      <h2>投稿ありがとうございます！</h2>
+      <p class="pq-sub">管理者の承認後に公開されます。<br>公開されると、パスポートにスタンプが押されます。</p>
+    </div>
+    <div class="fbk pq-b">
+      <p class="fbk-lab">投稿してみて、どうでしたか？</p>
+      <p class="fbk-lead">書きにくかった点、気になった点、付け加えてほしいものなど、自由に書いてください。今後の改善に使います。</p>
+      <textarea maxlength="1900" placeholder="例：費用の入力がわかりにくかった&#10;例：写真をまとめて選べるようにしてほしい&#10;例：〇〇を書く欄がほしい"></textarea>
+      <button class="fbk-send" type="button" disabled>送信する</button>
+    </div>`;
+  root.appendChild(ov);
+  requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add("on")));
+  setTimeout(() => ov.classList.add("s2"), 2800);   // お礼をしばらく見せてから、アンケートに切り替える
+  const ta = ov.querySelector("textarea"), send = ov.querySelector(".fbk-send"), uid = S.uid, nickname = S.nickname || "";
+  let closed = false;
+  const close = () => { if (closed) return; closed = true; onDone(); };
+  ta.oninput = () => { send.disabled = !ta.value.trim(); };
+  // 入力中は、キーボードに隠れないように全体を上へ寄せる（入力をやめたら、元の位置に戻す）
+  const box = ov.querySelector(".fbk");
+  ta.addEventListener("focus", () => { const up = box.getBoundingClientRect().top - ov.getBoundingClientRect().top - 64; box.style.transform = up > 0 ? `translateY(${-up}px)` : ""; });
+  ta.addEventListener("blur", () => { box.style.transform = ""; });
+  ov.querySelector(".pq-skip").onclick = close;
+  send.onclick = async () => {
+    const text = ta.value.trim(); if (!text) return;
+    send.disabled = true; send.textContent = "送信中…";
+    try {
+      await addDoc(collection(db, "feedback"), { uid, nickname, kind: "post", text: ("［投稿後アンケート］\n" + text).slice(0, 2000), read: false, createdAt: serverTimestamp() });
+      C.haptic(); C.toast("送信しました。ありがとうございます");
+      close();
+    } catch (e) { console.error(e); C.toast("送れませんでした。時間をおいてもう一度お試しください"); send.disabled = false; send.textContent = "送信する"; }
+  };
+}
+
 // ---------- 保存 ----------
 async function submit(mode) {
   if (S.saving) return;
@@ -895,7 +936,8 @@ async function submit(mode) {
         }).catch(() => {});
       }, 450);
     } : () => C.done(r.id);
-    if (r.firstSubmit) { showPostThanks({ onDone: finish, goLabel: (S.stacked && S.kind === "transit") ? "旅程の編集に戻る" : "マイページへ" }); return; }
+    // 初めて投稿（申請）したとき：お礼と、投稿フォームについてのアンケートを出す（スタンプは、公開されたあとにパスポートで押される）
+    if (r.firstSubmit) { showSurvey(finish); return; }
     C.toast(r.status === "published" ? "記事を更新しました" : "更新しました。承認後に公開されます");
     finish();
   } catch (err) {

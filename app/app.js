@@ -1110,6 +1110,8 @@ function pageBoardEditor(el, id) {
 // 記事(#a-ID)・プロフィール(#u-UID)・DM一覧(#dm)・DM(#dm-UID)・埋め込みページ(#w-名前) を右から重ねて開く。
 // 戻るボタン／左端スワイプは history.back() で閉じる。
 const STACK = [];
+// 記事が公開されて初めて開いたとき、パスポートのどの記事のページまでめくるか（1回使ったら消す）
+let PASS_FOCUS = null;
 const FRAMES = { "terms": ["/terms.html", "利用規約"], "privacy": ["/privacy.html", "プライバシーポリシー"], "post": ["/post.html", "旅程を投稿"], "post-transit": ["/post-transit.html", "トランジットを投稿"], "account": ["/account.html", "設定"], "notify": ["/account.html#notifications", "通知"], "ask": ["/ask.html", "AI相談"], "flights": ["/flights.html", "航空券の相場"], "admin": ["/admin.html", "管理ページ"] };
 const TI = {
   grid: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="5" height="5" rx="1.2"/><rect x="9.5" y="3" width="5" height="5" rx="1.2"/><rect x="16" y="3" width="5" height="5" rx="1.2"/><rect x="3" y="9.5" width="5" height="5" rx="1.2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.2"/><rect x="16" y="9.5" width="5" height="5" rx="1.2"/><rect x="3" y="16" width="5" height="5" rx="1.2"/><rect x="9.5" y="16" width="5" height="5" rx="1.2"/><rect x="16" y="16" width="5" height="5" rx="1.2"/></svg>',
@@ -1147,7 +1149,7 @@ function pushPage(h) {
   else if (kind === "dm") pageThread(el, arg);
   else if (kind === "w") pageFrame(el, arg);
   else if (kind === "f") pageFollows(el, arg);
-  else if (kind === "pass") { const entry = STACK[STACK.length - 1]; el.classList.add("ppg"); ppCircle(true, () => el.classList.add("shown")); import("./passport.js?v=202611281516").then((M) => { const c = M.pagePassport(el, { me, esc, bar, haptic, cinfo, fmtPeriod, profile: PROF[me] || {}, arts: [...MY.trips, ...MY.transit].filter((d) => d.authorId === me || d._collab), loadSig: async () => ((await getDoc(doc(db, "users", me))).data() || {}).ppSig || "", saveSig: (d) => setDoc(doc(db, "users", me), { ppSig: d }, { merge: true }), created: (auth.currentUser && auth.currentUser.metadata && auth.currentUser.metadata.creationTime) ? new Date(auth.currentUser.metadata.creationTime).toISOString().slice(0, 10) : "" }); if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("Tabistock パスポート") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
+  else if (kind === "pass") { const entry = STACK[STACK.length - 1]; el.classList.add("ppg"); ppCircle(true, () => el.classList.add("shown")); import("./passport.js?v=202612040015").then((M) => { const pf = PASS_FOCUS; PASS_FOCUS = null; const c = M.pagePassport(el, { focus: pf, me, esc, bar, haptic, cinfo, fmtPeriod, profile: PROF[me] || {}, arts: [...MY.trips, ...MY.transit].filter((d) => d.authorId === me || d._collab), loadSig: async () => ((await getDoc(doc(db, "users", me))).data() || {}).ppSig || "", saveSig: (d) => setDoc(doc(db, "users", me), { ppSig: d }, { merge: true }), created: (auth.currentUser && auth.currentUser.metadata && auth.currentUser.metadata.creationTime) ? new Date(auth.currentUser.metadata.creationTime).toISOString().slice(0, 10) : "" }); if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("Tabistock パスポート") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
   else if (kind === "x" && arg === "profile") pageProfileEdit(el);
   else if (kind === "x" && arg === "login") pageLogin(el);
   else if (kind === "x" && arg === "saved") pageSaved(el);
@@ -1157,7 +1159,7 @@ function pushPage(h) {
   else if (kind === "x") pageBlocks(el);
   else if (kind === "n") pageNotify(el);
   else if (kind === "fare") { const entry = STACK[STACK.length - 1]; import("./fares.js?v=202611300725").then((M) => M.pageFares(el, { me, bar, haptic, loadLeaflet, all: () => ALL, thumb: thumbOf, rings: ringsOf, shapes: async () => (SHAPES = SHAPES || (await fetch("/country-shapes.json").then((r) => r.json()))) })).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("航空券の相場") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
-  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202611300910").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
+  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612040015").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
   haptic();
 }
 // パスポートを開く・閉じるとき：バッジの位置から緑の円が画面いっぱいに広がる／バッジへ縮んで戻る
@@ -1993,7 +1995,7 @@ function renderMe() {
   // パスポート：プロフィール画像の右下に小さなパスポート。タップで開く
   Promise.resolve(true).then(() => {
     const im = box.querySelector(".uhead .row > img"); if (!im || im.closest(".ppav")) return;
-    import("./passport.js?v=202611281516").then((M) => M.warmFonts && M.warmFonts()).catch(() => {});
+    import("./passport.js?v=202612040015").then((M) => M.warmFonts && M.warmFonts()).catch(() => {});
     const a = document.createElement("a"); a.className = "ppav"; a.href = "#pass"; a.setAttribute("aria-label", "パスポートを開く");
     a.addEventListener("click", () => { const r = (a.querySelector("i") || a).getBoundingClientRect(); window.__ppFrom = { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
     im.replaceWith(a); a.appendChild(im);
@@ -2007,6 +2009,30 @@ function renderMe() {
 // ---------- 自分の投稿（旅程／トランジット／共同投稿）と記事メニュー ----------
 const STATUS_LABEL = { published: "公開中", pending: "承認待ち", rejected: "却下", draft: "下書き", hidden: "非表示" };
 let myTab = "trips", MY = { trips: [], transit: [], collab: [], invites: [] };
+// ---------- 記事が公開されたら、パスポートを開いてスタンプを押す ----------
+// 承認待ちの記事のIDを、この端末に覚えておく。次に見たときに「公開」に変わっていたら、パスポートをその記事のページまで開く（記事1本につき1回だけ）。
+const stwKey = () => "tabistock_stampwait:" + me;
+const stwGet = () => { try { const a = JSON.parse(localStorage.getItem(stwKey()) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+const stwSet = (a) => { try { localStorage.setItem(stwKey(), JSON.stringify([...new Set(a)].slice(-40))); } catch (e) {} };
+const stwFirst = () => { try { return localStorage.getItem(stwKey()) === null; } catch (e) { return false; } };
+let stwTimer = 0;
+function stampCheck(tries = 0) {
+  clearTimeout(stwTimer);
+  if (!me) return;
+  const mine = [...MY.trips, ...MY.transit].filter((d) => d.authorId === me || d._collab);
+  const wait = stwGet(), pend = mine.filter((d) => d.status === "pending").map((d) => d.id);
+  const live = mine.filter((d) => d.status === "published" && wait.includes(d.id));
+  if (!live.length) { stwSet(pend); return; }   // 取り下げ・削除された記事は、ここでリストから消える
+  // ほかの画面・起動のロゴ・初回案内・メニューが出ている間は開かない。少し待って、もう一度ためす（だめなら、次に読み込んだときに）
+  const sp = $("splash");
+  const blocked = STACK.length || onbEl || (sp && !sp.hidden && !sp.classList.contains("out")) || $("bs").classList.contains("show") || document.querySelector(".md-menu,.md-ov,.viewer");
+  if (blocked) { stwSet([...live.map((d) => d.id), ...pend]); if (tries < 8) stwTimer = setTimeout(() => stampCheck(tries + 1), 1500); return; }
+  stwSet(pend);
+  const b = curTab === "me" ? (document.querySelector("#me .ppav i") || document.querySelector("#me .ppav")) : null;
+  if (b) { const r = b.getBoundingClientRect(); window.__ppFrom = { x: r.left + r.width / 2, y: r.top + r.height / 2 }; } else window.__ppFrom = null;
+  PASS_FOCUS = live[live.length - 1].id;
+  location.hash = "#pass";
+}
 async function loadMyPosts() {
   if (!me) return;
   const docs = [], invites = [];
@@ -2025,6 +2051,7 @@ async function loadMyPosts() {
   const owned = docs.filter((d) => !d._collab);
   // 旅程とトランジットに分ける。共同投稿の記事もそれぞれに混ぜて、カードに「共同投稿」のラベルを出す
   MY = { trips: docs.filter((d) => d.type !== "transit"), transit: docs.filter((d) => d.type === "transit"), collab: docs.filter((d) => d._collab || (d.coAuthorIds || []).length || (d.coAuthorInvites || []).length), invites };
+  stampCheck();
   await loadProfiles(invites.map((d) => d.authorId));
   ["trips", "transit", "collab"].forEach((k) => { const n = document.querySelector(`[data-mn="${k}"]`); if (n) n.textContent = MY[k].length || ""; });
   const dot = $("invDot"); if (dot) dot.hidden = !invites.length;
@@ -2645,6 +2672,7 @@ onAuthStateChanged(auth, async (u) => {
     watchDmBadge();
   }
   if (curTab === "me") renderMe();
+  else if (me && (stwGet().length || stwFirst())) setTimeout(loadMyPosts, 3000);   // 承認待ちの記事があるとき（と、この端末で最初の1回）だけ、公開されたか見に行く（起動のロゴのあとに）
   if (!$("folPane").hidden) renderFeed();
   if (curTab === "ai") { aiLoad(); aiRender(); }
   maybeOnboard();

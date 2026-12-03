@@ -8,6 +8,12 @@ const FONTS = "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@
 const CSS = `
 .ppw{display:flex;flex-direction:column;align-items:center;min-height:100%;padding-bottom:calc(30px + var(--sb))!important;overflow-x:hidden}
 .pp-stage{flex:1;width:100%;display:grid;place-items:center;padding:30px 0 12px}
+.ppcer>.bar2,.ppcer .pp-strip,.ppcer .pp .hint{display:none}
+.ppcer .ppw{padding-top:0!important;padding-bottom:0!important;min-height:100%;height:100%}
+.ppcer .pp-stage{padding:0}
+.ppcer .pp{cursor:default}
+.ppcap{position:absolute;left:0;right:0;bottom:calc(var(--sb,0px) + 9vh);z-index:60;text-align:center;font:800 15px 'Noto Sans JP',sans-serif;color:#1b2330;letter-spacing:.02em;pointer-events:none;opacity:0;transform:translateY(6px);transition:opacity .4s cubic-bezier(.3,.7,.3,1),transform .4s cubic-bezier(.3,.7,.3,1)}
+.ppcap.on{opacity:1;transform:none}
 .pp{--W:min(320px,84vw);position:relative;width:var(--W);aspect-ratio:88/125;will-change:transform;transform:scale(1) translateX(0);transition:transform .95s cubic-bezier(.45,.05,.25,1);perspective:1800px;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:pan-y;color:#1b2330}
 .pp.shift{transform:scale(var(--pps,1)) translateX(50%)}
 .pp.one{transform:scale(1) translateX(0)}.pp.one.lft{transform:scale(1) translateX(100%)}
@@ -513,17 +519,18 @@ export function pagePassport(el, ctx) {
   // 登場：フォントがそろってから、手前に傾いた状態でふわっと置かれる（読み込みが遅くても2秒で出す）
   const START = "translateY(55vh) rotateX(16deg) scale(.94)";
   inner.style.opacity = "0"; inner.style.transform = START;
+  let shown; const appeared = new Promise((r) => (shown = r));
   Promise.all([Promise.race([fontsReady, new Promise((r) => setTimeout(r, 2000))]), new Promise((r) => setTimeout(r, el.classList.contains("ppg") ? 1050 : 480))]).then(() => {
     // 1度だけ見えない位置で描かせてから動かす（最初のコマで描画が詰まってカクつくのを防ぐ）
     inner.style.opacity = "0.01";
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const an = inner.animate([{ transform: START, opacity: 0 }, { transform: "translateY(-10px) rotateX(-2deg) scale(1.01)", opacity: 1, offset: 0.72 }, { transform: "none", opacity: 1 }], { duration: 2100, easing: "cubic-bezier(.2,.75,.25,1)", fill: "forwards" });
-      an.onfinish = () => { inner.style.opacity = ""; inner.style.transform = ""; an.cancel(); };
+      an.onfinish = () => { inner.style.opacity = ""; inner.style.transform = ""; an.cancel(); shown(); };
     }));
   });
 
   book.querySelectorAll(".paper .stamp").forEach((s) => s.classList.add("wait"));
-  let idx = 0, zoom = false, sd = "L", busy = false;
+  let idx = 0, zoom = false, sd = "L", busy = false, cer = false;
   const buzz = () => { try { haptic && haptic(); } catch (e) {} };
   const fit = () => { const W = book.offsetWidth || 320; book.style.setProperty("--pps", Math.min(1, (innerWidth - 20) / (2 * W)).toFixed(3)); };
   const pnoOf = (f) => (f && f.querySelector(".pno") ? f.querySelector(".pno").textContent : "");
@@ -571,7 +578,7 @@ export function pagePassport(el, ctx) {
   let sig = null, sigAsked = false;
   const sigSvg = (d) => `<svg viewBox="0 0 300 110" preserveAspectRatio="xMinYMid meet">${isBrush(d) ? brushSvgPaths(d, "#1b2330") : `<path d="${esc(d)}" fill="none" stroke="#1b2330" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`}</svg>`;
   const showSig = () => { const v = el.querySelector(".ppsv"); if (v) v.innerHTML = sig ? sigSvg(sig) : "<em>タップして署名する</em>"; };
-  Promise.resolve(loadSig ? loadSig() : "").then((d) => { sig = d || ""; showSig(); }).catch(() => { sig = ""; showSig(); });
+  const sigReady = Promise.resolve(loadSig ? loadSig() : "").then((d) => { sig = d || ""; showSig(); }).catch(() => { sig = ""; showSig(); });
   function openSign(after) {
     sigAsked = true;
     const ov = document.createElement("div"); ov.className = "ppsign";
@@ -693,13 +700,15 @@ export function pagePassport(el, ctx) {
     zoomOut(() => flutter(0, () => { busy = false; hint.classList.remove("gone"); if (after) setTimeout(after, 250); }));
   }
   // 一覧からページへ：引いて、パラパラめくって、そのページに寄る
-  function jumpTo(f) {
+  function jumpTo(f, pressed) {
     if (busy) return;
     const t = Math.ceil(f / 2), sideT = f % 2 ? "L" : "R";
-    if (t === idx) { if (!(zoom && sd === sideT)) { busy = true; zoomIn(sideT, () => press(sideT === "L" ? pageL() : pageR())); } return; }
-    if (idx === 0 && sig === "" && !sigAsked) return openSign(() => jumpTo(f));
+    // 寄ったページのスタンプを押す。pressed があれば、押し終わったあとに呼ぶ
+    const stampIt = () => { const n = press(sideT === "L" ? pageL() : pageR()); if (pressed) setTimeout(pressed, 250 + 320 * n + 350); };
+    if (t === idx) { if (!(zoom && sd === sideT)) { busy = true; zoomIn(sideT, stampIt); } return; }
+    if (idx === 0 && sig === "" && !sigAsked) return openSign(() => jumpTo(f, pressed));
     busy = true; hint.classList.add("gone");
-    zoomOut(() => flutter(t, () => setTimeout(() => zoomIn(sideT, () => press(sideT === "L" ? pageL() : pageR())), 300)));
+    zoomOut(() => flutter(t, () => setTimeout(() => zoomIn(sideT, stampIt), 300)));
   }
   // シェア：ストーリー用の画像を作って、共有シート（使えないときは保存用の画面）を出す
   el.querySelector("#ppShare").onclick = async (e) => {
@@ -732,6 +741,7 @@ export function pagePassport(el, ctx) {
   let sx = 0, sy = 0;
   book.addEventListener("pointerdown", (e) => { sx = e.clientX; sy = e.clientY; });
   book.addEventListener("pointerup", (e) => {
+    if (cer) return;
     if (e.target.closest("a,button")) return;
     if (e.target.closest("[data-sig]") && idx > 0 && !busy) { openSign(); return; }
     const dx = e.clientX - sx, dy = e.clientY - sy;
@@ -740,5 +750,27 @@ export function pagePassport(el, ctx) {
   });
   addEventListener("resize", render);
   render();
+  // 記事が公開されて初めて開いたとき（ctx.focus）：演出だけを見せる。
+  // パスポートが出てくる → パラパラ開く → その記事のページに寄ってスタンプが押される（下に「新しいスタンプが…」）→ 閉じる → 元の画面に戻る。
+  // 上のバーと下の一覧は出さない。手でめくる操作も受け付けない（画面をタップすると、途中でも閉じる）。
+  if (ctx.focus) {
+    const k = arts.findIndex((d) => d.id === ctx.focus);
+    if (k >= 0) {
+      cer = true; sigAsked = true;   // 演出中は、署名の画面を出さない
+      el.classList.add("ppcer");
+      let left = false;
+      const leave = () => { if (left) return; left = true; if (el.isConnected && location.hash === "#pass") history.back(); };
+      el.addEventListener("click", leave);
+      Promise.all([appeared, sigReady]).then(() => setTimeout(() => {
+        if (!el.isConnected || left) return;
+        // スタンプが押されたら、パスポートの下にひとこと出す。少し見せてから消して、閉じる
+        const cap = document.createElement("p"); cap.className = "ppcap"; cap.textContent = "新しいスタンプがパスポートに押されました！"; el.appendChild(cap);
+        jumpTo(3 + k, () => {
+          cap.classList.add("on");
+          setTimeout(() => { cap.classList.remove("on"); setTimeout(() => { if (el.isConnected && !left) closeAll(leave); }, 350); }, 2400);
+        });
+      }, 300));
+    }
+  }
   return () => removeEventListener("resize", render);
 }
