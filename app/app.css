@@ -1748,3 +1748,16 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 @keyframes ptrspin{to{transform:rotate(360deg)}}
 /* いちばん上で、ブラウザのびよーんと引っぱって更新が二重にならないように */
 #app .view{overscroll-behavior-y:none}
+
+/* 写真のない日：四角の代わりに丸と線（タイムライン） */
+.days.alln:before{display:none}
+.days.f0:before{top:29px}
+.day.nd>button{padding:0;min-height:58px}
+.day.nd>button:not([data-day]){cursor:default}
+.day .tl{width:52px;align-self:stretch;flex:none;position:relative;display:grid;place-items:center}
+.day .tl:before,.day .tl:after{content:'';position:absolute;left:50%;width:3px;margin-left:-1.5px;background:var(--green)}
+.day .tl:before{top:0;bottom:50%;display:none}
+.day .tl:after{top:50%;bottom:0;display:none}
+.day .tl.up:before,.day .tl.dn:after{display:block}
+.day .tl i{width:13px;height:13px;border-radius:50%;background:var(--green);position:relative;z-index:1;box-shadow:0 0 0 4px var(--bg)}
+.day .tl.up i,.day .tl.dn i{box-shadow:none}
