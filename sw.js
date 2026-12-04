@@ -8,7 +8,7 @@
 //   - HTML（ページ遷移）はネット優先＋失敗時キャッシュ（更新を即反映）。
 //   - CSS/JS/画像は stale-while-revalidate（まず表示→裏で更新）。
 
-const VERSION = 'tabistock-v471';
+const VERSION = 'tabistock-v472';
 const CACHE = VERSION;
 
 // ---- プッシュ通知（FCM）----
@@ -99,7 +99,7 @@ const PRECACHE = [
 const LIB = 'tabistock-lib';
 const IMG = 'tabistock-img';
 const IMG_MAX = 60;
-const KEEP = [CACHE, LIB, IMG, 'tabistock-data'];
+const KEEP = [CACHE, LIB, IMG, 'tabistock-data', 'tabistock-planfiles'];   // planfiles＝旅の計画の添付（圏外でも開けるように残す）
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const FIREBASE_LIBS = ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js', 'firebase-storage.js'].map((f) => FB + f);
 

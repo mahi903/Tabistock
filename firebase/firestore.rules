@@ -29,6 +29,11 @@ service cloud.firestore {
         allow read, write: if isSignedIn() && request.auth.uid == uid;
       }
 
+      // 旅の計画（予約・支払い・日ごとの予定）。本人だけが読み書きできる。
+      match /plans/{planId} {
+        allow read, write: if isSignedIn() && request.auth.uid == uid;
+      }
+
       // プッシュ通知トークン。本人だけが登録・削除できる。
       // 送信側（サーバー/firebase-admin）はルールを介さず読めるため read は本人のみで十分。
       match /pushTokens/{tokenId} {

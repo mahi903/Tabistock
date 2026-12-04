@@ -149,6 +149,7 @@ export default async function handler(req, res) {
     await rdel(me);
     await rdel(db.collection("publicProfiles").doc(uid));
     await delFolder(`avatars/${uid}/`);
+    await delFolder(`plans/${uid}/`);   // 旅の計画の添付
 
     // 7) ログイン情報（最後に消す）
     await admin.auth().deleteUser(uid);

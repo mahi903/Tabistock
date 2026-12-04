@@ -219,7 +219,7 @@ function renderView(k, opt = {}) {
     renderSearch();
   }
   if (k === "me") renderMe();
-  if (k === "post") renderDrafts();
+  if (k === "post") { renderDrafts(); renderPlans(); }
   if (k === "saved") renderSaved();
   if (k === "ai") { aiLoad(); aiRender(); }
   if (k === "sodan") SD().then((M) => M.renderSodan());
@@ -1126,7 +1126,7 @@ const TI = {
   photo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="18" height="17" rx="3.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="M20.5 15.5l-4.5-4.5L5 20.3"/></svg>',
 };
 const BACK = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
-function isPageHash(h) { return /^#(a-|g-|ge-|c-|u-|dm|w-|f-|x-|n$|p$|p-|fare$|pass$)/.test(h); }
+function isPageHash(h) { return /^#(a-|g-|ge-|c-|u-|dm|w-|f-|x-|t-|n$|p$|p-|fare$|pass$)/.test(h); }
 function route() {
   const h = location.hash;
   if (!isPageHash(h)) { while (STACK.length) popPage(); return; }
@@ -1146,7 +1146,7 @@ function pushPage(h) {
   $("aiCmp").hidden = true; syncNativeTab();
   swipeBack(el);
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("open")));
-  const m = h.match(/^#(a|ge|g|c|u|dm|w|fare|pass|f|x|n|p)-?(.*)$/);
+  const m = h.match(/^#(a|ge|g|c|u|dm|w|fare|pass|f|x|n|p|t)-?(.*)$/);
   const kind = m[1], arg = decodeURIComponent(m[2] || "");
   if (kind === "a") pageArticle(el, arg);
   else if (kind === "g") pageBoard(el, arg);
@@ -1158,6 +1158,7 @@ function pushPage(h) {
   else if (kind === "w") pageFrame(el, arg);
   else if (kind === "f") pageFollows(el, arg);
   else if (kind === "pass") { const entry = STACK[STACK.length - 1]; el.classList.add("ppg"); ppCircle(true, () => { el.classList.add("shown"); if (STACK.includes(entry)) $("tab").classList.add("hide"); }, { edge: () => { if (ppTabHold > 0) { ppTabHold = 0; syncNativeTab(); } } }); import("./passport.js?v=202612040045").then((M) => new Promise((ok) => raf2(() => ok(M)))).then((M) => { const pf = PASS_FOCUS; PASS_FOCUS = null; const c = M.pagePassport(el, { focus: pf, me, esc, bar, haptic, cinfo, fmtPeriod, profile: PROF[me] || {}, arts: [...MY.trips, ...MY.transit].filter((d) => d.authorId === me || d._collab), loadSig: async () => ((await getDoc(doc(db, "users", me))).data() || {}).ppSig || "", saveSig: (d) => setDoc(doc(db, "users", me), { ppSig: d }, { merge: true }), created: (auth.currentUser && auth.currentUser.metadata && auth.currentUser.metadata.creationTime) ? new Date(auth.currentUser.metadata.creationTime).toISOString().slice(0, 10) : "" }); if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("Tabistock パスポート") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
+  else if (kind === "t") { const entry = STACK[STACK.length - 1]; isAdminMe().then((ok) => { if (!ok) { el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">この機能は準備中です</p></div>'; return null; } return import("./plan.js?v=202612041545").then((M) => M.pagePlan(el, arg, planCtx())); }).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
   else if (kind === "x" && arg === "profile") pageProfileEdit(el);
   else if (kind === "x" && arg === "login") pageLogin(el);
   else if (kind === "x" && arg === "saved") pageSaved(el);
@@ -1167,7 +1168,7 @@ function pushPage(h) {
   else if (kind === "x") pageBlocks(el);
   else if (kind === "n") pageNotify(el);
   else if (kind === "fare") { const entry = STACK[STACK.length - 1]; import("./fares.js?v=202611300725").then((M) => M.pageFares(el, { me, bar, haptic, loadLeaflet, all: () => ALL, thumb: thumbOf, rings: ringsOf, shapes: async () => (SHAPES = SHAPES || (await fetch("/country-shapes.json").then((r) => r.json()))) })).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("航空券の相場") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
-  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612041205").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
+  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612041545").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
   haptic();
 }
 // パスポートを開く・閉じるとき：バッジの位置から緑の円が画面いっぱいに広がる／バッジへ縮んで戻る
@@ -2121,6 +2122,14 @@ function drawMyPosts() {
       haptic(); loadMyPosts();
     } catch (e) { toast("操作できませんでした"); b.disabled = false; }
   }));
+}
+// 旅の計画（試験中）：いまは管理者にだけ、投稿タブに出す
+function planCtx() { return { me, name: (PROF[me] || {}).nickname || "自分", bar, back, toast, haptic, sheet: openBS, closeSheet, card: gridCard, art: (id) => BY[id] || null, savedList: () => ALL.filter((d) => saved.has(d.id)) }; }
+async function renderPlans() {
+  const sec = $("planSec"); if (!sec) return;
+  if (!me || !(await isAdminMe())) { sec.hidden = true; return; }
+  try { const M = await import("./plan.js?v=202612041545"); sec.hidden = false; await M.renderPlanList($("planList"), planCtx()); }
+  catch (e) { console.error(e); sec.hidden = true; }
 }
 // 投稿タブの下書き一覧（タップで続きを編集）
 async function renderDrafts() {

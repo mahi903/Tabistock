@@ -1,0 +1,487 @@
+// Tabistock アプリ版：旅の計画（試験中。いまは管理者にだけ出す）
+// 行き先・期間・誰と・予算 → 予約と支払い（割り勘・外貨・添付）→ 日ごとの予定。帰ってきたら投稿フォームへ引き継ぐ。
+// 保存先：Firestore の users/{uid}/plans/{計画ID}（本人だけ）。添付は Storage の plans/{uid}/{計画ID}/。
+// 圏外でも使えるよう、中身はこの端末（localStorage）にも残し、添付はこの端末のキャッシュにも入れる。
+import { db, storage } from "../firebase-config.js";
+import { collection, doc, getDocs, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
+import { COUNTRIES, COST_ITEMS, esc, yen, cinfo, fmtPeriod } from "../tabistock-render.js";
+
+// 種類は投稿フォームの費用の項目と同じにしておく（記事にするとき、そのまま費用に入る）。書類は金額なし
+const TYPES = [...COST_ITEMS.map((x) => ({ k: x.k, l: x.l })), { k: "doc", l: "書類" }];
+const typeL = (k) => (TYPES.find((t) => t.k === k) || { l: "その他" }).l;
+const CURS = [["JPY", "日本円"], ["KRW", "韓国ウォン"], ["TWD", "台湾ドル"], ["CNY", "人民元"], ["HKD", "香港ドル"], ["THB", "タイバーツ"], ["VND", "ベトナムドン"], ["SGD", "シンガポールドル"], ["MYR", "リンギット"], ["PHP", "フィリピンペソ"], ["IDR", "ルピア"], ["INR", "インドルピー"], ["USD", "米ドル"], ["EUR", "ユーロ"], ["GBP", "英ポンド"], ["CHF", "スイスフラン"], ["AUD", "豪ドル"], ["NZD", "NZドル"], ["CAD", "カナダドル"], ["MXN", "メキシコペソ"], ["TRY", "トルコリラ"], ["AED", "ディルハム"], ["EGP", "エジプトポンド"], ["MAD", "モロッコディルハム"], ["ZAR", "南アフリカランド"], ["KZT", "テンゲ"], ["UZS", "スム"], ["GEL", "ラリ"], ["MNT", "トゥグルグ"]];
+const WD = "日月火水木金土";
+const FILE_MAX = 10 * 1024 * 1024;
+const FILE_CACHE = "tabistock-planfiles";   // sw.js の KEEP にも入れてある（デプロイのたびに消されないように）
+
+let C = null, root = null, P = null, TAB = "yoyaku", SYNC_ERR = null;
+let DB = { plans: {}, dirty: [], gone: [] };
+
+// ---------- 日付・状態 ----------
+const pad = (n) => String(n).padStart(2, "0");
+const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const D = (s) => new Date(s + "T00:00:00");
+const today = () => iso(new Date());
+function dayList(p) {
+  if (!p.from || !p.to) return [];
+  const a = D(p.from), b = D(p.to), o = [];
+  if (isNaN(a) || isNaN(b) || b < a) return [];
+  for (let d = new Date(a), i = 0; d <= b && i < 60; d.setDate(d.getDate() + 1), i++) o.push(iso(d));
+  return o;
+}
+const fmtDay = (s) => { const d = D(s); return `${d.getMonth() + 1}/${d.getDate()}（${WD[d.getDay()]}）`; };
+const nights = (p) => { const n = dayList(p).length; return n ? (n > 1 ? `${n - 1}泊${n}日` : "日帰り") : ""; };
+const titleOf = (p) => (p.place || "").trim() || (p.countries || []).map((v) => (cinfo(v) || {}).jp).filter(Boolean).join("・") || "行き先未定";
+// 期間から「旅行前・旅行中・旅行済み」を決める
+function status(p) {
+  const ds = dayList(p), t = today();
+  if (!ds.length) return { k: "pre", l: "旅行前", s: "日程未定" };
+  if (t < p.from) return { k: "pre", l: "旅行前", s: `あと${Math.round((D(p.from) - D(t)) / 864e5)}日` };
+  if (t <= p.to) return { k: "mid", l: "旅行中", s: `DAY ${ds.indexOf(t) + 1}` };
+  return { k: "done", l: "旅行済み", s: "" };
+}
+
+// ---------- お金 ----------
+const toJPY = (it, p) => (!it.amount ? 0 : it.cur === "JPY" ? it.amount : it.jpy ? it.jpy : it.amount * (Number((p.rates || {})[it.cur]) || 0));
+// 割り勘：差額 = 払った額 − 自分の負担額。マイナスの人から、プラスの人へ送る（送る回数が少なくなる組み合わせ）
+function settle(p) {
+  const paid = {}, owed = {}; p.members.forEach((m) => { paid[m.id] = 0; owed[m.id] = 0; });
+  let total = 0;
+  p.items.forEach((it) => {
+    const j = toJPY(it, p), f = (it.for || []).filter((id) => id in owed);
+    if (!j || !f.length || !(it.payer in paid)) return;
+    total += j; paid[it.payer] += j; f.forEach((id) => (owed[id] += j / f.length));
+  });
+  const bal = p.members.map((m) => ({ id: m.id, v: Math.round(paid[m.id] - owed[m.id]) }));
+  const diff = bal.reduce((a, b) => a + b.v, 0);
+  if (diff && bal.length) bal.slice().sort((a, b) => b.v - a.v)[0].v -= diff;
+  const cr = bal.filter((b) => b.v > 0).map((b) => ({ ...b })).sort((a, b) => b.v - a.v);
+  const de = bal.filter((b) => b.v < 0).map((b) => ({ id: b.id, v: -b.v })).sort((a, b) => b.v - a.v);
+  const tr = []; let i = 0, j = 0;
+  while (i < de.length && j < cr.length) {
+    const x = Math.min(de[i].v, cr[j].v);
+    if (x > 0) tr.push({ from: de[i].id, to: cr[j].id, v: x });
+    de[i].v -= x; cr[j].v -= x; if (!de[i].v) i++; if (!cr[j].v) j++;
+  }
+  return { paid, owed, bal, tr, total };
+}
+const nameOf = (p, id) => (p.members.find((m) => m.id === id) || { name: "?" }).name;
+
+// ---------- 保存（この端末 ＋ サーバー）----------
+const LS = (uid) => `tabistock-plans-v1:${uid}`;
+function loadLocal(uid) {
+  try { const x = JSON.parse(localStorage.getItem(LS(uid)) || "null"); DB = x && x.plans ? x : { plans: {}, dirty: [], gone: [] }; }
+  catch (e) { DB = { plans: {}, dirty: [], gone: [] }; }
+}
+const saveLocal = () => { try { localStorage.setItem(LS(C.me), JSON.stringify(DB)); } catch (e) {} };
+const pref = (id) => doc(db, "users", C.me, "plans", id);
+function syncOne(id) {
+  const p = DB.plans[id]; if (!p) return;
+  const at = p.updatedAt, uid = C.me;
+  setDoc(pref(id), JSON.parse(JSON.stringify(p))).then(() => {
+    if (C.me !== uid) return;
+    if (DB.plans[id] && DB.plans[id].updatedAt === at) { DB.dirty = DB.dirty.filter((x) => x !== id); saveLocal(); }
+    if (SYNC_ERR) { SYNC_ERR = null; if (P && root && root.isConnected) draw(); }
+  }).catch((e) => { const first = !SYNC_ERR; SYNC_ERR = e; if (first && P && root && root.isConnected) draw(); });
+}
+let syncT = null;
+function touch(p) {
+  p.updatedAt = Date.now();
+  if (!DB.dirty.includes(p.id)) DB.dirty.push(p.id);
+  saveLocal();
+  clearTimeout(syncT); syncT = setTimeout(() => syncOne(p.id), 900);
+}
+function flush() { if (syncT) { clearTimeout(syncT); syncT = null; DB.dirty.slice().forEach(syncOne); } }
+// サーバーの中身を取ってきて、この端末の中身と合わせる（この端末でまだ送れていない分は、新しい方を残す）
+async function pull() {
+  if (!C.me) return;
+  for (const id of DB.gone.slice()) { deleteDoc(pref(id)).then(() => { DB.gone = DB.gone.filter((x) => x !== id); saveLocal(); }).catch(() => {}); }
+  let snap;
+  try { snap = await getDocs(collection(db, "users", C.me, "plans")); SYNC_ERR = null; }
+  catch (e) { SYNC_ERR = e; return; }
+  const seen = new Set();
+  snap.forEach((x) => {
+    const s = x.data(), id = x.id; seen.add(id);
+    if (DB.gone.includes(id)) return;
+    const l = DB.plans[id];
+    if (l && (s.updatedAt || 0) === (l.updatedAt || 0)) return;   // 同じ中身なら、この端末のものをそのまま使う
+    if (!l || !DB.dirty.includes(id) || (s.updatedAt || 0) > (l.updatedAt || 0)) {
+      DB.plans[id] = { ...s, id }; DB.dirty = DB.dirty.filter((y) => y !== id);
+      if (P && P.id === id) P = DB.plans[id];   // 開いている計画は、新しい中身に差し替える
+    }
+  });
+  if (snap.metadata.fromCache && !navigator.onLine) SYNC_ERR = new Error("offline");
+  if (!snap.metadata.fromCache) Object.keys(DB.plans).forEach((id) => { if (!seen.has(id) && !DB.dirty.includes(id)) delete DB.plans[id]; });
+  saveLocal();
+  DB.dirty.slice().forEach(syncOne);
+}
+function newPlan(name) {
+  const id = "pl" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const p = { id, countries: [], place: "", from: "", to: "", budget: null, members: [{ id: "m1", name: name || "自分" }], items: [], days: {}, rates: {}, refs: [], articleId: null, createdAt: Date.now(), updatedAt: Date.now() };
+  DB.plans[id] = p; touch(p);
+  return p;
+}
+
+// ---------- 添付（この端末のキャッシュ ＋ Storage）----------
+const fkey = (fid) => `/__planfile/${fid}`;
+async function cachePut(fid, blob) { try { const c = await caches.open(FILE_CACHE); await c.put(fkey(fid), new Response(blob, { headers: { "Content-Type": blob.type || "application/octet-stream" } })); } catch (e) {} }
+async function cacheGet(fid) { try { const c = await caches.open(FILE_CACHE); const r = await c.match(fkey(fid)); return r ? await r.blob() : null; } catch (e) { return null; } }
+async function cacheDel(fid) { try { const c = await caches.open(FILE_CACHE); await c.delete(fkey(fid)); } catch (e) {} }
+async function upload(p, f, blob) {
+  try {
+    const r = ref(storage, f.path);
+    await uploadBytes(r, blob, { contentType: f.type });
+    f.url = await getDownloadURL(r);
+    touch(p);
+    if (P === p && root && root.isConnected) draw();
+  } catch (e) { console.warn("plan file upload", e); }
+}
+// 圏外などで送れなかった添付を、開いたときにもう一度送る
+async function retryUploads(p) {
+  if (!navigator.onLine) return;
+  for (const it of p.items) for (const f of it.files || []) {
+    if (f.url) continue;
+    const b = await cacheGet(f.id);
+    if (b) upload(p, f, b);
+  }
+}
+async function openFile(f) {
+  const blob = await cacheGet(f.id);
+  const src = blob ? URL.createObjectURL(blob) : f.url;
+  if (!src) { C.toast("この端末にはまだありません。通信できる場所で開いてください"); return; }
+  const img = /^image\//.test(f.type || "");
+  const v = document.createElement("div");
+  v.className = "plv";
+  v.innerHTML = `<div class="plvh"><b>${esc(f.name)}</b>${f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener">別の画面で開く</a>` : ""}<button data-x aria-label="閉じる">✕</button></div>`
+    + (img ? `<div class="plvb"><img src="${esc(src)}" alt=""></div>` : `<iframe class="plvb" src="${esc(src)}" title="${esc(f.name)}"></iframe>`);
+  v.querySelector("[data-x]").onclick = () => { v.remove(); if (blob) URL.revokeObjectURL(src); };
+  root.appendChild(v);
+}
+
+// ---------- 投稿フォームへの引き継ぎ ----------
+// 国・期間・人数・自分の負担額（項目ごと）・日ごとのメモを渡す。添付や予約番号は渡さない。
+function prefillOf(p) {
+  const costs = {};
+  p.items.forEach((it) => {
+    const j = toJPY(it, p), f = it.for || [];
+    if (!j || it.type === "doc" || !f.includes("m1")) return;
+    costs[it.type] = (costs[it.type] || 0) + j / f.length;
+  });
+  Object.keys(costs).forEach((k) => (costs[k] = String(Math.round(costs[k]))));
+  return { planId: p.id, countries: (p.countries || []).slice(), dateStart: p.from || "", dateEnd: p.to || "", styles: [p.members.length > 1 ? "friends" : "solo"], costs, days: dayMemos(p) };
+}
+function dayMemos(p) {
+  return dayList(p).map((d) => [((p.days || {})[d] || "").trim(), ...p.items.filter((i) => i.date === d && i.type !== "doc").map((i) => `・${typeL(i.type)} ${i.name}`)].filter(Boolean).join("\n"));
+}
+function startPost(p) {
+  try { sessionStorage.setItem("tbs-plan-prefill", JSON.stringify(prefillOf(p))); } catch (e) {}
+  location.hash = "#p";
+}
+// 投稿フォームから呼ぶ：記事を保存したら、計画に記事IDを書いておく（次に開いたとき、メモをまた出せるように）
+export function linkArticle(uid, planId, articleId) {
+  try {
+    // 計画のページを開いたままなら、その中身を直す（古い中身で上書きしないように）
+    if (C && C.me === uid && DB.plans[planId]) {
+      const p = DB.plans[planId];
+      if (p.articleId === articleId) return;
+      p.articleId = articleId; touch(p); flush();
+      if (P && P.id === planId && root && root.isConnected) draw();
+      return;
+    }
+    const x = JSON.parse(localStorage.getItem(LS(uid)) || "null");
+    const p = x && x.plans && x.plans[planId];
+    if (!p || p.articleId === articleId) return;
+    p.articleId = articleId; p.updatedAt = Date.now();
+    x.dirty = x.dirty || []; if (!x.dirty.includes(planId)) x.dirty.push(planId);
+    localStorage.setItem(LS(uid), JSON.stringify(x));
+    setDoc(doc(db, "users", uid, "plans", planId), JSON.parse(JSON.stringify(p))).catch(() => {});
+  } catch (e) {}
+}
+// 投稿フォームから呼ぶ：この記事に紐づいた計画の、日ごとのメモ（なければ null）
+export function memosFor(uid, articleId) {
+  try {
+    const x = JSON.parse(localStorage.getItem(LS(uid)) || "null");
+    const p = x && Object.values(x.plans || {}).find((q) => q.articleId === articleId);
+    return p ? { planId: p.id, days: dayMemos(p) } : null;
+  } catch (e) { return null; }
+}
+
+// ---------- 投稿タブに出す一覧 ----------
+export async function renderPlanList(box, ctx) {
+  C = ctx; loadLocal(ctx.me);
+  const paint = () => {
+    const ord = { mid: 0, pre: 1, done: 2 };
+    const ps = Object.values(DB.plans).sort((a, b) => ord[status(a).k] - ord[status(b).k] || (a.from || "9").localeCompare(b.from || "9"));
+    box.innerHTML = `<div class="sh" style="padding-top:34px"><h2>旅の計画 <small class="plbeta">試験中・自分だけに表示</small></h2></div>
+      <div class="pll">${ps.map((p) => {
+        const st = status(p), r = settle(p), n = p.members.length || 1;
+        return `<div class="plr"><a class="plra" href="#t-${esc(p.id)}"><span class="plst ${st.k}">${st.l}</span><small class="plss">${esc(st.s)}</small>
+          <b>${esc(titleOf(p))}</b>
+          <small>${[fmtPeriod(p.from, p.to), nights(p), n > 1 ? n + "人" : "ひとり"].filter(Boolean).join(" ・ ")}</small>
+          ${r.total ? `<small>今の合計 1人あたり <span class="num">${yen(Math.round(r.total / n))}</span></small>` : ""}</a>
+          ${st.k === "done" && !p.articleId ? `<button class="plgo" data-plpost="${esc(p.id)}">投稿する</button>` : ""}
+          ${p.articleId ? `<a class="plgo sub" href="#p-${esc(p.articleId)}">記事を開く</a>` : ""}</div>`;
+      }).join("")}
+      <button class="plnew" id="plNew"><span>＋</span>新しい計画を作る</button></div>`;
+    box.querySelector("#plNew").onclick = () => { const p = newPlan(ctx.name); C.haptic(); location.hash = "#t-" + p.id; };
+    box.querySelectorAll("[data-plpost]").forEach((b) => (b.onclick = () => { const p = DB.plans[b.dataset.plpost]; if (p) startPost(p); }));
+  };
+  paint();
+  await pull();
+  if (box.isConnected) paint();
+}
+
+// ---------- 計画のページ ----------
+export async function pagePlan(el, id, ctx) {
+  C = ctx; root = el; loadLocal(ctx.me);
+  if (!ctx.me) { el.innerHTML = C.bar("旅の計画") + '<div class="ps under2"><p class="fol-empty"><a href="#x-login">ログイン</a>すると使えます。</p></div>'; return; }
+  P = DB.plans[id] || null;
+  if (!P) {
+    el.innerHTML = C.bar("旅の計画") + '<div class="ps under2"><p class="loading">読み込み中…</p></div>';
+    await pull(); P = DB.plans[id] || null;
+    if (!P) { el.innerHTML = C.bar("旅の計画") + '<div class="ps under2"><p class="empty">計画が見つかりませんでした</p></div>'; return; }
+  } else {
+    const before = P.updatedAt;
+    pull().then(() => { if (P && root === el && el.isConnected && (P.updatedAt !== before || SYNC_ERR) && !el.contains(document.activeElement)) draw(); });
+  }
+  TAB = !P.countries.length && !P.place && !P.from && !P.items.length ? "kihon" : "yoyaku";
+  el.innerHTML = C.bar(titleOf(P), '<button class="mo" id="plMenu" aria-label="メニュー">⋯</button>')
+    + '<div class="ps under2 plp" id="plScroll"></div><div class="pfoot plfoot" id="plFoot" hidden><button class="plok" id="plAdd">＋ 予約・支払いを足す</button></div>';
+  el.querySelector("#plMenu").onclick = menu;
+  el.querySelector("#plAdd").onclick = () => itemSheet(null);
+  el.addEventListener("click", onClick);
+  el.addEventListener("change", onChange);
+  el.addEventListener("input", onInput);
+  draw();
+  retryUploads(P);
+  return () => { flush(); if (root === el) { root = null; P = null; } };
+}
+
+function draw() {
+  if (!root || !P) return;
+  const sc = root.querySelector("#plScroll"); if (!sc) return;
+  const top = sc.scrollTop, p = P, st = status(p), r = settle(p), n = p.members.length || 1, per = r.total / n, b = Number(p.budget) || 0, over = b && per > b;
+  const tb = root.querySelector(".bar2 b"); if (tb) tb.textContent = titleOf(p);
+  const tabs = [["kihon", "基本"], ["yoyaku", "予約・支払い"], ["yotei", "予定"]];
+  sc.innerHTML = `
+    ${SYNC_ERR ? `<p class="plwarn">${navigator.onLine ? "サーバーに保存できていません。内容はこの端末に残してあります。" : "圏外です。内容はこの端末に残し、つながったら送ります。"}</p>` : ""}
+    ${st.k === "done" && !p.articleId ? `<div class="plban"><b>おかえりなさい。この旅を記事にしませんか。</b><button class="plok" data-a="post">投稿する</button></div>` : ""}
+    ${p.articleId ? `<div class="plban"><b>この計画から記事を書いています。</b><a class="plok" href="#p-${esc(p.articleId)}">記事を開く</a></div>` : ""}
+    <div class="plsum"><div class="l1"><span class="plst ${st.k}">${st.l}</span><small>${esc(st.s)}</small></div>
+      <p>${[fmtPeriod(p.from, p.to) || "日程未定", nights(p), p.members.map((m) => esc(m.name)).join("・")].filter(Boolean).join(" ・ ")}</p>
+      <p class="l3">1人あたり <b class="num">${yen(Math.round(per))}</b><span> / 予算 ${b ? yen(b) : "未設定"}</span></p>
+      <div class="plm ${over ? "over" : ""}"><i style="width:${b ? Math.min(100, (per / b) * 100) : 0}%"></i></div>
+      ${b ? `<small class="${over ? "ov" : ""}">${over ? `予算を ${yen(Math.round(per - b))} 超えています` : `予算まであと ${yen(Math.round(b - per))}`}</small>` : ""}</div>
+    ${st.k !== "done" && !p.articleId ? '<button class="plwr" data-a="post">この計画から投稿に進む<span>→</span></button>' : ""}
+    <div class="pltabs">${tabs.map(([k, l]) => `<button class="${TAB === k ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</div>
+    ${TAB === "kihon" ? tKihon(p) : TAB === "yotei" ? tYotei(p) : tYoyaku(p, r)}`;
+  root.querySelector("#plFoot").hidden = TAB !== "yoyaku";
+  sc.scrollTop = top;
+}
+
+function tKihon(p) {
+  const cs = (p.countries || []).map((v) => (cinfo(v) || {}).jp).filter(Boolean).join("、");
+  return `<div class="plsec">
+    <div class="pf"><label class="qlb">国</label><button class="ppk" data-a="country"><span class="${cs ? "" : "ph"}">${esc(cs || "行き先の国を選ぶ")}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg></button></div>
+    <div class="pf"><label class="qlb">都市・呼び名<span class="po">任意</span></label><input class="pfi" data-k="place" value="${esc(p.place || "")}" placeholder="例：ソウル3泊4日"></div>
+    <div class="pf"><label class="qlb">期間</label><div class="pdt"><input type="date" data-k="from" value="${esc(p.from || "")}"><span>〜</span><input type="date" data-k="to" value="${esc(p.to || "")}"></div>
+      ${p.from && p.to && !dayList(p).length ? '<p class="qhint">帰国日が出発日より前になっています</p>' : ""}</div>
+    <div class="pf"><label class="qlb">予算の目安<span class="po">1人あたり・円</span></label><input class="pfi" type="number" inputmode="numeric" min="0" step="1000" data-k="budget" value="${p.budget == null ? "" : esc(p.budget)}" placeholder="例：50000"></div>
+  </div>
+  <div class="plsec"><h3 class="plh">誰と行くか</h3>
+    ${p.members.map((m, i) => `<div class="plmr"><b>${esc(m.name)}</b>${i === 0 ? "<small>自分</small>" : `<button data-a="delm" data-v="${esc(m.id)}" aria-label="${esc(m.name)}を外す">✕</button>`}</div>`).join("")}
+    <div class="pladd"><input class="pfi" id="plNewM" placeholder="友達の名前" maxlength="20"><button data-a="addm">足す</button></div>
+    <p class="qhint">名前だけで足せて、割り勘に入ります。アカウントとの紐づけ（招待）は、これから作ります。</p>
+  </div>`;
+}
+
+function tYoyaku(p, r) {
+  const n = p.members.length, used = [...new Set(p.items.filter((x) => x.amount && x.cur !== "JPY").map((x) => x.cur))];
+  const rows = p.items.map((x) => {
+    const j = toJPY(x, p), na = (x.files || []).length + (x.link ? 1 : 0), f = x.for || [];
+    const sub = [x.date ? fmtDay(x.date) : "", j && n > 1 ? `${nameOf(p, x.payer)}が払った` : "", j && n > 1 ? (f.length === n ? "全員分" : f.map((id) => nameOf(p, id)).join("・") + "の分") : "", na ? `添付${na}件` : ""].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join(" ・ ");
+    return `<button class="pli" data-item="${esc(x.id)}"><span class="ty ${x.type === "doc" ? "doc" : ""}">${esc(typeL(x.type))}</span>
+      <span class="bd"><b>${esc(x.name)}</b><small>${sub}</small></span>
+      <span class="am num">${j ? yen(Math.round(j)) : x.amount ? "レート未設定" : ""}${x.amount && x.cur !== "JPY" ? `<small>${Number(x.amount).toLocaleString("ja-JP")} ${esc(x.cur)}</small>` : ""}</span></button>`;
+  }).join("");
+  return `<div class="plis">${rows || '<p class="fol-empty">まだありません。下のボタンから足してください。</p>'}</div>
+  <div class="plsec plwk"><h3 class="plh">割り勘</h3>
+    ${n < 2 ? `<p class="qhint">ひとり旅なので精算はありません。合計 <b class="num">${yen(Math.round(r.total))}</b></p>`
+      : (r.tr.length ? r.tr.map((t) => `<div class="plpay"><b>${esc(nameOf(p, t.from))}</b><i>→</i><b>${esc(nameOf(p, t.to))}</b><span class="num">${yen(t.v)}</span></div>`).join("") : '<p class="qhint">精算はありません。</p>')
+        + `<details class="pldt"><summary>計算の中身を見る</summary><table><tr><th>メンバー</th><th>払った額</th><th>負担額</th><th>差額</th></tr>
+          ${p.members.map((m) => { const v = r.bal.find((x) => x.id === m.id).v; return `<tr><td>${esc(m.name)}</td><td class="num">${yen(Math.round(r.paid[m.id]))}</td><td class="num">${yen(Math.round(r.owed[m.id]))}</td><td class="num ${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${v > 0 ? "+" : v < 0 ? "−" : ""}${yen(Math.abs(v))}</td></tr>`; }).join("")}
+          </table><p class="qhint">差額＝払った額−負担額。＋は受け取り、−は支払いです。</p></details>`}
+    ${used.length ? `<details class="pldt"><summary>為替レートを変える</summary>${used.map((c) => `<div class="plrate"><label for="plr-${c}">1 ${c} ＝</label><input class="pfi" id="plr-${c}" type="number" inputmode="decimal" step="any" min="0" data-rate="${c}" value="${esc((p.rates || {})[c] ?? "")}"><span>円</span></div>`).join("")}<p class="qhint">レートは自分で入れた数字です。カードの請求額がわかったら、1件ごとに円の金額を上書きできます。</p></details>` : ""}
+  </div>`;
+}
+
+function tRefs(p) {
+  const arts = (p.refs || []).map((id) => C.art(id)).filter(Boolean);
+  return `<div class="plsec plrf"><h3 class="plh">参考にする旅</h3>
+    ${arts.length ? `<div class="ogrid plog">${arts.map(C.card).join("")}</div>` : '<p class="qhint">保存した旅から選んで、ここに貼っておけます。</p>'}
+    <button class="plpick" data-a="refs">${arts.length ? "選び直す" : "＋ 保存した旅から選ぶ"}</button></div>`;
+}
+function tYotei(p) {
+  const ds = dayList(p), t = today();
+  if (!ds.length) return tRefs(p) + '<p class="fol-empty">「基本」で出発日と帰国日を入れると、日ごとの欄が出ます。</p>';
+  return tRefs(p) + `<div class="plsec">${ds.map((d, i) => `<div class="pday pld"><div class="pdh"><b class="num">DAY ${i + 1}</b><small>${fmtDay(d)}${d === t ? " ・ 今日" : ""}</small></div>
+    ${p.items.filter((x) => x.date === d).map((x) => `<button class="pldi" data-item="${esc(x.id)}">${esc(typeL(x.type))} ・ ${esc(x.name)}</button>`).join("")}
+    <textarea class="pfi" rows="2" data-day="${d}" placeholder="行きたい場所、やりたいことなど（自由に）">${esc((p.days || {})[d] || "")}</textarea></div>`).join("")}</div>`;
+}
+
+// ---------- 操作 ----------
+function onClick(e) {
+  if (!P) return;
+  const tab = e.target.closest("[data-tab]"); if (tab) { TAB = tab.dataset.tab; C.haptic(); draw(); root.querySelector("#plScroll").scrollTop = 0; return; }
+  const item = e.target.closest("[data-item]"); if (item) { itemSheet(item.dataset.item); return; }
+  const a = e.target.closest("[data-a]"); if (!a) return;
+  const k = a.dataset.a;
+  if (k === "post") startPost(P);
+  else if (k === "country") countrySheet();
+  else if (k === "refs") refsSheet();
+  else if (k === "addm") {
+    const inp = root.querySelector("#plNewM"), nm = (inp.value || "").trim();
+    if (!nm) { C.toast("名前を入れてください"); return; }
+    if (P.members.length >= 12) { C.toast("メンバーは12人までです"); return; }
+    P.members.push({ id: "m" + Date.now().toString(36), name: nm }); touch(P); C.haptic(); draw();
+  } else if (k === "delm") {
+    const id = a.dataset.v;
+    if (P.items.some((i) => i.payer === id || (i.for || []).includes(id))) { C.toast(`${nameOf(P, id)}さんは支払いの記録に入っています。先に予約・支払いを直してください`); return; }
+    P.members = P.members.filter((m) => m.id !== id); touch(P); draw();
+  }
+}
+function onChange(e) {
+  if (!P) return;
+  const t = e.target;
+  if (t.dataset.k) {
+    const k = t.dataset.k;
+    P[k] = k === "budget" ? (t.value === "" ? null : Math.max(0, Number(t.value) || 0)) : t.value;
+    touch(P); draw();
+  } else if (t.dataset.rate) {
+    P.rates = P.rates || {}; P.rates[t.dataset.rate] = Math.max(0, Number(t.value) || 0); touch(P); draw();
+  }
+}
+function onInput(e) {
+  if (!P) return;
+  const t = e.target;
+  if (t.dataset.day) { P.days = P.days || {}; P.days[t.dataset.day] = t.value; touch(P); }
+  else if (t.dataset.k === "place") { P.place = t.value; touch(P); }
+}
+
+function menu() {
+  C.sheet(`<div class="shs mmenu"><h3 style="font-size:15px">${esc(titleOf(P))}</h3>
+    ${P.articleId ? '<button class="srow" data-m="unlink">記事との紐づけを外す</button>' : '<button class="srow" data-m="post">この計画から投稿に進む</button>'}
+    <button class="srow red" data-m="del">この計画を消す</button></div>`, (bs) => {
+    bs.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => {
+      if (b.dataset.m === "post") { C.closeSheet(); startPost(P); return; }
+      if (b.dataset.m === "unlink") { P.articleId = null; touch(P); C.closeSheet(); draw(); return; }
+      if (!confirm("この計画を消しますか？\n予約・支払いの記録と添付も消えます。")) return;
+      const p = P;
+      p.items.forEach((it) => (it.files || []).forEach((f) => { cacheDel(f.id); if (f.url) deleteObject(ref(storage, f.path)).catch(() => {}); }));
+      delete DB.plans[p.id]; DB.dirty = DB.dirty.filter((x) => x !== p.id); DB.gone.push(p.id); saveLocal();
+      deleteDoc(pref(p.id)).then(() => { DB.gone = DB.gone.filter((x) => x !== p.id); saveLocal(); }).catch(() => {});
+      C.closeSheet(); C.toast("計画を消しました"); C.back();
+    }));
+  });
+}
+
+function countrySheet() {
+  let sel = new Set(P.countries || []), q = "";
+  const list = () => COUNTRIES.filter((c) => !q || c.jp.includes(q) || c.en.toLowerCase().includes(q.toLowerCase()))
+    .map((c) => `<button class="frow ${sel.has(c.v) ? "on" : ""}" data-c="${esc(c.v)}"><span class="bx"></span><span class="nm">${esc(c.jp)}</span></button>`).join("") || '<p class="qhint" style="padding:14px 0">見つかりませんでした</p>';
+  C.sheet(`<div class="bsh"><h3>国を選ぶ</h3></div><input class="pfi" id="plCq" placeholder="国名で探す" autocomplete="off"><div class="bsb" id="plCl" style="min-height:40vh">${list()}</div><button class="ok" id="plCok">決定</button>`, (bs) => {
+    const box = bs.querySelector("#plCl");
+    bs.querySelector("#plCq").oninput = (e) => { q = e.target.value.trim(); box.innerHTML = list(); };
+    box.onclick = (e) => { const b = e.target.closest("[data-c]"); if (!b) return; const v = b.dataset.c; if (sel.has(v)) sel.delete(v); else sel.add(v); b.classList.toggle("on"); };
+    bs.querySelector("#plCok").onclick = () => { P.countries = [...sel]; touch(P); C.closeSheet(); draw(); };
+  });
+}
+
+// 保存した旅から、参考にする旅を選ぶ
+function refsSheet() {
+  const list = C.savedList(), sel = new Set((P.refs || []).filter((id) => list.some((d) => d.id === id)));
+  if (!list.length) { C.sheet('<div class="bsh"><h3>保存した旅から選ぶ</h3></div><p class="qhint" style="padding:6px 0 18px">まだ保存した旅がありません。記事の保存ボタンで保存すると、ここで選べます。</p>'); return; }
+  C.sheet(`<div class="bsh"><h3>保存した旅から選ぶ</h3></div><div class="bsb" id="plRl">${list.map((d) => `<button class="frow ${sel.has(d.id) ? "on" : ""}" data-r="${esc(d.id)}"><span class="bx"></span><span class="nm">${esc(d.title || "(無題)")}</span></button>`).join("")}</div><button class="ok" id="plRok">決定</button>`, (bs) => {
+    bs.querySelector("#plRl").onclick = (e) => { const b = e.target.closest("[data-r]"); if (!b) return; const v = b.dataset.r; if (sel.has(v)) sel.delete(v); else sel.add(v); b.classList.toggle("on"); };
+    bs.querySelector("#plRok").onclick = () => { P.refs = [...sel]; touch(P); C.closeSheet(); draw(); };
+  });
+}
+
+// 予約・支払いを足す／直す（下から出るシート）
+function itemSheet(id) {
+  const p = P, e = id ? p.items.find((i) => i.id === id) : null, multi = p.members.length > 1, st = status(p);
+  const lastCur = (p.items.slice().reverse().find((i) => i.amount && i.cur !== "JPY") || {}).cur;
+  const d = e ? JSON.parse(JSON.stringify(e)) : { id: "i" + Date.now().toString(36), type: "stay", name: "", date: st.k === "mid" ? today() : p.from || "", payer: "m1", amount: "", cur: st.k === "mid" && lastCur ? lastCur : "JPY", jpy: "", for: p.members.map((m) => m.id), link: "", files: [] };
+  d.files = d.files || []; d.for = d.for || [];
+  const newFiles = [];   // { meta, blob }
+  const fileRows = () => d.files.map((f, i) => `<div class="plf"><button class="nm" data-open="${i}">${esc(f.name)}</button>${f.url ? "" : "<small>この端末だけ</small>"}<button data-rm="${i}" aria-label="添付を外す">✕</button></div>`).join("");
+  const html = `<div class="bsh"><h3>${e ? "直す" : "予約・支払いを足す"}</h3>${e ? '<button id="plDel" style="color:#c0392b">消す</button>' : ""}</div>
+   <div class="bsb plsheet">
+    <div class="pf"><label class="qlb">種類</label><div class="chips2" id="plTy">${TYPES.map((t) => `<button class="ck ${t.k === d.type ? "on" : ""}" data-v="${t.k}">${t.l}</button>`).join("")}</div></div>
+    <div class="pf"><label class="qlb">内容</label><input class="pfi" id="plNm" value="${esc(d.name)}" placeholder="例：ホステル 2泊" maxlength="60"></div>
+    <div class="pf plamt"><div><label class="qlb">金額<span class="po">書類だけなら空のまま</span></label><input class="pfi" id="plAm" type="number" inputmode="decimal" step="any" min="0" value="${esc(d.amount || "")}"></div>
+      <div><label class="qlb">通貨</label><select class="pfi" id="plCu">${CURS.map(([c, l]) => `<option value="${c}" ${c === d.cur ? "selected" : ""}>${c}　${l}</option>`).join("")}</select></div></div>
+    <div class="pf" id="plRtW" hidden><label class="qlb" id="plRtL"></label><input class="pfi" id="plRt" type="number" inputmode="decimal" step="any" min="0" placeholder="例：0.11"></div>
+    ${multi ? `<div class="pf"><label class="qlb">払った人</label><div class="chips2" id="plPy">${p.members.map((m) => `<button class="ck ${m.id === d.payer ? "on" : ""}" data-v="${esc(m.id)}">${esc(m.name)}</button>`).join("")}</div></div>
+    <div class="pf"><label class="qlb">誰の分か</label><div class="chips2" id="plFo">${p.members.map((m) => `<button class="ck ${d.for.includes(m.id) ? "on" : ""}" data-v="${esc(m.id)}">${esc(m.name)}</button>`).join("")}</div></div>` : ""}
+    <div class="pf"><label class="qlb">日付<span class="po">任意</span></label><div class="pdt"><input type="date" id="plDt" value="${esc(d.date || "")}"></div></div>
+    <div class="pf"><label class="qlb">スクショ・PDF<span class="po">10MBまで</span></label><div id="plFs">${fileRows()}</div><label class="plpick">＋ ファイルを選ぶ<input type="file" id="plFi" accept="image/*,application/pdf" multiple hidden></label></div>
+    <div class="pf"><label class="qlb">予約リンク<span class="po">任意</span></label><input class="pfi" id="plLk" type="url" inputmode="url" value="${esc(d.link || "")}" placeholder="https://…">${d.link ? `<a class="qhint lk" href="${esc(d.link)}" target="_blank" rel="noopener">リンクを開く ↗</a>` : ""}</div>
+    <div class="pf" id="plJpW"><label class="qlb">円での請求額<span class="po">わかったら上書き</span></label><input class="pfi" id="plJp" type="number" inputmode="numeric" min="0" value="${esc(d.jpy || "")}" placeholder="空ならレートで換算"></div>
+   </div><button class="ok" id="plSv">${e ? "保存する" : "足す"}</button>`;
+  C.sheet(html, (bs) => {
+    const g = (i) => bs.querySelector("#" + i);
+    const single = (boxId, key) => { const b = g(boxId); if (b) b.onclick = (ev) => { const c = ev.target.closest(".ck"); if (!c) return; d[key] = c.dataset.v; b.querySelectorAll(".ck").forEach((x) => x.classList.toggle("on", x === c)); C.haptic(); }; };
+    single("plTy", "type"); single("plPy", "payer");
+    if (g("plFo")) g("plFo").onclick = (ev) => { const c = ev.target.closest(".ck"); if (!c) return; const v = c.dataset.v; d.for = d.for.includes(v) ? d.for.filter((x) => x !== v) : [...d.for, v]; c.classList.toggle("on"); C.haptic(); };
+    const syncCur = () => {
+      const c = g("plCu").value, fx = c !== "JPY";
+      g("plRtW").hidden = !fx; g("plJpW").hidden = !fx;
+      if (fx) { g("plRtL").textContent = `1 ${c} ＝ 何円（この計画で使うレート）`; g("plRt").value = (p.rates || {})[c] ?? ""; }
+    };
+    g("plCu").onchange = syncCur; syncCur();
+    const drawFiles = () => { g("plFs").innerHTML = fileRows(); };
+    g("plFs").onclick = (ev) => {
+      const o = ev.target.closest("[data-open]"), r = ev.target.closest("[data-rm]");
+      if (o) { const f = d.files[+o.dataset.open]; C.closeSheet(); openFile(f); }
+      else if (r) { const f = d.files.splice(+r.dataset.rm, 1)[0]; const k = newFiles.findIndex((x) => x.meta === f); if (k >= 0) newFiles.splice(k, 1); else (d._rm = d._rm || []).push(f); drawFiles(); }
+    };
+    g("plFi").onchange = (ev) => {
+      [...ev.target.files].forEach((file) => {
+        if (!/^image\/|^application\/pdf$/.test(file.type)) { C.toast("画像かPDFを選んでください"); return; }
+        if (file.size > FILE_MAX) { C.toast(`${file.name} は10MBをこえています`); return; }
+        const fid = "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+        const ext = (file.name.match(/\.[A-Za-z0-9]{1,5}$/) || [""])[0].toLowerCase();
+        const meta = { id: fid, name: file.name, type: file.type, size: file.size, path: `plans/${C.me}/${p.id}/${fid}${ext}`, url: null };
+        d.files.push(meta); newFiles.push({ meta, blob: file });
+      });
+      ev.target.value = ""; drawFiles();
+    };
+    if (g("plDel")) g("plDel").onclick = () => {
+      if (!confirm("この1件を消しますか？")) return;
+      (e.files || []).forEach((f) => { cacheDel(f.id); if (f.url) deleteObject(ref(storage, f.path)).catch(() => {}); });
+      p.items = p.items.filter((i) => i.id !== e.id); touch(p); C.closeSheet(); draw();
+    };
+    g("plSv").onclick = async () => {
+      const name = g("plNm").value.trim(), amount = Math.max(0, Number(g("plAm").value) || 0), cur = g("plCu").value;
+      if (!name) { C.toast("内容を入れてください"); g("plNm").focus(); return; }
+      if (d.type === "doc" && amount) { C.toast("書類には金額を入れられません。種類を選び直してください"); return; }
+      if (amount && multi && !d.for.length) { C.toast("「誰の分か」を1人以上選んでください"); return; }
+      const jpy = cur !== "JPY" ? Math.max(0, Number(g("plJp").value) || 0) || null : null;
+      if (amount && cur !== "JPY") {
+        const rt = Math.max(0, Number(g("plRt").value) || 0);
+        if (!rt && !jpy) { C.toast("レートか、円での請求額を入れてください"); g("plRt").focus(); return; }
+        if (rt) { p.rates = p.rates || {}; p.rates[cur] = rt; }
+      }
+      const rm = d._rm || []; delete d._rm;
+      Object.assign(d, { name, amount: amount || 0, cur: amount ? cur : "JPY", jpy, date: g("plDt").value || "", link: g("plLk").value.trim(), payer: multi ? d.payer : "m1", for: amount ? (multi ? d.for : ["m1"]) : [] });
+      const k = p.items.findIndex((i) => i.id === d.id);
+      if (k >= 0) p.items[k] = d; else p.items.push(d);
+      for (const x of newFiles) await cachePut(x.meta.id, x.blob);
+      touch(p); C.haptic(); C.closeSheet(); draw();
+      rm.forEach((f) => { cacheDel(f.id); if (f.url) deleteObject(ref(storage, f.path)).catch(() => {}); });
+      newFiles.forEach((x) => { if (navigator.onLine) upload(p, x.meta, x.blob); });
+    };
+  });
+}

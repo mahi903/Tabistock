@@ -49,6 +49,18 @@ service firebase.storage {
                     && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid));
     }
 
+    // 旅の計画の添付（予約確認のスクショ・PDFなど）： plans/{uid}/{計画ID}/{fileName}
+    // 本人だけが見られる・上げられる・消せる。10MB以下・画像かPDFだけ
+    match /plans/{uid}/{planId}/{fileName} {
+      allow read, delete: if isSignedIn() && request.auth.uid == uid;
+      allow create: if isSignedIn()
+                    && request.auth.uid == uid
+                    && request.resource.size < 10 * 1024 * 1024
+                    && (request.resource.contentType.matches('image/.*')
+                        || request.resource.contentType == 'application/pdf');
+      allow update: if false;
+    }
+
     // DMの写真： dm/{会話ID}/{送った人のuid}/{fileName}
     // 会話IDは参加者2人のuidを「__」でつないだもの。参加者だけが見られる・本人だけが送れる
     match /dm/{convId}/{uid}/{fileName} {

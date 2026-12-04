@@ -30,7 +30,8 @@ function blank() {
     costs: {}, legs: [newLeg()], flightWhen: "", flightSite: "",
     svc: {}, svcOther: {}, days: [newDay()], comment: "", agodaUrl: "", transitSel: null,
     // トランジット記事用
-    airport: "", layover: "", body: "", places: [], parentId: null
+    airport: "", layover: "", body: "", places: [], parentId: null,
+    planId: null   // 旅の計画から書き始めたときの、計画のID（記事には保存しない）
   };
 }
 const isDom = () => F.countries.length > 0 && F.countries.every((v) => v === "japan");
@@ -266,8 +267,23 @@ async function openPost(el, arg, ctx) {
     S.edit = { id: editId, status: a.status || "pending", createdAt: a.createdAt || null, publishedAt: a.publishedAt || null, authorNickname: a.authorNickname || "" };
     collab.me = ctx.me;
     loadCollabFrom(a, { isAdmin: S.isAdmin });
+    // 旅の計画から書き始めた記事なら、計画のときのメモをDAYカードにまた出す
+    if (S.kind === "trip") { try { const M = await import("./plan.js?v=202612041545"); const pm = M.memosFor(ctx.me, editId); if (pm) { F.planId = pm.planId; F.days.forEach((d, i) => { if (pm.days[i]) d.memo = pm.days[i]; }); } } catch (e) {} }
   } else {
     collab.me = ctx.me; collab.ownerId = ctx.me;
+    // 旅の計画の「投稿する」から来たとき：国・期間・費用（自分の分）を入れ、DAYカードに計画のメモを出す
+    if (kind === "trip") {
+      let pre = null;
+      try { pre = JSON.parse(sessionStorage.getItem("tbs-plan-prefill") || "null"); sessionStorage.removeItem("tbs-plan-prefill"); } catch (e) {}
+      if (pre && pre.planId) {
+        F.planId = pre.planId;
+        F.countries = (pre.countries || []).filter((v) => cinfo(v));
+        F.dateStart = pre.dateStart || ""; F.dateEnd = pre.dateEnd || "";
+        F.styles = (pre.styles || []).filter((v) => STYLES.some((x) => x.v === v));
+        Object.keys(pre.costs || {}).forEach((k) => { if (COST_ITEMS.some((it) => it.k === k) && Number(pre.costs[k]) > 0) F.costs[k] = String(pre.costs[k]); });
+        if ((pre.days || []).length) F.days = pre.days.map((memo) => ({ ...newDay(), memo: memo || "" }));
+      }
+    }
     // 旅程から「トランジットを追加」で来たときは、その旅程に紐付け、共同投稿のメンバーもそろえておく
     if (presetParent) {
       try {
@@ -444,6 +460,7 @@ function dayHtml(d, i) {
   const pins = d.places.length ? d.places.map((p) => esc(p.name || "名前なしのピン")).join("、") : "";
   return `<div class="pday" data-day="${i}">
     <div class="pdh"><b class="num">DAY ${i + 1}</b><small>${dayDate(i)}</small><button class="pdm" data-daymenu="${i}" aria-label="並べ替え・追加・削除">⋯</button></div>
+    ${d.memo ? `<div class="pdmemo"><small>計画のときのメモ</small>${esc(d.memo)}</div>` : ""}
     <div class="pdrow"><input class="pfi" data-df="summary" value="${esc(d.summary)}" placeholder="${i === 0 ? esc(ex("sum")) : "この日を一言で"}">
     <button class="pdx ${d.open ? "on" : ""}" data-dayopen="${i}" aria-label="${d.open ? "閉じる" : "文章・写真・場所を追加"}"><span>${d.open ? "−" : "＋"}</span></button></div>
     <div class="pdmore" ${d.open ? "" : "hidden"}>
@@ -925,6 +942,7 @@ async function submit(mode) {
     ov.remove(); S.saving = false;
     C.haptic();
     C.onSaved(r.id);
+    if (F.planId && S.kind === "trip") import("./plan.js?v=202612041545").then((M) => M.linkArticle(S.uid, F.planId, r.id)).catch(() => {});
     { const tb = root.querySelector(".bar2 b"); if (tb) tb.textContent = r.status === "draft" ? "下書きを編集" : "投稿を編集"; }
     if (mode === "draft") { C.toast("下書きを保存しました"); drawStep(); return; }
     // 旅程の投稿画面から開いたトランジットは、保存したら旅程の画面に戻り、その旅程に紐付け済みにする
