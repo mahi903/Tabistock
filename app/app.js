@@ -1159,7 +1159,7 @@ function pushPage(h) {
   else if (kind === "w") pageFrame(el, arg);
   else if (kind === "f") pageFollows(el, arg);
   else if (kind === "pass") { const entry = STACK[STACK.length - 1]; el.classList.add("ppg"); ppCircle(true, () => { el.classList.add("shown"); if (STACK.includes(entry)) $("tab").classList.add("hide"); }, { edge: () => { if (ppTabHold > 0) { ppTabHold = 0; syncNativeTab(); } } }); import("./passport.js?v=202612040045").then((M) => new Promise((ok) => raf2(() => ok(M)))).then((M) => { const pf = PASS_FOCUS; PASS_FOCUS = null; const c = M.pagePassport(el, { focus: pf, me, esc, bar, haptic, cinfo, fmtPeriod, profile: PROF[me] || {}, arts: [...MY.trips, ...MY.transit].filter((d) => d.authorId === me || d._collab), loadSig: async () => ((await getDoc(doc(db, "users", me))).data() || {}).ppSig || "", saveSig: (d) => setDoc(doc(db, "users", me), { ppSig: d }, { merge: true }), created: (auth.currentUser && auth.currentUser.metadata && auth.currentUser.metadata.creationTime) ? new Date(auth.currentUser.metadata.creationTime).toISOString().slice(0, 10) : "" }); if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("Tabistock パスポート") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
-  else if (kind === "t") { const entry = STACK[STACK.length - 1]; isAdminMe().then((ok) => { if (!ok) { el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">この機能は準備中です</p></div>'; return null; } return import("./plan.js?v=202612041915").then((M) => M.pagePlan(el, arg, planCtx())); }).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
+  else if (kind === "t") { const entry = STACK[STACK.length - 1]; isAdminMe().then((ok) => { if (!ok) { el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">この機能は準備中です</p></div>'; return null; } return import("./plan.js?v=202612041925").then((M) => M.pagePlan(el, arg, planCtx())); }).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
   else if (kind === "x" && arg === "mailhelp") pageMailHelp(el);
   else if (kind === "x" && arg === "profile") pageProfileEdit(el);
   else if (kind === "x" && arg === "login") pageLogin(el);
@@ -1170,7 +1170,7 @@ function pushPage(h) {
   else if (kind === "x") pageBlocks(el);
   else if (kind === "n") pageNotify(el);
   else if (kind === "fare") { const entry = STACK[STACK.length - 1]; import("./fares.js?v=202611300725").then((M) => M.pageFares(el, { me, bar, haptic, loadLeaflet, all: () => ALL, thumb: thumbOf, rings: ringsOf, shapes: async () => (SHAPES = SHAPES || (await fetch("/country-shapes.json").then((r) => r.json()))) })).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("航空券の相場") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
-  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612041915").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
+  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612041925").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
   haptic();
 }
 // パスポートを開く・閉じるとき：バッジの位置から緑の円が画面いっぱいに広がる／バッジへ縮んで戻る
@@ -1941,7 +1941,7 @@ async function pageInbox2(el) {
   catch (e) { console.error(e); box.innerHTML = '<p class="fol-empty">読み込めませんでした。Firestore のルールに feedback を足したか確認してください。</p>'; return; }
   await loadProfiles([...new Set(list.map((d) => d.uid))]);
   let f = "";
-  const KINDS = [...FB_KINDS, ["mail", "確認メールが届かない"]];   // mail＝ログインできない人からの問い合わせ（/api/contact）
+  const KINDS = [...FB_KINDS, ["mail", "確認メールが届かない"]];   // mail＝ログインできない人からの問い合わせ（api/_contact.js）
   const lab = Object.fromEntries(KINDS);
   const draw = () => {
     const shown = list.filter((d) => !f || d.kind === f), unread = list.filter((d) => !d.read).length;
@@ -2132,7 +2132,7 @@ function planCtx() { return { me, name: (PROF[me] || {}).nickname || "自分", b
 async function renderPlans() {
   const sec = $("planSec"); if (!sec) return;
   if (!me || !(await isAdminMe())) { sec.hidden = true; return; }
-  try { const M = await import("./plan.js?v=202612041915"); sec.hidden = false; await M.renderPlanList($("planList"), planCtx()); }
+  try { const M = await import("./plan.js?v=202612041925"); sec.hidden = false; await M.renderPlanList($("planList"), planCtx()); }
   catch (e) { console.error(e); sec.hidden = true; }
 }
 // 投稿タブの下書き一覧（タップで続きを編集）
@@ -2372,7 +2372,7 @@ function confirmEmail(email, okLabel = "合っている・登録する") {
   });
 }
 // 確認メールが届かないとき（#x-mailhelp）：ログインしていなくても開ける。
-// ユーザーネームとパスワードで本人を確かめ、正しいアドレスに直して、確認メールを送り直す（直すのはサーバー側 /api/fixEmail）
+// ユーザーネームとパスワードで本人を確かめ、正しいアドレスに直して、確認メールを送り直す（直すのはサーバー側 api/_fixEmail.js）
 function pageMailHelp(el) {
   el.innerHTML = bar("確認メールが届かないとき") + `<div class="ps under2 nb"><div class="lgn mhp">
     <div class="mhs"><b class="num">1</b><div><h3>迷惑メールのフォルダを見る</h3><p>確認メールが、迷惑メールのフォルダに入っていることがあります。</p></div></div>
@@ -2408,7 +2408,7 @@ function pageMailHelp(el) {
     $$("mhEmail").value = email;
     const go = $$("mhGo"); go.disabled = true; msg("確かめています…", true);
     try {
-      const r = await fetch("/api/fixEmail", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ nick, pw, email }) });
+      const r = await fetch("/api/users", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "fixEmail", nick, pw, email }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) { msg(j.msg || "うまくいきませんでした。時間をおいてお試しください。"); if (j.verified) $$("mhLogin").hidden = false; go.disabled = false; return; }
       // アドレスが正しくなったので、いつものログインと同じ流れで確認メールを送る（確認が済むまでは、ログインしたままにしない）
@@ -2432,7 +2432,7 @@ function pageMailHelp(el) {
     if (!text) { qmsg("内容を入力してください。"); $$("mqText").focus(); return; }
     const send = $$("mqSend"); send.disabled = true; send.textContent = "送信中…"; qmsg("");
     try {
-      const r = await fetch("/api/contact", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ nick, contact, text, hp: $$("mqHp").value }) });
+      const r = await fetch("/api/users", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "contact", nick, contact, text, hp: $$("mqHp").value }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) { qmsg(j.msg || "送れませんでした。時間をおいてお試しください。"); send.disabled = false; send.textContent = "送る"; return; }
       haptic();

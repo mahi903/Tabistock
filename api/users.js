@@ -10,6 +10,12 @@
 // 呼ばれ方：GET /api/users（Authorization: Bearer <IDトークン>）。admins に入っている人だけ。
 
 import admin from "firebase-admin";
+// Vercel の無料プランは、関数（api/ のファイル）が12個まで。数を増やさないよう、ログインできない人向けの2つの処理は
+// 別ファイル（_ で始まるファイルは関数として数えられない）に書いて、この関数の POST から呼ぶ。
+//   POST /api/users { action: "fixEmail", nick, pw, email }   … 打ち間違えたメールアドレスを直す（_fixEmail.js）
+//   POST /api/users { action: "contact", nick, contact, text } … ログインなしのお問い合わせ（_contact.js）
+import fixEmail from "./_fixEmail.js";
+import contact from "./_contact.js";
 
 function ensureApp() {
   if (admin.apps.length) return;
@@ -26,6 +32,12 @@ const jstDay = (ms) => new Date(ms + 9 * 3600 * 1000).toISOString().slice(0, 10)
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
+  if (req.method === "POST") {
+    const action = (req.body || {}).action;
+    if (action === "fixEmail") return fixEmail(req, res);
+    if (action === "contact") return contact(req, res);
+    res.status(400).json({ error: "unknown action" }); return;
+  }
   if (req.method !== "GET") { res.status(405).json({ error: "method not allowed" }); return; }
   try {
     const m = /^Bearer (.+)$/.exec(req.headers.authorization || "");
