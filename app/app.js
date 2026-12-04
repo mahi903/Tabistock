@@ -1656,9 +1656,8 @@ async function pageUser(el, uid) {
     <div class="uhead"><div class="row"><img src="${esc(p.photoURL || DEF_AV)}" alt=""><div class="side"><h1>${esc(p.nickname || "旅人")}${vmark(uid)}</h1><div class="st"><div><b>${posts.length}</b><span>投稿</span></div><a href="#f-followers-${esc(uid)}"><b data-fc>—</b><span>フォロワー</span></a><a href="#f-following-${esc(uid)}"><b data-gc>—</b><span>フォロー中</span></a></div></div></div>
       ${p.bio ? `<p>${esc(p.bio)}</p>` : ""}${nextTripLine(p)}${tagChips(p, false)}${snsLinks(p)}
       <div class="ub" data-ub></div></div>
-    <div class="mtabs itabs" style="margin-top:26px"><button class="on" data-ut="posts" aria-label="投稿">${TI.grid}</button><button data-ut="sodan" aria-label="旅ひろば">${TI.sodan}</button><button data-ut="photos" aria-label="写真">${TI.photo}</button></div>
-    <div data-upane="posts">${posts.length ? `<div class="ogrid">${posts.map(gridCard).join("")}</div>` : '<p class="empty">まだ公開された投稿はありません</p>'}${tagged.length ? `<div class="sh" style="padding-top:26px"><h2>タグ付けされた旅 <small style="font-family:Manrope;color:var(--muted)">${tagged.length}</small></h2></div><div class="ogrid">${tagged.map(gridCard).join("")}</div>` : ""}</div>
-    <div data-upane="sodan" hidden></div>
+    <div class="mtabs itabs" style="margin-top:26px"><button class="on" data-ut="posts" aria-label="投稿">${TI.grid}</button><button data-ut="photos" aria-label="写真">${TI.photo}</button></div>
+    <div data-upane="posts" class="ug3">${posts.length ? `<div class="ogrid">${posts.map(gridCard).join("")}</div>` : '<p class="empty">まだ公開された投稿はありません</p>'}${tagged.length ? `<div class="sh" style="padding-top:26px"><h2>タグ付けされた旅 <small style="font-family:Manrope;color:var(--muted)">${tagged.length}</small></h2></div><div class="ogrid">${tagged.map(gridCard).join("")}</div>` : ""}</div>
     <div data-upane="photos" hidden>${photoMosaic(posts.filter((d) => d.authorId === uid)) || '<p class="empty">まだ写真がありません</p>'}</div>
   </div>`;
   const cnt = async () => {
@@ -1666,7 +1665,7 @@ async function pageUser(el, uid) {
     try { el.querySelector("[data-gc]").textContent = (await getCountFromServer(collection(db, "users", uid, "following"))).data().count; } catch (e) {}
   };
   cnt();
-  el.querySelectorAll("[data-ut]").forEach((b) => (b.onclick = () => { el.querySelectorAll("[data-ut]").forEach((x) => x.classList.toggle("on", x === b)); el.querySelectorAll("[data-upane]").forEach((x) => (x.hidden = x.dataset.upane !== b.dataset.ut)); if (b.dataset.ut === "sodan") SD().then((M) => M.renderMine(el.querySelector('[data-upane="sodan"]'), uid, isMe)); haptic(); }));
+  el.querySelectorAll("[data-ut]").forEach((b) => (b.onclick = () => { el.querySelectorAll("[data-ut]").forEach((x) => x.classList.toggle("on", x === b)); el.querySelectorAll("[data-upane]").forEach((x) => (x.hidden = x.dataset.upane !== b.dataset.ut)); haptic(); }));
   const ub = el.querySelector("[data-ub]");
   if (isMe) { ub.innerHTML = '<a class="btn-g" href="#x-profile">プロフィールを編集</a>'; return; }
   let blocked = false; if (me) { try { blocked = await (await mod()).isBlocked(uid); } catch (e) {} }
