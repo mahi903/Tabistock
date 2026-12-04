@@ -1797,20 +1797,17 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 /* 計画のページ */
 .plp{padding-bottom:calc(120px + var(--sb))}
 .plwarn{margin:12px 20px 0;padding:10px 12px;font-size:12.5px;line-height:1.6;color:#8a4a1c;background:#fdf1e7;border-radius:var(--r)}
-.plban{margin:14px 20px 4px;padding:14px;background:#fff;border:1.5px solid var(--ink);box-shadow:4px 4px 0 var(--green);border-radius:var(--r)}
-.plban b{display:block;font-size:14px;margin-bottom:10px}
 .plok{display:block;width:100%;height:46px;line-height:46px;text-align:center;text-decoration:none;font-size:15px;font-weight:700;border-radius:var(--r);background:var(--green);color:#fff;transition:transform var(--fast) var(--ease)}
 .plfoot .plok{flex:1;height:48px;line-height:48px}
-.plsum{padding:16px 20px 14px}
+/* 上の固定情報は小さく（状態・期間を1行、費用を1行） */
+.plsum{padding:12px 20px 12px}
 .plsum .l1{display:flex;align-items:center;gap:8px}
-.plsum .l1 small{font-size:12px;color:var(--muted)}
-.plsum p{font-size:13px;color:var(--muted);margin-top:8px;line-height:1.6}
-.plsum .l3{color:var(--ink)}
-.plsum .l3 b{font-size:22px}
-.plsum .l3 span{font-size:12.5px;color:var(--muted)}
-.plsum>small{display:block;font-size:12px;color:var(--muted);margin-top:6px}
-.plsum>small.ov{color:var(--terra);font-weight:700}
-.plm{height:4px;background:var(--line);margin-top:8px}
+.plsum .l1 small{font-size:12px;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plsum .l3{font-size:12px;color:var(--ink);margin-top:8px;line-height:1.5}
+.plsum .l3 b{font-size:15px}
+.plsum .l3 span{color:var(--muted)}
+.plsum .l3 i.ov{font-style:normal;color:var(--terra);font-weight:700}
+.plm{height:3px;background:var(--line);margin-top:6px}
 .plm i{display:block;height:100%;background:var(--green);transition:width var(--slow) var(--ease)}
 .plm.over i{background:var(--terra)}
 /* 上のバー（高さ55px）のすぐ下に貼りつける。スクロール領域の上の余白（64px）との差の分だけ上へ */
@@ -1881,11 +1878,25 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 .pdmemo{margin:10px 0 2px;padding:10px 12px;background:var(--green-t);border-left:3px solid var(--green);border-radius:var(--r);font-size:13px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
 .pdmemo small{display:block;font-size:11px;font-weight:700;color:var(--green-d);margin-bottom:2px}
 .plfoot[hidden]{display:none}
-/* 旅行が終わる前でも、投稿に進める入口（わき役なので、うすい線） */
-.plwr{display:flex;align-items:center;justify-content:space-between;width:calc(100% - 40px);margin:0 20px 16px;height:42px;padding:0 14px;font-size:13.5px;font-weight:700;border-radius:var(--r);background:#fff;box-shadow:inset 0 0 0 1px #d3ccbd;transition:transform var(--fast) var(--ease)}
-.plwr:active{transform:scale(.98)}
-.plwr span{color:var(--green);font-family:Manrope,sans-serif;font-weight:800}
 /* 参考にする旅（保存した旅から貼る） */
 .plrf{padding-bottom:10px}
 .plrf .plog{padding:0;margin:10px 0 4px}
 .plrf .plog .oc{height:170px}
+/* 計画ページの一番下：投稿に進む（旅行済みは緑、その前は白地に黒い線） */
+.plend{padding:26px 20px 6px}
+.plok.sub{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.plend .qhint{text-align:center}
+/* 投稿タブ：新しい旅程 → 下書き（3列）→ トランジット記事 → 旅の計画 の順 */
+.plist.pl2{margin-top:0;border-top:0}
+#draftSec:not([hidden])+.plist.pl2{margin-top:18px;border-top:1px solid var(--line)}
+.sh.dsh{padding:18px 20px 6px}
+.sh.dsh h2{font-size:15px}
+#draftList .ogrid{grid-template-columns:repeat(3,1fr);gap:6px;padding:6px 20px 0}
+#draftList .ogrid .oc,#draftList .mycard .oc{height:150px}
+#draftList .oc .ovt{left:7px;right:7px;bottom:7px}
+#draftList .oc em{font-size:8.5px}
+#draftList .oc b{font-size:11.5px;line-height:1.35;-webkit-line-clamp:3}
+#draftList .oc small{display:none}
+#draftList .mymeta{top:6px;left:6px;right:6px;gap:3px;flex-wrap:nowrap;align-items:flex-start;min-height:15px}
+#draftList .pst{font-size:8px;padding:2px 4px;white-space:nowrap;line-height:1.4;flex:none}
+#draftList .mymeta .pmn{position:absolute!important;top:-3px;right:-4px;margin:0!important;width:28px!important;height:15px!important;padding:0!important}

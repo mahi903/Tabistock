@@ -245,7 +245,7 @@ export async function pagePlan(el, id, ctx) {
     const before = P.updatedAt;
     pull().then(() => { if (P && root === el && el.isConnected && (P.updatedAt !== before || SYNC_ERR) && !el.contains(document.activeElement)) draw(); });
   }
-  TAB = !P.countries.length && !P.place && !P.from && !P.items.length ? "kihon" : "yoyaku";
+  TAB = "kihon";   // 開いたときは、いつも「基本」から
   el.innerHTML = C.bar(titleOf(P), '<button class="mo" id="plMenu" aria-label="メニュー">⋯</button>')
     + '<div class="ps under2 plp" id="plScroll"></div><div class="pfoot plfoot" id="plFoot" hidden><button class="plok" id="plAdd">＋ 予約・支払いを足す</button></div>';
   el.querySelector("#plMenu").onclick = menu;
@@ -266,16 +266,13 @@ function draw() {
   const tabs = [["kihon", "基本"], ["yoyaku", "予約・支払い"], ["yotei", "予定"]];
   sc.innerHTML = `
     ${SYNC_ERR ? `<p class="plwarn">${navigator.onLine ? "サーバーに保存できていません。内容はこの端末に残してあります。" : "圏外です。内容はこの端末に残し、つながったら送ります。"}</p>` : ""}
-    ${st.k === "done" && !p.articleId ? `<div class="plban"><b>おかえりなさい。この旅を記事にしませんか。</b><button class="plok" data-a="post">投稿する</button></div>` : ""}
-    ${p.articleId ? `<div class="plban"><b>この計画から記事を書いています。</b><a class="plok" href="#p-${esc(p.articleId)}">記事を開く</a></div>` : ""}
-    <div class="plsum"><div class="l1"><span class="plst ${st.k}">${st.l}</span><small>${esc(st.s)}</small></div>
-      <p>${[fmtPeriod(p.from, p.to) || "日程未定", nights(p), p.members.map((m) => esc(m.name)).join("・")].filter(Boolean).join(" ・ ")}</p>
-      <p class="l3">1人あたり <b class="num">${yen(Math.round(per))}</b><span> / 予算 ${b ? yen(b) : "未設定"}</span></p>
-      <div class="plm ${over ? "over" : ""}"><i style="width:${b ? Math.min(100, (per / b) * 100) : 0}%"></i></div>
-      ${b ? `<small class="${over ? "ov" : ""}">${over ? `予算を ${yen(Math.round(per - b))} 超えています` : `予算まであと ${yen(Math.round(b - per))}`}</small>` : ""}</div>
-    ${st.k !== "done" && !p.articleId ? '<button class="plwr" data-a="post">この計画から投稿に進む<span>→</span></button>' : ""}
+    <div class="plsum"><div class="l1"><span class="plst ${st.k}">${st.l}</span><small>${[st.s, fmtPeriod(p.from, p.to) || "日程未定", nights(p)].filter(Boolean).map(esc).join(" ・ ")}</small></div>
+      <p class="l3">1人あたり <b class="num">${yen(Math.round(per))}</b><span> / 予算 ${b ? yen(b) : "未設定"}${b ? (over ? `<i class="ov">（${yen(Math.round(per - b))} 超え）</i>` : `（あと ${yen(Math.round(b - per))}）`) : ""}</span></p>
+      <div class="plm ${over ? "over" : ""}"><i style="width:${b ? Math.min(100, (per / b) * 100) : 0}%"></i></div></div>
     <div class="pltabs">${tabs.map(([k, l]) => `<button class="${TAB === k ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</div>
-    ${TAB === "kihon" ? tKihon(p) : TAB === "yotei" ? tYotei(p) : tYoyaku(p, r)}`;
+    ${TAB === "kihon" ? tKihon(p) : TAB === "yotei" ? tYotei(p) : tYoyaku(p, r)}
+    <div class="plend">${p.articleId ? `<a class="plok sub" href="#p-${esc(p.articleId)}">この計画から書いた記事を開く</a>`
+      : `<button class="plok ${st.k === "done" ? "" : "sub"}" data-a="post">${st.k === "done" ? "投稿する" : "この計画から投稿に進む"}</button><p class="qhint">国・期間・費用（自分の分）が入った状態で、投稿フォームが開きます。</p>`}</div>`;
   root.querySelector("#plFoot").hidden = TAB !== "yoyaku";
   sc.scrollTop = top;
 }
