@@ -479,7 +479,13 @@ function onInput(e) {
 }
 function onChange(e) {
   const t = e.target;
-  if (t.dataset.f === "dateStart" || t.dataset.f === "dateEnd") { dirty(); drawStep(); return; }
+  // 日付：画面を描き直すと入力欄が作り直され、iPhoneのカレンダーが開いた瞬間に閉じてしまう（今日の日付だけ入る）ので、下の「○泊○日」だけ書きかえる
+  if (t.dataset.f === "dateStart" || t.dataset.f === "dateEnd") {
+    F[t.dataset.f] = t.value; dirty();
+    const n = nightsOf(F.dateStart, F.dateEnd), h = root.querySelector("#pNights");
+    if (h) h.textContent = n > 0 ? `${n - 1}泊${n}日` : n < 0 || (F.dateStart && F.dateEnd && n < 1) ? "終了日が開始日より前になっています" : "開始日と終了日を選んでください";
+    drawProg(); return;
+  }
   if (t.dataset.f === "notFromJapan") { drawStep(); return; }
   if (t.dataset.phin) { addFiles(t.dataset.phin, [...t.files]); t.value = ""; }
 }
