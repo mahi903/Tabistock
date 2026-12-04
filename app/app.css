@@ -1967,3 +1967,13 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 .mhq .pfm{min-height:1em}
 .fbx-g{display:block;font-size:13px;font-weight:700;overflow-wrap:anywhere}
 .fbx-g small{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:2px}
+/* 3だけ、＋で開く */
+.mht{width:100%;text-align:left;align-items:center;padding:14px 0;margin-top:0;border-top:1px solid var(--line)}
+.mht h3{flex:1}
+.mht i{flex:none;font-style:normal;font-family:Manrope,sans-serif;font-weight:800;font-size:20px;line-height:1;color:var(--green);width:24px;text-align:center}
+.mhb{padding:0 0 22px}
+.mhb[hidden]{display:none}
+.mhd{font-size:12.5px;line-height:1.7;color:var(--muted)}
+.mhp>.mhb:last-child{border-bottom:1px solid var(--line)}
+.mhp>.mht:last-of-type[aria-expanded="false"]{border-bottom:1px solid var(--line)}
+.mhb+.mht{margin-top:8px}
