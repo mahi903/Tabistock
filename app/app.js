@@ -157,11 +157,12 @@ addEventListener("message", async (e) => {
   const q = e.origin === location.origin && e.data && e.data.tabistockOnbAuth;
   if (!q || !onbEl || !e.source) return;
   const reply = (r) => { try { e.source.postMessage({ tabistockOnbAuthRes: { id: q.id, ...r } }, location.origin); } catch (err) {} };
-  const v = { email: String(q.email || "").trim(), pw: String(q.pw || ""), nick: String(q.nick || "").trim().slice(0, 30), agree: !!q.agree };
+  const v = { email: emailTidy(q.email), pw: String(q.pw || ""), nick: String(q.nick || "").trim().slice(0, 30), agree: !!q.agree };
   if (q.mode === "forgot") return reply(await authForgot(v.email));
   const mode = q.mode === "login" ? "login" : "signup";
   const pre = authCheck(mode, v);
   if (pre) return reply({ msg: pre });
+  if (mode === "signup") { const em = await confirmEmail(v.email); if (!em) return reply({ msg: "メールアドレスを直してから、もう一度押してください。" }); v.email = em; }
   const r = await authRun(mode, v);
   reply(r);
   if (r.ok && !r.to) { toast("ログインしました"); haptic(); setTimeout(() => closeOnboard("guest"), 500); }
@@ -1158,7 +1159,7 @@ function pushPage(h) {
   else if (kind === "w") pageFrame(el, arg);
   else if (kind === "f") pageFollows(el, arg);
   else if (kind === "pass") { const entry = STACK[STACK.length - 1]; el.classList.add("ppg"); ppCircle(true, () => { el.classList.add("shown"); if (STACK.includes(entry)) $("tab").classList.add("hide"); }, { edge: () => { if (ppTabHold > 0) { ppTabHold = 0; syncNativeTab(); } } }); import("./passport.js?v=202612040045").then((M) => new Promise((ok) => raf2(() => ok(M)))).then((M) => { const pf = PASS_FOCUS; PASS_FOCUS = null; const c = M.pagePassport(el, { focus: pf, me, esc, bar, haptic, cinfo, fmtPeriod, profile: PROF[me] || {}, arts: [...MY.trips, ...MY.transit].filter((d) => d.authorId === me || d._collab), loadSig: async () => ((await getDoc(doc(db, "users", me))).data() || {}).ppSig || "", saveSig: (d) => setDoc(doc(db, "users", me), { ppSig: d }, { merge: true }), created: (auth.currentUser && auth.currentUser.metadata && auth.currentUser.metadata.creationTime) ? new Date(auth.currentUser.metadata.creationTime).toISOString().slice(0, 10) : "" }); if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("Tabistock パスポート") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
-  else if (kind === "t") { const entry = STACK[STACK.length - 1]; isAdminMe().then((ok) => { if (!ok) { el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">この機能は準備中です</p></div>'; return null; } return import("./plan.js?v=202612041810").then((M) => M.pagePlan(el, arg, planCtx())); }).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
+  else if (kind === "t") { const entry = STACK[STACK.length - 1]; isAdminMe().then((ok) => { if (!ok) { el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">この機能は準備中です</p></div>'; return null; } return import("./plan.js?v=202612041830").then((M) => M.pagePlan(el, arg, planCtx())); }).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
   else if (kind === "x" && arg === "profile") pageProfileEdit(el);
   else if (kind === "x" && arg === "login") pageLogin(el);
   else if (kind === "x" && arg === "saved") pageSaved(el);
@@ -1168,7 +1169,7 @@ function pushPage(h) {
   else if (kind === "x") pageBlocks(el);
   else if (kind === "n") pageNotify(el);
   else if (kind === "fare") { const entry = STACK[STACK.length - 1]; import("./fares.js?v=202611300725").then((M) => M.pageFares(el, { me, bar, haptic, loadLeaflet, all: () => ALL, thumb: thumbOf, rings: ringsOf, shapes: async () => (SHAPES = SHAPES || (await fetch("/country-shapes.json").then((r) => r.json()))) })).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("航空券の相場") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
-  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612041810").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
+  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612041830").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
   haptic();
 }
 // パスポートを開く・閉じるとき：バッジの位置から緑の円が画面いっぱいに広がる／バッジへ縮んで戻る
@@ -2128,7 +2129,7 @@ function planCtx() { return { me, name: (PROF[me] || {}).nickname || "自分", b
 async function renderPlans() {
   const sec = $("planSec"); if (!sec) return;
   if (!me || !(await isAdminMe())) { sec.hidden = true; return; }
-  try { const M = await import("./plan.js?v=202612041810"); sec.hidden = false; await M.renderPlanList($("planList"), planCtx()); }
+  try { const M = await import("./plan.js?v=202612041830"); sec.hidden = false; await M.renderPlanList($("planList"), planCtx()); }
   catch (e) { console.error(e); sec.hidden = true; }
 }
 // 投稿タブの下書き一覧（タップで続きを編集）
@@ -2329,10 +2330,49 @@ document.querySelector(".sfab").addEventListener("click", (e) => {
   try { sessionStorage.setItem("lg_mode", "signup"); } catch (err) {}
   location.hash = "#x-login";
 });
+// ---------- メールアドレスの確認 ----------
+// 打ち間違いを減らす：全角を半角に直し、よくあるドメインの間違いを見つける
+const EMAIL_FIX = { "gmial.com": "gmail.com", "gmai.com": "gmail.com", "gmal.com": "gmail.com", "gamil.com": "gmail.com", "gnail.com": "gmail.com", "gmaill.com": "gmail.com", "gmail.co": "gmail.com", "gmail.con": "gmail.com", "gmail.cm": "gmail.com", "gmail.om": "gmail.com", "gmail.co.jp": "gmail.com", "gmail.ne.jp": "gmail.com", "gmail.jp": "gmail.com",
+  "icloud.co": "icloud.com", "icloud.con": "icloud.com", "iclud.com": "icloud.com", "icoud.com": "icloud.com", "icloud.co.jp": "icloud.com", "icloud.ne.jp": "icloud.com",
+  "yahoo.co.jo": "yahoo.co.jp", "yahoo.cojp": "yahoo.co.jp", "yaho.co.jp": "yahoo.co.jp", "yahooo.co.jp": "yahoo.co.jp", "yahoo.ne.jp": "yahoo.co.jp", "yahoo.co.jpp": "yahoo.co.jp",
+  "outlook.co": "outlook.com", "outlook.con": "outlook.com", "outlok.com": "outlook.com", "outlook.co.jp": "outlook.jp", "hotmail.con": "hotmail.com", "hotmai.com": "hotmail.com",
+  "docomo.ne.jo": "docomo.ne.jp", "docomo.co.jp": "docomo.ne.jp", "ezweb.ne.jo": "ezweb.ne.jp", "softbank.ne.jo": "softbank.ne.jp", "softbank.co.jp": "softbank.ne.jp", "i.softbank.jo": "i.softbank.jp", "au.co.jp": "au.com" };
+const emailTidy = (v) => String(v || "").normalize("NFKC").replace(/\s+/g, "").replace(/[,，、]/g, ".").replace(/。/g, ".");
+function emailGuess(email) {
+  const at = email.lastIndexOf("@"); if (at < 1) return "";
+  const name = email.slice(0, at), dom = email.slice(at + 1).toLowerCase();
+  let fix = EMAIL_FIX[dom] || "";
+  if (!fix && /\.(con|cmo|ocm|vom|xom)$/.test(dom)) fix = dom.replace(/\.[a-z]+$/, ".com");
+  return fix && fix !== dom ? name + "@" + fix : "";
+}
+const emailOk = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+// 登録の前に「このアドレスで合っていますか？」を画面の真ん中に出す。合っていればそのアドレス、直すなら null を返す
+// （初回案内の上にも出せるよう、いつものシートではなく、画面のいちばん上に重ねる）
+function confirmEmail(email) {
+  return new Promise((done) => {
+    const guess = emailGuess(email);
+    const w = document.createElement("div");
+    w.className = "emc";
+    w.innerHTML = `<div class="emcb"><h3>このアドレスで合っていますか？</h3><p class="emct">ここに確認メールを送ります。</p><p class="emce" id="emcE"></p>
+      ${guess ? `<button class="emcg" id="emcG">もしかして <b>${esc(guess)}</b> ではありませんか？<span>こちらに直す</span></button>` : ""}
+      <div class="emcr"><button class="emcn" id="emcN">直す</button><button class="emcy" id="emcY">合っている・登録する</button></div></div>`;
+    let cur = email;
+    w.querySelector("#emcE").textContent = cur;
+    const close = (v) => { w.classList.remove("show"); setTimeout(() => w.remove(), 250); done(v); };
+    const g = w.querySelector("#emcG");
+    if (g) g.onclick = () => { cur = guess; w.querySelector("#emcE").textContent = cur; g.remove(); haptic(); };
+    w.querySelector("#emcN").onclick = () => close(null);
+    w.querySelector("#emcY").onclick = () => close(cur);
+    w.onclick = (e) => { if (e.target === w) close(null); };
+    document.body.appendChild(w);
+    requestAnimationFrame(() => requestAnimationFrame(() => w.classList.add("show")));
+  });
+}
 // 登録・ログインの処理（ログインの画面と、初回案内の7枚目の両方から使う）
 // authCheck：入力もれがあれば、その注意の文を返す（なければ ""）
 function authCheck(mode, { email, pw, nick, agree }) {
   if (!email || !pw) return "メールアドレスとパスワードを入力してください。";
+  if (mode === "signup" && !emailOk(email)) return "メールアドレスの形が正しくありません。";
   if (mode === "signup" && !nick) return "ユーザーネームを入力してください。";
   if (mode === "signup" && !agree) return "利用規約とプライバシーポリシーへの同意が必要です。";
   return "";
@@ -2351,7 +2391,7 @@ async function authRun(mode, { email, pw, nick }) {
       PROF[cred.user.uid] = { ...(PROF[cred.user.uid] || {}), nickname: nick };
       try { await A.sendEmailVerification(cred.user); } catch (e) {}
       await A.signOut(auth);   // メールの確認が済むまではログインしない（サイトと同じ）
-      return { ok: true, to: "login", msg: "確認メールを送りました。メールのリンクを開いて認証してから、ログインしてください。" };
+      return { ok: true, to: "login", msg: `${email} に確認メールを送りました。メールのリンクを開いて認証してから、ログインしてください。` };
     }
     const cred = await A.signInWithEmailAndPassword(auth, email, pw);
     if (!cred.user.emailVerified) {
@@ -2373,7 +2413,7 @@ function pageLogin(el) {
     <img src="./logo.png" alt="Tabistock" class="lglogo">
     <p class="lgsub">若者のリアルな旅を、一つの場所に。</p>
     <div class="mtabs" style="margin:26px 0 6px"><button data-lm="signup">新規登録</button><button class="on" data-lm="login">ログイン</button></div>
-    <form id="lgForm" method="post" action="about:blank" target="lgSink" onsubmit="return false" autocomplete="on">
+    <form id="lgForm" method="post" action="about:blank" target="lgSink" onsubmit="return false" autocomplete="on" novalidate>
     <label class="pfl" id="lgNickW" hidden>ユーザーネーム（記事に表示される名前）<input id="lgNick" maxlength="30" autocomplete="nickname"></label>
     <label class="pfl">メールアドレス<input id="lgEmail" name="email" type="email" autocomplete="username" autocapitalize="off" placeholder="you@example.com"></label>
     <label class="pfl">パスワード<input id="lgPw" name="password" type="password" autocomplete="current-password" placeholder="6文字以上"></label>
@@ -2399,9 +2439,12 @@ function pageLogin(el) {
   el.querySelectorAll("[data-lm]").forEach((b) => (b.onclick = () => { setMode(b.dataset.lm); haptic(); }));
   try { if (sessionStorage.getItem("lg_mode") === "signup") { sessionStorage.removeItem("lg_mode"); setMode("signup"); } } catch (e) {}   // 初回案内の「新規登録」から来たときは、新規登録のタブで開く
   $$("lgGo").onclick = async () => {
-    const email = $$("lgEmail").value.trim(), pw = $$("lgPw").value, nick = $$("lgNick").value.trim();
+    let email = emailTidy($$("lgEmail").value); const pw = $$("lgPw").value, nick = $$("lgNick").value.trim();
+    $$("lgEmail").value = email;   // 全角や空白を直した形を、入力欄にも出す
     const pre = authCheck(mode, { email, pw, nick, agree: $$("lgAgree").checked });
     if (pre) { msg(pre); return; }
+    if (mode === "signup") { email = await confirmEmail(email); if (!email) { $$("lgEmail").focus(); return; } }   // 登録の前に、アドレスを見せて確かめる
+    $$("lgEmail").value = email;
     const go = $$("lgGo"); go.disabled = true; msg(mode === "login" ? "ログイン中…" : "登録中…", true);
     const r = await authRun(mode, { email, pw, nick });
     if (r.ok && r.to === "login") { savePw(); setMode("login"); msg(r.msg, true); }
