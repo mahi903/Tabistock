@@ -6,11 +6,33 @@ import { db, storage } from "../firebase-config.js";
 import { collection, doc, getDocs, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
 import { COUNTRIES, COST_ITEMS, esc, yen, cinfo, fmtPeriod } from "../tabistock-render.js";
+import { COUNTRY_CL } from "../post-core.js";
 
 // 種類は投稿フォームの費用の項目と同じにしておく（記事にするとき、そのまま費用に入る）。書類は金額なし
 const TYPES = [...COST_ITEMS.map((x) => ({ k: x.k, l: x.l })), { k: "doc", l: "書類" }];
 const typeL = (k) => (TYPES.find((t) => t.k === k) || { l: "その他" }).l;
 const CURS = [["JPY", "日本円"], ["KRW", "韓国ウォン"], ["TWD", "台湾ドル"], ["CNY", "人民元"], ["HKD", "香港ドル"], ["THB", "タイバーツ"], ["VND", "ベトナムドン"], ["SGD", "シンガポールドル"], ["MYR", "リンギット"], ["PHP", "フィリピンペソ"], ["IDR", "ルピア"], ["INR", "インドルピー"], ["USD", "米ドル"], ["EUR", "ユーロ"], ["GBP", "英ポンド"], ["CHF", "スイスフラン"], ["AUD", "豪ドル"], ["NZD", "NZドル"], ["CAD", "カナダドル"], ["MXN", "メキシコペソ"], ["TRY", "トルコリラ"], ["AED", "ディルハム"], ["EGP", "エジプトポンド"], ["MAD", "モロッコディルハム"], ["ZAR", "南アフリカランド"], ["KZT", "テンゲ"], ["UZS", "スム"], ["GEL", "ラリ"], ["MNT", "トゥグルグ"]];
+// 国 → その国の通貨（ISO 4217）。通貨の選択肢を「円・その国の通貨・ドル」にしぼるために使う
+const CUR_OF = {
+  japan: "JPY", korea: "KRW", china: "CNY", taiwan: "TWD", hongkong: "HKD", mongolia: "MNT", thai: "THB", cambodia: "KHR", vietnam: "VND", malaysia: "MYR", singapore: "SGD", indonesia: "IDR", philippines: "PHP",
+  india: "INR", nepal: "NPR", srilanka: "LKR", bhutan: "BTN", maldives: "MVR", pakistan: "PKR", bangladesh: "BDT", kazakhstan: "KZT", kyrgyzstan: "KGS", uzbekistan: "UZS", turkey: "TRY", qatar: "QAR", UAE: "AED",
+  finland: "EUR", sweden: "SEK", norway: "NOK", estonia: "EUR", latvia: "EUR", lithuania: "EUR", croatia: "EUR", austria: "EUR", hungary: "HUF", slovakia: "EUR", france: "EUR", uk: "GBP", italy: "EUR", spain: "EUR", germany: "EUR", netherlands: "EUR", switzerland: "CHF", portugal: "EUR", greece: "EUR", czech: "CZK", poland: "PLN", belgium: "EUR", ireland: "EUR", denmark: "DKK", iceland: "ISK",
+  usa: "USD", canada: "CAD", mexico: "MXN", peru: "PEN", bolivia: "BOB", chile: "CLP", argentina: "ARS", brazil: "BRL", morocco: "MAD", egypt: "EGP", kenya: "KES", "south-africa": "ZAR", australia: "AUD", "new-zealand": "NZD",
+  "timor-leste": "USD", iraq: "IQD", palestine: "ILS", vatican: "EUR", "san-marino": "EUR", liechtenstein: "CHF", andorra: "EUR", kosovo: "EUR", ukraine: "UAH", greenland: "DKK", belize: "BZD", honduras: "HNL", "el-salvador": "USD", nicaragua: "NIO", "dominican-republic": "DOP", bahamas: "BSD", "puerto-rico": "USD",
+  algeria: "DZD", "cape-verde": "CVE", seychelles: "SCR", mozambique: "MZN", malawi: "MWK", samoa: "WST", tonga: "TOP", vanuatu: "VUV", "cook-islands": "NZD", "papua-new-guinea": "PGK", macau: "MOP", laos: "LAK", myanmar: "MMK", brunei: "BND",
+  tajikistan: "TJS", turkmenistan: "TMT", georgia: "GEL", armenia: "AMD", azerbaijan: "AZN", jordan: "JOD", israel: "ILS", lebanon: "LBP", oman: "OMR", saudi: "SAR", bahrain: "BHD", kuwait: "KWD", iran: "IRR",
+  slovenia: "EUR", bosnia: "BAM", montenegro: "EUR", serbia: "RSD", albania: "ALL", "north-macedonia": "MKD", bulgaria: "EUR", romania: "RON", moldova: "MDL", malta: "EUR", cyprus: "EUR", luxembourg: "EUR", monaco: "EUR", russia: "RUB",
+  cuba: "CUP", guatemala: "GTQ", costarica: "CRC", panama: "USD", jamaica: "JMD", colombia: "COP", ecuador: "USD", uruguay: "UYU", paraguay: "PYG", tunisia: "TND", tanzania: "TZS", ethiopia: "ETB", uganda: "UGX", rwanda: "RWF", ghana: "GHS", senegal: "XOF",
+  namibia: "NAD", botswana: "BWP", zambia: "ZMW", zimbabwe: "USD", madagascar: "MGA", mauritius: "MUR", hawaii: "USD", guam: "USD", saipan: "USD", palau: "USD", fiji: "FJD", "new-caledonia": "XPF", tahiti: "XPF"
+};
+const curName = (c, p) => { const k = CURS.find((x) => x[0] === c); if (k) return k[1]; const v = ((p && p.countries) || []).find((x) => CUR_OF[x] === c); return (v && (COUNTRY_CL[v] || [])[0]) || ""; };
+// この計画でよく使う通貨：円・行き先の国の通貨・ドル（＋すでに使っている通貨）
+const localCurs = (p) => [...new Set((p.countries || []).map((v) => CUR_OF[v]).filter((c) => c && c !== "JPY"))];
+function mainCurs(p) {
+  const used = p.items.filter((x) => x.amount && x.cur).map((x) => x.cur);
+  const dom = (p.countries || []).length > 0 && p.countries.every((v) => v === "japan");   // 国内だけの旅なら、ドルは出さない
+  return [...new Set(["JPY", ...localCurs(p), ...(dom ? [] : ["USD"]), ...used])];
+}
 const WD = "日月火水木金土";
 const FILE_MAX = 10 * 1024 * 1024;
 const FILE_CACHE = "tabistock-planfiles";   // sw.js の KEEP にも入れてある（デプロイのたびに消されないように）
@@ -247,9 +269,8 @@ export async function pagePlan(el, id, ctx) {
   }
   TAB = "kihon";   // 開いたときは、いつも「基本」から
   el.innerHTML = C.bar(titleOf(P), '<button class="mo" id="plMenu" aria-label="メニュー">⋯</button>')
-    + '<div class="ps under2 plp" id="plScroll"></div><div class="pfoot plfoot" id="plFoot" hidden><button class="plok" id="plAdd">＋ 予約・支払いを足す</button></div>';
+    + '<div class="ps under2 plp" id="plScroll"></div><div class="pfoot plfoot" id="plFoot"></div>';
   el.querySelector("#plMenu").onclick = menu;
-  el.querySelector("#plAdd").onclick = () => itemSheet(null);
   el.addEventListener("click", onClick);
   el.addEventListener("change", onChange);
   el.addEventListener("input", onInput);
@@ -270,12 +291,14 @@ function draw() {
       <p class="l3">1人あたり <b class="num">${yen(Math.round(per))}</b><span> / 予算 ${b ? yen(b) : "未設定"}${b ? (over ? `<i class="ov">（${yen(Math.round(per - b))} 超え）</i>` : `（あと ${yen(Math.round(b - per))}）`) : ""}</span></p>
       <div class="plm ${over ? "over" : ""}"><i style="width:${b ? Math.min(100, (per / b) * 100) : 0}%"></i></div></div>
     <div class="pltabs">${tabs.map(([k, l]) => `<button class="${TAB === k ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</div>
-    ${TAB === "kihon" ? tKihon(p) : TAB === "yotei" ? tYotei(p) : tYoyaku(p, r)}
-    <div class="plend">${p.articleId ? `<a class="plok sub" href="#p-${esc(p.articleId)}">この計画から書いた記事を開く</a>`
-      : `<button class="plok ${st.k === "done" ? "" : "sub"}" data-a="post">${st.k === "done" ? "投稿する" : "この計画から投稿に進む"}</button><p class="qhint">国・期間・費用（自分の分）が入った状態で、投稿フォームが開きます。</p>`}</div>`;
-  root.querySelector("#plFoot").hidden = TAB !== "yoyaku";
+    ${TAB === "kihon" ? tKihon(p) : TAB === "yotei" ? tYotei(p) : tYoyaku(p, r)}`;
+  // 下に固定：投稿に進む（旅行済みは緑の「投稿する」）
+  root.querySelector("#plFoot").innerHTML = p.articleId ? `<a class="plwr" href="#p-${esc(p.articleId)}">この計画から書いた記事を開く<span>→</span></a>`
+    : st.k === "done" ? '<button class="plok" data-a="post">投稿する</button>' : '<button class="plwr" data-a="post">この計画から投稿に進む<span>→</span></button>';
+  sc.querySelectorAll("textarea[data-day]").forEach(fit);   // 書いた長さに合わせて、入力欄の高さを決める（空白を残さない）
   sc.scrollTop = top;
 }
+function fit(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
 
 function tKihon(p) {
   const cs = (p.countries || []).map((v) => (cinfo(v) || {}).jp).filter(Boolean).join("、");
@@ -287,14 +310,15 @@ function tKihon(p) {
     <div class="pf"><label class="qlb">予算の目安<span class="po">1人あたり・円</span></label><input class="pfi" type="number" inputmode="numeric" min="0" step="1000" data-k="budget" value="${p.budget == null ? "" : esc(p.budget)}" placeholder="例：50000"></div>
   </div>
   <div class="plsec"><h3 class="plh">誰と行くか</h3>
-    ${p.members.map((m, i) => `<div class="plmr"><b>${esc(m.name)}</b>${i === 0 ? "<small>自分</small>" : `<button data-a="delm" data-v="${esc(m.id)}" aria-label="${esc(m.name)}を外す">✕</button>`}</div>`).join("")}
-    <div class="pladd"><input class="pfi" id="plNewM" placeholder="友達の名前" maxlength="20"><button data-a="addm">足す</button></div>
-    <p class="qhint">名前だけで足せて、割り勘に入ります。アカウントとの紐づけ（招待）は、これから作ります。</p>
+    <div class="plms">${p.members.map((m, i) => `<span class="plmc">${esc(m.name)}${i === 0 ? "<small>自分</small>" : `<button data-a="delm" data-v="${esc(m.id)}" aria-label="${esc(m.name)}を外す">✕</button>`}</span>`).join("")}</div>
+    <div class="pladd"><input class="pfi" id="plNewM" placeholder="友達の名前" maxlength="20"><button data-a="addm">追加</button></div>
+    <p class="qhint">名前だけで追加でき、割り勘に入ります。アカウントとの紐づけ（招待）は、これから作ります。</p>
   </div>`;
 }
 
 function tYoyaku(p, r) {
   const n = p.members.length, used = [...new Set(p.items.filter((x) => x.amount && x.cur !== "JPY").map((x) => x.cur))];
+  const fx = mainCurs(p).filter((c) => c !== "JPY");
   const rows = p.items.map((x) => {
     const j = toJPY(x, p), na = (x.files || []).length + (x.link ? 1 : 0), f = x.for || [];
     const sub = [x.date ? fmtDay(x.date) : "", j && n > 1 ? `${nameOf(p, x.payer)}が払った` : "", j && n > 1 ? (f.length === n ? "全員分" : f.map((id) => nameOf(p, id)).join("・") + "の分") : "", na ? `添付${na}件` : ""].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join(" ・ ");
@@ -302,29 +326,32 @@ function tYoyaku(p, r) {
       <span class="bd"><b>${esc(x.name)}</b><small>${sub}</small></span>
       <span class="am num">${j ? yen(Math.round(j)) : x.amount ? "レート未設定" : ""}${x.amount && x.cur !== "JPY" ? `<small>${Number(x.amount).toLocaleString("ja-JP")} ${esc(x.cur)}</small>` : ""}</span></button>`;
   }).join("");
-  return `<div class="plis">${rows || '<p class="fol-empty">まだありません。下のボタンから足してください。</p>'}</div>
+  return `<div class="plis">${rows || '<p class="fol-empty">まだありません。</p>'}</div>
+  <div class="pladdw"><button class="plcb" data-a="add">＋ 予約・支払いを追加</button></div>
   <div class="plsec plwk"><h3 class="plh">割り勘</h3>
     ${n < 2 ? `<p class="qhint">ひとり旅なので精算はありません。合計 <b class="num">${yen(Math.round(r.total))}</b></p>`
       : (r.tr.length ? r.tr.map((t) => `<div class="plpay"><b>${esc(nameOf(p, t.from))}</b><i>→</i><b>${esc(nameOf(p, t.to))}</b><span class="num">${yen(t.v)}</span></div>`).join("") : '<p class="qhint">精算はありません。</p>')
         + `<details class="pldt"><summary>計算の中身を見る</summary><table><tr><th>メンバー</th><th>払った額</th><th>負担額</th><th>差額</th></tr>
           ${p.members.map((m) => { const v = r.bal.find((x) => x.id === m.id).v; return `<tr><td>${esc(m.name)}</td><td class="num">${yen(Math.round(r.paid[m.id]))}</td><td class="num">${yen(Math.round(r.owed[m.id]))}</td><td class="num ${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${v > 0 ? "+" : v < 0 ? "−" : ""}${yen(Math.abs(v))}</td></tr>`; }).join("")}
           </table><p class="qhint">差額＝払った額−負担額。＋は受け取り、−は支払いです。</p></details>`}
-    ${used.length ? `<details class="pldt"><summary>為替レートを変える</summary>${used.map((c) => `<div class="plrate"><label for="plr-${c}">1 ${c} ＝</label><input class="pfi" id="plr-${c}" type="number" inputmode="decimal" step="any" min="0" data-rate="${c}" value="${esc((p.rates || {})[c] ?? "")}"><span>円</span></div>`).join("")}<p class="qhint">レートは自分で入れた数字です。カードの請求額がわかったら、1件ごとに円の金額を上書きできます。</p></details>` : ""}
-  </div>`;
+  </div>
+  ${fx.length ? `<div class="plsec plwk"><h3 class="plh">為替レート</h3>
+    ${fx.map((c) => `<div class="plrate"><label for="plr-${c}">1 ${c}<small>${esc(curName(c, p))}</small></label><span>＝</span><input class="pfi" id="plr-${c}" type="number" inputmode="decimal" step="any" min="0" data-rate="${c}" value="${esc((p.rates || {})[c] ?? "")}" placeholder="${used.includes(c) ? "入れてください" : "未設定"}"><span>円</span></div>`).join("")}
+    <p class="qhint">${used.some((c) => !Number((p.rates || {})[c])) ? '<b class="plneed">レートが空の通貨は、まだ円に換算されていません。</b>' : ""}いつでも変えられます。変えると、円の金額と割り勘もすぐ変わります。</p></div>` : ""}`;
 }
 
 function tRefs(p) {
   const arts = (p.refs || []).map((id) => C.art(id)).filter(Boolean);
   return `<div class="plsec plrf"><h3 class="plh">参考にする旅</h3>
     ${arts.length ? `<div class="ogrid plog">${arts.map(C.card).join("")}</div>` : '<p class="qhint">保存した旅から選んで、ここに貼っておけます。</p>'}
-    <button class="plpick" data-a="refs">${arts.length ? "選び直す" : "＋ 保存した旅から選ぶ"}</button></div>`;
+    <button class="plcb sm" data-a="refs">${arts.length ? "選び直す" : "＋ 保存した旅から選ぶ"}</button></div>`;
 }
 function tYotei(p) {
   const ds = dayList(p), t = today();
-  if (!ds.length) return tRefs(p) + '<p class="fol-empty">「基本」で出発日と帰国日を入れると、日ごとの欄が出ます。</p>';
-  return tRefs(p) + `<div class="plsec">${ds.map((d, i) => `<div class="pday pld"><div class="pdh"><b class="num">DAY ${i + 1}</b><small>${fmtDay(d)}${d === t ? " ・ 今日" : ""}</small></div>
+  if (!ds.length) return '<p class="fol-empty">「基本」で出発日と帰国日を入れると、日ごとの欄が出ます。</p>' + tRefs(p);
+  return `<div class="plsec">${ds.map((d, i) => `<div class="pday pld"><div class="pdh"><b class="num">DAY ${i + 1}</b><small>${fmtDay(d)}${d === t ? " ・ 今日" : ""}</small></div>
     ${p.items.filter((x) => x.date === d).map((x) => `<button class="pldi" data-item="${esc(x.id)}">${esc(typeL(x.type))} ・ ${esc(x.name)}</button>`).join("")}
-    <textarea class="pfi" rows="2" data-day="${d}" placeholder="行きたい場所、やりたいことなど（自由に）">${esc((p.days || {})[d] || "")}</textarea></div>`).join("")}</div>`;
+    <textarea class="pfi" rows="1" data-day="${d}" placeholder="行きたい場所、やりたいことなど（自由に）">${esc((p.days || {})[d] || "")}</textarea></div>`).join("")}</div>` + tRefs(p);
 }
 
 // ---------- 操作 ----------
@@ -335,6 +362,7 @@ function onClick(e) {
   const a = e.target.closest("[data-a]"); if (!a) return;
   const k = a.dataset.a;
   if (k === "post") startPost(P);
+  else if (k === "add") itemSheet(null);
   else if (k === "country") countrySheet();
   else if (k === "refs") refsSheet();
   else if (k === "addm") {
@@ -362,7 +390,7 @@ function onChange(e) {
 function onInput(e) {
   if (!P) return;
   const t = e.target;
-  if (t.dataset.day) { P.days = P.days || {}; P.days[t.dataset.day] = t.value; touch(P); }
+  if (t.dataset.day) { P.days = P.days || {}; P.days[t.dataset.day] = t.value; touch(P); fit(t); }
   else if (t.dataset.k === "place") { P.place = t.value; touch(P); }
 }
 
@@ -405,39 +433,33 @@ function refsSheet() {
   });
 }
 
-// 予約・支払いを足す／直す（下から出るシート）
+// 予約・支払いを追加する／直す（下から出るシート）
 function itemSheet(id) {
   const p = P, e = id ? p.items.find((i) => i.id === id) : null, multi = p.members.length > 1, st = status(p);
-  const lastCur = (p.items.slice().reverse().find((i) => i.amount && i.cur !== "JPY") || {}).cur;
+  const lastCur = (p.items.slice().reverse().find((i) => i.amount && i.cur !== "JPY") || {}).cur || localCurs(p)[0];
   const d = e ? JSON.parse(JSON.stringify(e)) : { id: "i" + Date.now().toString(36), type: "stay", name: "", date: st.k === "mid" ? today() : p.from || "", payer: "m1", amount: "", cur: st.k === "mid" && lastCur ? lastCur : "JPY", jpy: "", for: p.members.map((m) => m.id), link: "", files: [] };
   d.files = d.files || []; d.for = d.for || [];
   const newFiles = [];   // { meta, blob }
+  const main = [...new Set([...mainCurs(p), d.cur || "JPY"])];
   const fileRows = () => d.files.map((f, i) => `<div class="plf"><button class="nm" data-open="${i}">${esc(f.name)}</button>${f.url ? "" : "<small>この端末だけ</small>"}<button data-rm="${i}" aria-label="添付を外す">✕</button></div>`).join("");
-  const html = `<div class="bsh"><h3>${e ? "直す" : "予約・支払いを足す"}</h3>${e ? '<button id="plDel" style="color:#c0392b">消す</button>' : ""}</div>
+  const html = `<div class="bsh"><h3>${e ? "直す" : "予約・支払いを追加"}</h3>${e ? '<button id="plDel" style="color:#c0392b">消す</button>' : ""}</div>
    <div class="bsb plsheet">
-    <div class="pf"><label class="qlb">種類</label><div class="chips2" id="plTy">${TYPES.map((t) => `<button class="ck ${t.k === d.type ? "on" : ""}" data-v="${t.k}">${t.l}</button>`).join("")}</div></div>
-    <div class="pf"><label class="qlb">内容</label><input class="pfi" id="plNm" value="${esc(d.name)}" placeholder="例：ホステル 2泊" maxlength="60"></div>
-    <div class="pf plamt"><div><label class="qlb">金額<span class="po">書類だけなら空のまま</span></label><input class="pfi" id="plAm" type="number" inputmode="decimal" step="any" min="0" value="${esc(d.amount || "")}"></div>
-      <div><label class="qlb">通貨</label><select class="pfi" id="plCu">${CURS.map(([c, l]) => `<option value="${c}" ${c === d.cur ? "selected" : ""}>${c}　${l}</option>`).join("")}</select></div></div>
-    <div class="pf" id="plRtW" hidden><label class="qlb" id="plRtL"></label><input class="pfi" id="plRt" type="number" inputmode="decimal" step="any" min="0" placeholder="例：0.11"></div>
-    ${multi ? `<div class="pf"><label class="qlb">払った人</label><div class="chips2" id="plPy">${p.members.map((m) => `<button class="ck ${m.id === d.payer ? "on" : ""}" data-v="${esc(m.id)}">${esc(m.name)}</button>`).join("")}</div></div>
-    <div class="pf"><label class="qlb">誰の分か</label><div class="chips2" id="plFo">${p.members.map((m) => `<button class="ck ${d.for.includes(m.id) ? "on" : ""}" data-v="${esc(m.id)}">${esc(m.name)}</button>`).join("")}</div></div>` : ""}
-    <div class="pf"><label class="qlb">日付<span class="po">任意</span></label><div class="pdt"><input type="date" id="plDt" value="${esc(d.date || "")}"></div></div>
-    <div class="pf"><label class="qlb">スクショ・PDF<span class="po">10MBまで</span></label><div id="plFs">${fileRows()}</div><label class="plpick">＋ ファイルを選ぶ<input type="file" id="plFi" accept="image/*,application/pdf" multiple hidden></label></div>
+    <div class="plsn">
+      ${multi ? `<div class="plsr"><select class="pfi" id="plPy" aria-label="払った人">${p.members.map((m) => `<option value="${esc(m.id)}" ${m.id === d.payer ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select><b>が</b></div>
+      <div class="plcks" id="plFo">${p.members.map((m) => `<button class="plck ${d.for.includes(m.id) ? "on" : ""}" data-v="${esc(m.id)}"><span class="bx"></span>${esc(m.name)}</button>`).join("")}</div>
+      <div class="plsr"><b class="pre">の</b><input class="pfi" id="plNm" value="${esc(d.name)}" placeholder="タクシー代" maxlength="60" aria-label="内容"><b>を払って、</b></div>`
+      : `<div class="plsr"><input class="pfi" id="plNm" value="${esc(d.name)}" placeholder="例：ホステル 2泊" maxlength="60" aria-label="内容"><b>に</b></div>`}
+      <div class="plsr"><select class="pfi cu" id="plCu" aria-label="通貨"><optgroup label="この旅で使う通貨">${main.map((c) => `<option value="${c}" ${c === d.cur ? "selected" : ""}>${c} ${esc(curName(c, p))}</option>`).join("")}</optgroup><optgroup label="ほかの通貨">${CURS.filter(([c]) => !main.includes(c)).map(([c, l]) => `<option value="${c}">${c} ${l}</option>`).join("")}</optgroup></select><input class="pfi" id="plAm" type="number" inputmode="decimal" step="any" min="0" value="${esc(d.amount || "")}" placeholder="4800" aria-label="金額"><b>かかった。</b></div>
+    </div>
+    <p class="qhint">金額を空にすると、予約の控えや書類だけを残せます（割り勘には入りません）。</p>
+    <div class="plg2"><div class="pf"><label class="qlb" for="plTy">種類</label><select class="pfi" id="plTy">${TYPES.map((t) => `<option value="${t.k}" ${t.k === d.type ? "selected" : ""}>${t.l}</option>`).join("")}</select></div>
+      <div class="pf"><label class="qlb" for="plDt">日付<span class="po">任意</span></label><div class="pdt"><input type="date" id="plDt" value="${esc(d.date || "")}"></div></div></div>
+    <div class="pf"><label class="qlb">スクショ・PDF<span class="po">10MBまで</span></label><div id="plFs">${fileRows()}</div><label class="plcb sm">＋ ファイルを選ぶ<input type="file" id="plFi" accept="image/*,application/pdf" multiple hidden></label></div>
     <div class="pf"><label class="qlb">予約リンク<span class="po">任意</span></label><input class="pfi" id="plLk" type="url" inputmode="url" value="${esc(d.link || "")}" placeholder="https://…">${d.link ? `<a class="qhint lk" href="${esc(d.link)}" target="_blank" rel="noopener">リンクを開く ↗</a>` : ""}</div>
-    <div class="pf" id="plJpW"><label class="qlb">円での請求額<span class="po">わかったら上書き</span></label><input class="pfi" id="plJp" type="number" inputmode="numeric" min="0" value="${esc(d.jpy || "")}" placeholder="空ならレートで換算"></div>
-   </div><button class="ok" id="plSv">${e ? "保存する" : "足す"}</button>`;
+   </div><button class="ok" id="plSv">${e ? "保存する" : "追加"}</button>`;
   C.sheet(html, (bs) => {
     const g = (i) => bs.querySelector("#" + i);
-    const single = (boxId, key) => { const b = g(boxId); if (b) b.onclick = (ev) => { const c = ev.target.closest(".ck"); if (!c) return; d[key] = c.dataset.v; b.querySelectorAll(".ck").forEach((x) => x.classList.toggle("on", x === c)); C.haptic(); }; };
-    single("plTy", "type"); single("plPy", "payer");
-    if (g("plFo")) g("plFo").onclick = (ev) => { const c = ev.target.closest(".ck"); if (!c) return; const v = c.dataset.v; d.for = d.for.includes(v) ? d.for.filter((x) => x !== v) : [...d.for, v]; c.classList.toggle("on"); C.haptic(); };
-    const syncCur = () => {
-      const c = g("plCu").value, fx = c !== "JPY";
-      g("plRtW").hidden = !fx; g("plJpW").hidden = !fx;
-      if (fx) { g("plRtL").textContent = `1 ${c} ＝ 何円（この計画で使うレート）`; g("plRt").value = (p.rates || {})[c] ?? ""; }
-    };
-    g("plCu").onchange = syncCur; syncCur();
+    if (g("plFo")) g("plFo").onclick = (ev) => { const c = ev.target.closest(".plck"); if (!c) return; const v = c.dataset.v; d.for = d.for.includes(v) ? d.for.filter((x) => x !== v) : [...d.for, v]; c.classList.toggle("on"); C.haptic(); };
     const drawFiles = () => { g("plFs").innerHTML = fileRows(); };
     g("plFs").onclick = (ev) => {
       const o = ev.target.closest("[data-open]"), r = ev.target.closest("[data-rm]");
@@ -462,21 +484,19 @@ function itemSheet(id) {
     };
     g("plSv").onclick = async () => {
       const name = g("plNm").value.trim(), amount = Math.max(0, Number(g("plAm").value) || 0), cur = g("plCu").value;
+      d.type = g("plTy").value; if (multi) d.payer = g("plPy").value;
       if (!name) { C.toast("内容を入れてください"); g("plNm").focus(); return; }
       if (d.type === "doc" && amount) { C.toast("書類には金額を入れられません。種類を選び直してください"); return; }
-      if (amount && multi && !d.for.length) { C.toast("「誰の分か」を1人以上選んでください"); return; }
-      const jpy = cur !== "JPY" ? Math.max(0, Number(g("plJp").value) || 0) || null : null;
-      if (amount && cur !== "JPY") {
-        const rt = Math.max(0, Number(g("plRt").value) || 0);
-        if (!rt && !jpy) { C.toast("レートか、円での請求額を入れてください"); g("plRt").focus(); return; }
-        if (rt) { p.rates = p.rates || {}; p.rates[cur] = rt; }
-      }
+      if (amount && multi && !d.for.length) { C.toast("誰の分かを、1人以上選んでください"); return; }
+      const jpy = null;   // 円での上書きはやめた（あとで通貨を円にして、数字を打ち直せばよい）
+      const needRate = amount && cur !== "JPY" && !jpy && !Number((p.rates || {})[cur]);
       const rm = d._rm || []; delete d._rm;
       Object.assign(d, { name, amount: amount || 0, cur: amount ? cur : "JPY", jpy, date: g("plDt").value || "", link: g("plLk").value.trim(), payer: multi ? d.payer : "m1", for: amount ? (multi ? d.for : ["m1"]) : [] });
       const k = p.items.findIndex((i) => i.id === d.id);
       if (k >= 0) p.items[k] = d; else p.items.push(d);
       for (const x of newFiles) await cachePut(x.meta.id, x.blob);
       touch(p); C.haptic(); C.closeSheet(); draw();
+      if (needRate) C.toast(`下の「為替レート」に、1 ${cur} が何円かを入れてください`);
       rm.forEach((f) => { cacheDel(f.id); if (f.url) deleteObject(ref(storage, f.path)).catch(() => {}); });
       newFiles.forEach((x) => { if (navigator.onLine) upload(p, x.meta, x.blob); });
     };

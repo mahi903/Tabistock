@@ -1789,16 +1789,16 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 .plst{display:inline-block;font-size:11px;font-weight:700;line-height:1;padding:5px 8px;border-radius:var(--r);border:1px solid #d3ccbd;color:var(--muted);background:#fff}
 .plst.pre{background:var(--green-t);border-color:var(--green-t);color:var(--green-d)}
 .plst.mid{background:var(--green);border-color:var(--green);color:#fff}
-.plgo{display:block;width:100%;height:44px;line-height:44px;margin-top:12px;text-align:center;text-decoration:none;font-size:14px;font-weight:700;border-radius:var(--r);background:var(--green);color:#fff;transition:transform var(--fast) var(--ease)}
-.plgo.sub{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.plgo{display:flex;align-items:center;justify-content:center;width:100%;height:44px;line-height:1;margin-top:12px;text-decoration:none;font-size:14px;font-weight:700;border-radius:var(--r);background:var(--green);color:#fff;transition:transform var(--fast) var(--ease)}
+.plgo.sub{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px #d3ccbd}
 .plgo:active,.plok:active,.plnew:active{transform:scale(.98)}
 .plnew{display:flex;align-items:center;gap:8px;width:100%;padding:16px 0;font-size:14px;font-weight:700;color:var(--green);text-align:left;transition:transform var(--fast) var(--ease)}
 .plnew span{font-family:Manrope,sans-serif;font-weight:800;font-size:18px;line-height:1}
 /* 計画のページ */
 .plp{padding-bottom:calc(120px + var(--sb))}
 .plwarn{margin:12px 20px 0;padding:10px 12px;font-size:12.5px;line-height:1.6;color:#8a4a1c;background:#fdf1e7;border-radius:var(--r)}
-.plok{display:block;width:100%;height:46px;line-height:46px;text-align:center;text-decoration:none;font-size:15px;font-weight:700;border-radius:var(--r);background:var(--green);color:#fff;transition:transform var(--fast) var(--ease)}
-.plfoot .plok{flex:1;height:48px;line-height:48px}
+.plok{display:flex;align-items:center;justify-content:center;width:100%;height:46px;line-height:1;text-decoration:none;font-size:15px;font-weight:700;border-radius:var(--r);background:var(--green);color:#fff;transition:transform var(--fast) var(--ease)}
+.plfoot .plok,.plfoot .plwr{flex:1;height:48px}
 /* 上の固定情報は小さく（状態・期間を1行、費用を1行） */
 .plsum{padding:12px 20px 12px}
 .plsum .l1{display:flex;align-items:center;gap:8px}
@@ -1816,13 +1816,9 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 .pltabs button.on{background:var(--ink);color:#fff}
 .plsec{padding:4px 20px 22px}
 .plh{font-size:15px;font-weight:900;margin:22px 0 4px}
-.plmr{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
-.plmr b{flex:1;font-size:15px}
-.plmr small{font-size:12px;color:var(--muted)}
-.plmr button{width:32px;height:32px;color:var(--muted);font-size:13px}
 .pladd{display:flex;align-items:flex-end;gap:10px;margin-top:8px}
 .pladd .pfi{flex:1}
-.pladd button{flex:none;height:38px;padding:0 16px;font-size:13.5px;font-weight:700;border-radius:var(--r);background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.pladd button{flex:none;height:36px;padding:0 16px;font-size:13.5px;font-weight:700;border-radius:var(--r);background:#fff;box-shadow:inset 0 0 0 1px #d3ccbd}
 /* 予約・支払いの行 */
 .pli{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;padding:13px 20px;border-bottom:1px solid var(--line)}
 .pli:active{background:var(--fill)}
@@ -1849,10 +1845,6 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 .pldt th:first-child,.pldt td:first-child{text-align:left}
 .pldt td.pos{color:var(--green-d)}
 .pldt td.neg{color:var(--terra)}
-.plrate{display:flex;align-items:flex-end;gap:10px;margin-top:10px;font-size:13.5px}
-.plrate label{flex:none;width:92px;padding-bottom:9px}
-.plrate .pfi{flex:1}
-.plrate span{flex:none;padding-bottom:9px;color:var(--muted)}
 /* 日ごとの予定 */
 .pld:first-child{border-top:0}
 .pldi{display:block;width:100%;text-align:left;font-size:12.5px;color:var(--green-d);padding:6px 0 0}
@@ -1860,12 +1852,10 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 /* 足す・直すシート */
 .plsheet .pf:first-child{margin-top:6px}
 .plsheet{padding-bottom:16px}
-.plamt{display:grid;grid-template-columns:1fr 132px;gap:14px}
 .plf{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}
 .plf .nm{flex:1;min-width:0;text-align:left;color:var(--green-d);text-decoration:underline;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .plf small{flex:none;font-size:11px;color:var(--muted)}
 .plf button:last-child{flex:none;width:30px;height:30px;color:var(--muted);font-size:12px}
-.plpick{display:inline-block;margin-top:10px;padding:9px 14px;font-size:13px;font-weight:700;border-radius:var(--r);background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
 /* 添付を開く */
 .plv{position:absolute;inset:0;z-index:20;background:#14181d;display:flex;flex-direction:column}
 .plvh{flex:none;display:flex;align-items:center;gap:12px;padding:calc(var(--st) + 10px) 14px 10px;color:#fff}
@@ -1877,15 +1867,10 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 /* 投稿フォーム：計画のときのメモ（DAYカードの上に出す） */
 .pdmemo{margin:10px 0 2px;padding:10px 12px;background:var(--green-t);border-left:3px solid var(--green);border-radius:var(--r);font-size:13px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
 .pdmemo small{display:block;font-size:11px;font-weight:700;color:var(--green-d);margin-bottom:2px}
-.plfoot[hidden]{display:none}
 /* 参考にする旅（保存した旅から貼る） */
 .plrf{padding-bottom:10px}
 .plrf .plog{padding:0;margin:10px 0 4px}
 .plrf .plog .oc{height:170px}
-/* 計画ページの一番下：投稿に進む（旅行済みは緑、その前は白地に黒い線） */
-.plend{padding:26px 20px 6px}
-.plok.sub{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
-.plend .qhint{text-align:center}
 /* 投稿タブ：新しい旅程 → 下書き（3列）→ トランジット記事 → 旅の計画 の順 */
 .plist.pl2{margin-top:0;border-top:0}
 #draftSec:not([hidden])+.plist.pl2{margin-top:18px;border-top:1px solid var(--line)}
@@ -1900,3 +1885,55 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 #draftList .mymeta{top:6px;left:6px;right:6px;gap:3px;flex-wrap:nowrap;align-items:flex-start;min-height:15px}
 #draftList .pst{font-size:8px;padding:2px 4px;white-space:nowrap;line-height:1.4;flex:none}
 #draftList .mymeta .pmn{position:absolute!important;top:-3px;right:-4px;margin:0!important;width:28px!important;height:15px!important;padding:0!important}
+/* ---- 2026-12-04 の直し ---- */
+/* わき役のボタンは、黒い線ではなく、クリーム色のうすい線（プロフィールの上のボタンと同じ） */
+.plwr,.plcb{display:flex;align-items:center;border-radius:var(--r);background:#fff;box-shadow:inset 0 0 0 1px #d3ccbd;color:var(--ink);font-weight:700;line-height:1;text-decoration:none;transition:transform var(--fast) var(--ease)}
+.plwr:active,.plcb:active{transform:scale(.98)}
+.plwr{justify-content:space-between;padding:0 16px;font-size:14.5px}
+.plwr span{color:var(--green);font-family:Manrope,sans-serif;font-weight:800}
+.plcb{justify-content:center;width:100%;height:44px;font-size:14px}
+.plcb.sm{display:inline-flex;width:auto;height:36px;padding:0 14px;font-size:13px;margin-top:10px}
+.pladdw{padding:14px 20px 18px}
+/* 入力欄：見出しと中身のあいだを詰める */
+.plp .pf,.plsheet .pf{margin-top:16px}
+.plp .qlb,.plsheet .qlb{margin-bottom:1px}
+.plp .pfi,.plsheet .pfi{padding:5px 0 7px}
+.plp .ppk{padding:6px 0 8px}
+.plp .pdt input,.plsheet .pdt input{padding:5px 0 7px;text-align:left}
+.plp input[type=date]::-webkit-date-and-time-value,.plsheet input[type=date]::-webkit-date-and-time-value{text-align:left}
+.plsec .plh{margin-top:14px}
+/* 予定：日ごとの仕切りの線があるので、入力欄の下線は引かない（線が2本つづかないように） */
+.pld textarea.pfi{border-bottom:0;padding:6px 0 12px;overflow:hidden;min-height:0}
+/* 最後の日の下にも、仕切りと同じ線を引いて閉じる */
+.plsec .pld:last-child{border-bottom:1px solid var(--ink)}
+.pld{padding-bottom:0}
+/* 足す・直すシート：横に2つ並べて短くする */
+.plg2{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:end;margin-top:16px}
+.plsheet .plg2 .pf{margin-top:0}
+.plsheet>.plg2:first-child{margin-top:6px}
+/* メンバー：名前のチップ（✕で外す）＋ 名前を入れて追加 */
+.plms{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.plmc{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;font-size:13.5px;font-weight:700;border-radius:var(--r);background:#fff;box-shadow:inset 0 0 0 1px #d3ccbd}
+.plmc small{font-size:11px;font-weight:500;color:var(--muted)}
+.plmc button{width:22px;height:34px;margin-right:-6px;color:var(--muted);font-size:11px}
+.pladd{margin-top:12px}
+/* 追加・直すシート：文の形で入れる（◯◯が／◯◯の／◯◯を払って、／◯◯かかった。） */
+.plsn{margin-top:4px}
+.plsn .plsr{display:flex;align-items:flex-end;gap:10px;margin-top:14px}
+.plsn .plsr .pfi{flex:1;min-width:0}
+.plsn .plsr select.cu{flex:none;width:118px;padding-right:18px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.plsn .plsr b{flex:none;font-size:14px;font-weight:700;padding-bottom:7px;min-width:5.2em}
+.plsn .plsr b.pre{min-width:0}
+.plcks{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px}
+.plck{display:inline-flex;align-items:center;gap:8px;height:32px;font-size:14.5px}
+.plck .bx{width:20px;height:20px;border:1.5px solid #b9b2a4;border-radius:2px;background:#fff;display:grid;place-items:center;flex:none;transition:background var(--fast),border-color var(--fast)}
+.plck.on .bx{background:var(--green);border-color:var(--green)}
+.plck.on .bx:after{content:'';width:10px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
+.plsheet>.qhint{margin-top:10px}
+/* 為替レート（予約・支払いの一番下。いつでも変えられる） */
+.plrate{display:flex;align-items:flex-end;gap:10px;margin-top:12px;font-size:14px}
+.plrate label{flex:none;width:128px;padding-bottom:7px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plrate label small{font-size:11px;font-weight:500;color:var(--muted);margin-left:6px}
+.plrate .pfi{flex:1;min-width:0}
+.plrate span{flex:none;padding-bottom:7px;color:var(--muted)}
+.plneed{color:var(--terra);font-weight:700}
