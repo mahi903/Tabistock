@@ -1159,7 +1159,8 @@ function pushPage(h) {
   else if (kind === "w") pageFrame(el, arg);
   else if (kind === "f") pageFollows(el, arg);
   else if (kind === "pass") { const entry = STACK[STACK.length - 1]; el.classList.add("ppg"); ppCircle(true, () => { el.classList.add("shown"); if (STACK.includes(entry)) $("tab").classList.add("hide"); }, { edge: () => { if (ppTabHold > 0) { ppTabHold = 0; syncNativeTab(); } } }); import("./passport.js?v=202612040045").then((M) => new Promise((ok) => raf2(() => ok(M)))).then((M) => { const pf = PASS_FOCUS; PASS_FOCUS = null; const c = M.pagePassport(el, { focus: pf, me, esc, bar, haptic, cinfo, fmtPeriod, profile: PROF[me] || {}, arts: [...MY.trips, ...MY.transit].filter((d) => d.authorId === me || d._collab), loadSig: async () => ((await getDoc(doc(db, "users", me))).data() || {}).ppSig || "", saveSig: (d) => setDoc(doc(db, "users", me), { ppSig: d }, { merge: true }), created: (auth.currentUser && auth.currentUser.metadata && auth.currentUser.metadata.creationTime) ? new Date(auth.currentUser.metadata.creationTime).toISOString().slice(0, 10) : "" }); if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("Tabistock パスポート") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
-  else if (kind === "t") { const entry = STACK[STACK.length - 1]; isAdminMe().then((ok) => { if (!ok) { el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">この機能は準備中です</p></div>'; return null; } return import("./plan.js?v=202612041830").then((M) => M.pagePlan(el, arg, planCtx())); }).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
+  else if (kind === "t") { const entry = STACK[STACK.length - 1]; isAdminMe().then((ok) => { if (!ok) { el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">この機能は準備中です</p></div>'; return null; } return import("./plan.js?v=202612041915").then((M) => M.pagePlan(el, arg, planCtx())); }).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
+  else if (kind === "x" && arg === "mailhelp") pageMailHelp(el);
   else if (kind === "x" && arg === "profile") pageProfileEdit(el);
   else if (kind === "x" && arg === "login") pageLogin(el);
   else if (kind === "x" && arg === "saved") pageSaved(el);
@@ -1169,7 +1170,7 @@ function pushPage(h) {
   else if (kind === "x") pageBlocks(el);
   else if (kind === "n") pageNotify(el);
   else if (kind === "fare") { const entry = STACK[STACK.length - 1]; import("./fares.js?v=202611300725").then((M) => M.pageFares(el, { me, bar, haptic, loadLeaflet, all: () => ALL, thumb: thumbOf, rings: ringsOf, shapes: async () => (SHAPES = SHAPES || (await fetch("/country-shapes.json").then((r) => r.json()))) })).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("航空券の相場") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
-  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612041830").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
+  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612041915").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
   haptic();
 }
 // パスポートを開く・閉じるとき：バッジの位置から緑の円が画面いっぱいに広がる／バッジへ縮んで戻る
@@ -1940,13 +1941,14 @@ async function pageInbox2(el) {
   catch (e) { console.error(e); box.innerHTML = '<p class="fol-empty">読み込めませんでした。Firestore のルールに feedback を足したか確認してください。</p>'; return; }
   await loadProfiles([...new Set(list.map((d) => d.uid))]);
   let f = "";
-  const lab = Object.fromEntries(FB_KINDS);
+  const KINDS = [...FB_KINDS, ["mail", "確認メールが届かない"]];   // mail＝ログインできない人からの問い合わせ（/api/contact）
+  const lab = Object.fromEntries(KINDS);
   const draw = () => {
     const shown = list.filter((d) => !f || d.kind === f), unread = list.filter((d) => !d.read).length;
-    box.innerHTML = `<p class="fbx-c">${list.length}件・未読 ${unread}件</p><div class="fbk-k fbx-f"><button data-ff="" class="${f ? "" : "on"}">すべて</button>${FB_KINDS.map(([k, l]) => `<button data-ff="${k}" class="${f === k ? "on" : ""}">${l}</button>`).join("")}</div>`
+    box.innerHTML = `<p class="fbx-c">${list.length}件・未読 ${unread}件</p><div class="fbk-k fbx-f"><button data-ff="" class="${f ? "" : "on"}">すべて</button>${KINDS.map(([k, l]) => `<button data-ff="${k}" class="${f === k ? "on" : ""}">${l}</button>`).join("")}</div>`
       + (shown.length ? shown.map((d) => { const p = PROF[d.uid] || {}; const t = d.createdAt && d.createdAt.toDate ? d.createdAt.toDate() : null;
         return `<div class="fbx-i${d.read ? "" : " new"}" data-fid="${esc(d.id)}"><div class="fbx-h"><span class="fbx-k">${esc(lab[d.kind] || "その他")}</span><time>${t ? `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}` : ""}</time></div>
-          <p class="fbx-t">${esc(d.text)}</p><div class="fbx-u"><a href="#u-${esc(d.uid)}"><img src="${esc(p.photoURL || DEF_AV)}" alt="">${esc(p.nickname || d.nickname || "ユーザー")}</a>${d.read ? "" : '<button class="btn-g" data-fread>既読にする</button>'}</div></div>`; }).join("")
+          <p class="fbx-t">${esc(d.text)}</p><div class="fbx-u">${d.uid ? `<a href="#u-${esc(d.uid)}"><img src="${esc(p.photoURL || DEF_AV)}" alt="">${esc(p.nickname || d.nickname || "ユーザー")}</a>` : `<span class="fbx-g">${esc(d.nickname || "ユーザーネーム不明")}<small>連絡先：${esc(d.contact || "なし")}</small></span>`}${d.read ? "" : '<button class="btn-g" data-fread>既読にする</button>'}</div></div>`; }).join("")
         : '<p class="fol-empty">まだ届いていません。</p>');
     box.querySelectorAll("[data-ff]").forEach((b) => (b.onclick = () => { f = b.dataset.ff; draw(); }));
     box.querySelectorAll("[data-fread]").forEach((b) => (b.onclick = async () => {
@@ -2008,7 +2010,8 @@ function renderMe() {
   const box = $("meBody");
   if (!me) {
     box.innerHTML = `<div class="lt lts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20.5c1.4-4 4.4-6 8-6s6.6 2 8 6"/></svg>マイページ</div><p class="sub" style="padding-top:6px">ログインすると、保存・フォロー・投稿ができます。</p>
-      <div class="plist"><a class="pnew" href="#x-login"><span class="pt2"><b>ログイン・新規登録</b><small>サイトと同じアカウントで使えます</small></span><span class="pa">→</span></a></div>`;
+      <div class="plist"><a class="pnew" href="#x-login"><span class="pt2"><b>ログイン・新規登録</b><small>サイトと同じアカウントで使えます</small></span><span class="pa">→</span></a>
+        <a class="pnew" href="#x-mailhelp"><span class="pt2"><b>確認メールが届かない方へ</b><small>アドレスの打ち間違いを直して、送り直せます</small></span><span class="pa">→</span></a></div>`;
     return;
   }
   const p = PROF[me] || {};
@@ -2129,7 +2132,7 @@ function planCtx() { return { me, name: (PROF[me] || {}).nickname || "自分", b
 async function renderPlans() {
   const sec = $("planSec"); if (!sec) return;
   if (!me || !(await isAdminMe())) { sec.hidden = true; return; }
-  try { const M = await import("./plan.js?v=202612041830"); sec.hidden = false; await M.renderPlanList($("planList"), planCtx()); }
+  try { const M = await import("./plan.js?v=202612041915"); sec.hidden = false; await M.renderPlanList($("planList"), planCtx()); }
   catch (e) { console.error(e); sec.hidden = true; }
 }
 // 投稿タブの下書き一覧（タップで続きを編集）
@@ -2348,14 +2351,14 @@ function emailGuess(email) {
 const emailOk = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
 // 登録の前に「このアドレスで合っていますか？」を画面の真ん中に出す。合っていればそのアドレス、直すなら null を返す
 // （初回案内の上にも出せるよう、いつものシートではなく、画面のいちばん上に重ねる）
-function confirmEmail(email) {
+function confirmEmail(email, okLabel = "合っている・登録する") {
   return new Promise((done) => {
     const guess = emailGuess(email);
     const w = document.createElement("div");
     w.className = "emc";
     w.innerHTML = `<div class="emcb"><h3>このアドレスで合っていますか？</h3><p class="emct">ここに確認メールを送ります。</p><p class="emce" id="emcE"></p>
       ${guess ? `<button class="emcg" id="emcG">もしかして <b>${esc(guess)}</b> ではありませんか？<span>こちらに直す</span></button>` : ""}
-      <div class="emcr"><button class="emcn" id="emcN">直す</button><button class="emcy" id="emcY">合っている・登録する</button></div></div>`;
+      <div class="emcr"><button class="emcn" id="emcN">直す</button><button class="emcy" id="emcY">${esc(okLabel)}</button></div></div>`;
     let cur = email;
     w.querySelector("#emcE").textContent = cur;
     const close = (v) => { w.classList.remove("show"); setTimeout(() => w.remove(), 250); done(v); };
@@ -2368,6 +2371,76 @@ function confirmEmail(email) {
     requestAnimationFrame(() => requestAnimationFrame(() => w.classList.add("show")));
   });
 }
+// 確認メールが届かないとき（#x-mailhelp）：ログインしていなくても開ける。
+// ユーザーネームとパスワードで本人を確かめ、正しいアドレスに直して、確認メールを送り直す（直すのはサーバー側 /api/fixEmail）
+function pageMailHelp(el) {
+  el.innerHTML = bar("確認メールが届かないとき") + `<div class="ps under2 nb"><div class="lgn mhp">
+    <div class="mhs"><b class="num">1</b><div><h3>迷惑メールのフォルダを見る</h3><p>確認メールが、迷惑メールのフォルダに入っていることがあります。</p></div></div>
+    <div class="mhs"><b class="num">2</b><div><h3>正しいアドレスに送り直す</h3><p>アドレスを打ち間違えたかもしれないときは、ここで直せます。同じアドレスにもう一度送ることもできます。</p></div></div>
+    <form id="mhForm" onsubmit="return false" novalidate>
+    <label class="pfl">登録したユーザーネーム<input id="mhNick" maxlength="30" autocomplete="nickname"></label>
+    <label class="pfl">登録したパスワード<input id="mhPw" type="password" autocomplete="current-password"></label>
+    <label class="pfl">正しいメールアドレス<input id="mhEmail" type="email" autocapitalize="off" autocomplete="email" placeholder="you@example.com"></label>
+    <p class="pfm" id="mhMsg"></p>
+    <button class="ok" id="mhGo" type="submit" style="margin-top:18px">このアドレスに確認メールを送る</button>
+    </form>
+    <a class="mhl" id="mhLogin" href="#x-login" hidden>ログインの画面へ →</a>
+    <div class="mhs" style="margin-top:30px"><b class="num">3</b><div><h3>それでも届かないとき</h3><p>パスワードが分からないときなどは、ここから運営に送ってください。書いてもらった連絡先に、返事を送ります。</p></div></div>
+    <div class="fbk mhq" id="mhQ">
+      <label class="pfl">ユーザーネーム（分かれば）<input id="mqNick" maxlength="30"></label>
+      <label class="pfl">連絡のつく連絡先（メールアドレスや、Instagram の名前など）<input id="mqContact" maxlength="200" autocapitalize="off"></label>
+      <input id="mqHp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+      <p class="fbk-lab">内容</p>
+      <textarea id="mqText" maxlength="2000" placeholder="例：登録したのに確認メールが届きません。パスワードも分からなくなりました。"></textarea>
+      <p class="pfm" id="mqMsg"></p>
+      <button class="fbk-send" id="mqSend">送る</button>
+    </div>
+  </div></div>`;
+  const $$ = (id) => el.querySelector("#" + id);
+  const msg = (t, ok) => { const m = $$("mhMsg"); m.textContent = t; m.style.color = ok ? "var(--green)" : "#d4493f"; };
+  $$("mhGo").onclick = async () => {
+    const nick = $$("mhNick").value.trim(), pw = $$("mhPw").value;
+    let email = emailTidy($$("mhEmail").value);
+    $$("mhEmail").value = email;
+    if (!nick || !pw || !email) { msg("ユーザーネーム・パスワード・正しいメールアドレスを入力してください。"); return; }
+    if (!emailOk(email)) { msg("メールアドレスの形が正しくありません。"); return; }
+    email = await confirmEmail(email, "合っている・送る"); if (!email) { $$("mhEmail").focus(); return; }
+    $$("mhEmail").value = email;
+    const go = $$("mhGo"); go.disabled = true; msg("確かめています…", true);
+    try {
+      const r = await fetch("/api/fixEmail", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ nick, pw, email }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) { msg(j.msg || "うまくいきませんでした。時間をおいてお試しください。"); if (j.verified) $$("mhLogin").hidden = false; go.disabled = false; return; }
+      // アドレスが正しくなったので、いつものログインと同じ流れで確認メールを送る（確認が済むまでは、ログインしたままにしない）
+      const A = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
+      const cred = await A.signInWithEmailAndPassword(auth, email, pw);
+      if (cred.user.emailVerified) { toast("ログインしました"); haptic(); setTimeout(back, 300); return; }
+      let sent = true;
+      try { await A.sendEmailVerification(cred.user); } catch (e) { sent = false; }
+      await A.signOut(auth);
+      if (sent) { msg(`${email} に確認メールを送りました。メールのリンクを開いてから、ログインしてください。`, true); haptic(); }
+      else msg("アドレスは直せましたが、確認メールを送れませんでした。少し時間をおいて、ログインの画面からログインすると、もう一度送られます。");
+      $$("mhLogin").hidden = false;
+    } catch (e) { msg(AUTH_ERR[e && e.code] || "うまくいきませんでした。時間をおいてお試しください。"); }
+    go.disabled = false;
+  };
+  // 3：運営への問い合わせ（ログインなしで送れる。中身は管理者の受信箱に入る）
+  const qmsg = (t, ok) => { const m = $$("mqMsg"); m.textContent = t; m.style.color = ok ? "var(--green)" : "#d4493f"; };
+  $$("mqSend").onclick = async () => {
+    const nick = $$("mqNick").value.trim() || $$("mhNick").value.trim(), contact = $$("mqContact").value.trim(), text = $$("mqText").value.trim();
+    if (!contact) { qmsg("返事を送れるよう、連絡のつく連絡先を入力してください。"); $$("mqContact").focus(); return; }
+    if (!text) { qmsg("内容を入力してください。"); $$("mqText").focus(); return; }
+    const send = $$("mqSend"); send.disabled = true; send.textContent = "送信中…"; qmsg("");
+    try {
+      const r = await fetch("/api/contact", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ nick, contact, text, hp: $$("mqHp").value }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) { qmsg(j.msg || "送れませんでした。時間をおいてお試しください。"); send.disabled = false; send.textContent = "送る"; return; }
+      haptic();
+      $$("mhQ").innerHTML = '<div class="fbk-done"><b>送信しました</b><p>ありがとうございます。書いてもらった連絡先に、運営から返事を送ります。</p></div>';
+    } catch (e) { qmsg("送れませんでした。時間をおいてお試しください。"); send.disabled = false; send.textContent = "送る"; }
+  };
+}
+
 // 登録・ログインの処理（ログインの画面と、初回案内の7枚目の両方から使う）
 // authCheck：入力もれがあれば、その注意の文を返す（なければ ""）
 function authCheck(mode, { email, pw, nick, agree }) {
@@ -2423,6 +2496,7 @@ function pageLogin(el) {
     </form>
     <iframe name="lgSink" title="" hidden></iframe>
     <button id="lgForgot" class="lgfg" type="button">パスワードを忘れた方</button>
+    <a class="lgfg" href="#x-mailhelp" style="text-align:center;margin-top:12px">確認メールが届かない方</a>
   </div></div>`;
   const $$ = (id) => el.querySelector("#" + id);
   // ログイン・登録に成功したら、フォームを見えない枠（about:blank）へ送る。iPhoneが「送信された」と判断して「パスワードを保存しますか？」を出す（どこにも送信されない）
