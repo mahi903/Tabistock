@@ -94,7 +94,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Kaku G
 .lockcard .lsub{display:inline-block;margin-top:12px;font-size:13px;font-weight:700;color:var(--green-d);text-decoration:none}
 </style></head>
 <body><div class="wrap">
-  <section class="hero"><div class="topbar"><a class="logo" href="index.html">Tabistock</a><a class="totop" href="index.html">← トップへ</a></div><h1>Flight Cost Calendar</h1><p class="jp">航空券、何月が安い？</p><p>日本発・往復の最安値を、行き先ごとに12か月分。</p><p class="caution">2026年11月28日 17時ごろ時点の価格です。あくまで参考程度に、最新の価格は予約サイトで確認してください。</p></section>
+  <section class="hero"><div class="topbar"><a class="logo" href="index.html">Tabistock</a><a class="totop" href="index.html">← トップへ</a></div><h1>Flight Cost Calendar</h1><p class="jp">航空券、何月が安い？</p><p>日本発・往復の最安値を、行き先ごとに12か月分。</p><p class="caution">2026年12月5日 3時ごろ時点の価格です。あくまで参考程度に、最新の価格は予約サイトで確認してください。</p></section>
   <div class="lockwrap on" id="lockwrap"><div class="gated" id="gated">
   <div class="seg" id="seg"><button data-o="JP" class="on">日本発</button><button data-o="TYO">東京発</button><button data-o="OSA">大阪発</button></div>
   <div class="chips" id="regions"></div>
@@ -117,7 +117,7 @@ const REG = [
  ['oc','オセアニア',[['SYD','シドニー','オーストラリア'],['MEL','メルボルン','オーストラリア'],['BNE','ブリスベン','オーストラリア'],['CNS','ケアンズ','オーストラリア'],['PER','パース','オーストラリア'],['AKL','オークランド','ニュージーランド']]],
  ['af','アフリカ',[['CAI','カイロ','エジプト'],['RAK','マラケシュ','モロッコ'],['JNB','ヨハネスブルグ','南アフリカ'],['CPT','ケープタウン','南アフリカ']]]
 ];
-const MONTHS=['2026-11','2026-12','2027-01','2027-02','2027-03','2027-04','2027-05','2027-06','2027-07','2027-08','2027-09','2027-10'];
+const MONTHS=['2026-12','2027-01','2027-02','2027-03','2027-04','2027-05','2027-06','2027-07','2027-08','2027-09','2027-10','2027-11'];
 let origin='JP', region='asia', city='SEL';
 const CK={"SEL": "korea", "PUS": "korea", "TPE": "taiwan", "HKG": "hongkong", "SHA": "china", "BJS": "china", "BKK": "thai", "SGN": "vietnam", "HAN": "vietnam", "DAD": "vietnam", "SIN": "singapore", "KUL": "malaysia", "MNL": "philippines", "CEB": "philippines", "DPS": "indonesia", "DEL": "india", "KTM": "nepal", "ALA": "kazakhstan", "TAS": "uzbekistan", "DXB": "UAE", "IST": "turkey", "LON": "uk", "PAR": "france", "ROM": "italy", "MIL": "italy", "BCN": "spain", "MAD": "spain", "LIS": "portugal", "AMS": "netherlands", "FRA": "germany", "MUC": "germany", "ZRH": "switzerland", "VIE": "austria", "PRG": "czech", "BUD": "hungary", "HEL": "finland", "CPH": "denmark", "STO": "sweden", "ATH": "greece", "CAI": "egypt", "RAK": "morocco", "JNB": "south-africa", "CPT": "south-africa", "HNL": "hawaii", "LAX": "usa", "SFO": "usa", "SEA": "usa", "NYC": "usa", "YVR": "canada", "YTO": "canada", "MEX": "mexico", "CUN": "mexico", "LIM": "peru", "SAO": "brazil", "BUE": "argentina", "SYD": "australia", "MEL": "australia", "BNE": "australia", "CNS": "australia", "PER": "australia", "AKL": "new-zealand"};
 let ARTS=null; // Tabistockの公開記事（読み込み後に入る）
@@ -190,7 +190,7 @@ function render(){
     <div class="sub">${oName}発・往復の最安値（その月に出発）</div>
     ${best?`<div class="best"><span class="l">いちばん安い月</span><span class="p">${yen(best.p)}</span><span class="m">${lbl(best.m)}・${when(best)}${best.from}発・${legs(best)}</span></div>`:'<div class="best"><span class="m">まだデータがありません</span></div>'}
     <div class="chart">${s.map(x=>x.p?`<div class="col"><div class="val ${x.p===mn?'min':''}">${man(x.p)}</div><div class="bar ${x.p===mn?'min':''}" style="height:${Math.max(12,Math.round(x.p/mx*130))}px"></div></div>`:`<div class="col"><div class="val">-</div><div class="bar none"></div></div>`).join('')}</div>
-    <div class="months">${s.map(x=>`<div class="${x.m.endsWith('-01')||x.m==='2026-11'?'y':''}">${lbl(x.m)}${x.m.endsWith('-01')?'<br>27年':x.m==='2026-11'?'<br>26年':''}</div>`).join('')}</div>
+    <div class="months">${s.map(x=>`<div class="${x.m.endsWith('-01')||x.m==='2026-12'?'y':''}">${lbl(x.m)}${x.m.endsWith('-01')?'<br>27年':x.m==='2026-12'?'<br>26年':''}</div>`).join('')}</div>
     <div class="legend"><span><i style="background:var(--or)"></i>最安の月</span><span><i style="background:#9cc9b9"></i>その月の最安値</span><span><i style="background:#eee7da"></i>集計中</span></div>
     <table class="tbl">${have.sort((a,b)=>a.p-b.p).slice(0,3).map((x,i)=>`<tr><td>${i+1}. ${lbl(x.m)}（${x.m.slice(0,4)}年） <span class="src">${when2(x)}${x.from}発・${legs(x)}</span></td><td>${yen(x.p)}</td></tr>`).join('')}</table>`;
   renderReal(meta);
