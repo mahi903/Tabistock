@@ -263,7 +263,7 @@ export async function renderPlanList(box, ctx) {
   const paint = () => {
     const ord = { mid: 0, pre: 1, done: 2 };
     const ps = Object.values(DB.plans).sort((a, b) => ord[status(a).k] - ord[status(b).k] || (a.from || "9").localeCompare(b.from || "9"));
-    box.innerHTML = `<div class="sh" style="padding-top:34px"><h2>旅の計画 <small class="plbeta">試験中・自分だけに表示</small></h2></div>
+    box.innerHTML = `<p class="plnote">試験中・自分だけに表示</p>
       <div class="pll">${ps.map((p) => {
         const st = status(p), r = settle(p), n = p.members.length || 1;
         return `<div class="plr"><a class="plra" href="#t-${esc(p.id)}"><span class="plst ${st.k}">${st.l}</span><small class="plss">${esc(st.s)}</small>
