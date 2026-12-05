@@ -88,6 +88,34 @@ function settle(p) {
   }
   return { paid, owed, bal, tr, total };
 }
+// 為替レートの自動入力：1日1回更新の公開レート（円が基準）を取り、この端末に6時間おぼえておく
+const FX_KEY = "tbs-fx", FX_TTL = 6 * 3600e3;
+let FX = null, FX_ASK = null, RATE_OPEN = false;
+try { FX = JSON.parse(localStorage.getItem(FX_KEY) || "null"); } catch (e) {}
+function loadFx() {
+  if (FX && FX.r && Date.now() - FX.at < FX_TTL) return Promise.resolve(FX);
+  if (!FX_ASK) FX_ASK = fetch("https://open.er-api.com/v6/latest/JPY").then((r) => r.json()).then((j) => {
+    if (j.result !== "success" || !j.rates) throw new Error("fx");
+    FX = { at: Date.now(), r: j.rates }; try { localStorage.setItem(FX_KEY, JSON.stringify(FX)); } catch (e) {}
+    return FX;
+  }).catch(() => FX).finally(() => { FX_ASK = null; });
+  return FX_ASK;
+}
+// 自動のレートを計画に入れる。自分で入れた値（ratesA に印がないもの）は変えない。旅行が終わったら、その時点の値で止める
+function applyFx(p) {
+  if (!FX || !FX.r) return false;
+  const done = status(p).k === "done"; let ch = false;
+  mainCurs(p).forEach((c) => {
+    const x = Number(FX.r[c]); if (c === "JPY" || !x) return;
+    const cur = Number((p.rates || {})[c]) || 0, auto = !!(p.ratesA || {})[c];
+    if (cur && (!auto || done)) return;
+    const v = Number((1 / x).toPrecision(4));
+    p.rates = p.rates || {}; p.ratesA = p.ratesA || {};
+    if (v !== cur) { p.rates[c] = v; ch = true; }
+    if (!auto) { p.ratesA[c] = true; ch = true; }
+  });
+  return ch;
+}
 const nameOf = (p, id) => (p.members.find((m) => m.id === id) || { name: "?" }).name;
 
 // ---------- 保存（この端末 ＋ サーバー）----------
@@ -274,7 +302,10 @@ export async function pagePlan(el, id, ctx) {
   el.addEventListener("click", onClick);
   el.addEventListener("change", onChange);
   el.addEventListener("input", onInput);
+  RATE_OPEN = false;   // 為替レートは、開いたときは閉じておく
+  el.addEventListener("toggle", (e) => { if (e.target.classList && e.target.classList.contains("plfx")) RATE_OPEN = e.target.open; }, true);
   draw();
+  loadFx().then(() => { if (!P || root !== el || !el.isConnected || !applyFx(P)) return; touch(P); if (!el.contains(document.activeElement) || document.activeElement === document.body) draw(); });
   retryUploads(P);
   return () => { flush(); if (root === el) { root = null; P = null; } };
 }
@@ -282,6 +313,7 @@ export async function pagePlan(el, id, ctx) {
 function draw() {
   if (!root || !P) return;
   const sc = root.querySelector("#plScroll"); if (!sc) return;
+  if (applyFx(P)) touch(P);   // 国や通貨が増えたら、その通貨のレートも自動で入れる
   const top = sc.scrollTop, p = P, st = status(p), r = settle(p);
   const tb = root.querySelector(".bar2 b"); if (tb) tb.textContent = titleOf(p);
   const tabs = [["kihon", "基本"], ["yoyaku", "予約・支払い"], ["yotei", "予定"]];
@@ -325,16 +357,15 @@ function tYoyaku(p, r) {
   }).join("");
   return `<div class="plis">${rows || '<p class="fol-empty">まだありません。</p>'}</div>
   <div class="pladdw"><button class="plcb" data-a="add">＋ 予約・支払いを追加</button></div>
-  <div class="plsec plwk"><h3 class="plh">割り勘</h3>
-    ${n < 2 ? `<p class="qhint">ひとり旅なので精算はありません。合計 <b class="num">${yen(Math.round(r.total))}</b></p>`
-      : (r.tr.length ? r.tr.map((t) => `<div class="plpay"><b>${esc(nameOf(p, t.from))}</b><i>→</i><b>${esc(nameOf(p, t.to))}</b><span class="num">${yen(t.v)}</span></div>`).join("") : '<p class="qhint">精算はありません。</p>')
+  ${n < 2 ? "" : `<div class="plsec plwk"><h3 class="plh">割り勘</h3>
+    ${(r.tr.length ? r.tr.map((t) => `<div class="plpay"><b>${esc(nameOf(p, t.from))}</b><i>→</i><b>${esc(nameOf(p, t.to))}</b><span class="num">${yen(t.v)}</span></div>`).join("") : '<p class="qhint">精算はありません。</p>')
         + `<details class="pldt"><summary>計算の中身を見る</summary><table><tr><th>メンバー</th><th>払った額</th><th>負担額</th><th>差額</th></tr>
           ${p.members.map((m) => { const v = r.bal.find((x) => x.id === m.id).v; return `<tr><td>${esc(m.name)}</td><td class="num">${yen(Math.round(r.paid[m.id]))}</td><td class="num">${yen(Math.round(r.owed[m.id]))}</td><td class="num ${v > 0 ? "pos" : v < 0 ? "neg" : ""}">${v > 0 ? "+" : v < 0 ? "−" : ""}${yen(Math.abs(v))}</td></tr>`; }).join("")}
           </table><p class="qhint">差額＝払った額−負担額。＋は受け取り、−は支払いです。</p></details>`}
-  </div>
-  ${fx.length ? `<div class="plsec plwk"><h3 class="plh">為替レート</h3>
-    ${fx.map((c) => `<div class="plrate"><label for="plr-${c}">1 ${c}<small>${esc(curName(c, p))}</small></label><span>＝</span><input class="pfi" id="plr-${c}" type="number" inputmode="decimal" step="any" min="0" data-rate="${c}" value="${esc((p.rates || {})[c] ?? "")}" placeholder="${used.includes(c) ? "入れてください" : "未設定"}"><span>円</span></div>`).join("")}
-    <p class="qhint">${used.some((c) => !Number((p.rates || {})[c])) ? '<b class="plneed">レートが空の通貨は、まだ円に換算されていません。</b>' : ""}いつでも変えられます。変えると、円の金額と割り勘もすぐ変わります。</p></div>` : ""}`;
+  </div>`}
+  ${fx.length ? `<div class="plsec plwk"><details class="pldt plfx" ${RATE_OPEN ? "open" : ""}><summary>為替レート<small>${fx.filter((c) => Number((p.rates || {})[c])).slice(0, 2).map((c) => `1 ${c}＝${Number(p.rates[c])}円`).join("　")}</small></summary>
+    ${fx.map((c) => `<div class="plrate"><label for="plr-${c}">1 ${c}<small>${esc(curName(c, p))}</small></label><span>＝</span><input class="pfi" id="plr-${c}" type="number" inputmode="decimal" step="any" min="0" data-rate="${c}" value="${esc((p.rates || {})[c] ?? "")}" placeholder="${used.includes(c) ? "入れてください" : "未設定"}"><span>円</span><i class="plau">${(p.ratesA || {})[c] ? "自動" : "固定"}</i></div>`).join("")}
+    <p class="qhint">${used.some((c) => !Number((p.rates || {})[c])) ? '<b class="plneed">レートが空の通貨は、まだ円に換算されていません。</b>' : ""}今のレートが自動で入ります（1日1回更新）。数字を変えるとその値で固定され、空にすると自動に戻ります。旅行が終わると、その時点の値で止まります。<br><a href="https://www.exchangerate-api.com" target="_blank" rel="noopener" style="color:inherit">Rates By Exchange Rate API</a></p></details></div>` : ""}`;
 }
 
 function tRefs(p) {
@@ -408,7 +439,10 @@ function onChange(e) {
     P[k] = k === "budget" ? (t.value === "" ? null : Math.max(0, Number(t.value) || 0)) : t.value;
     touch(P); draw();
   } else if (t.dataset.rate) {
-    P.rates = P.rates || {}; P.rates[t.dataset.rate] = Math.max(0, Number(t.value) || 0); touch(P); draw();
+    const c = t.dataset.rate, v = Math.max(0, Number(t.value) || 0);
+    P.rates = P.rates || {}; P.ratesA = P.ratesA || {}; delete P.ratesA[c];   // 自分で入れた値は固定。空にすると、次の描き直しで自動に戻る
+    if (v) P.rates[c] = v; else delete P.rates[c];
+    touch(P); draw();
   }
 }
 function onInput(e) {
@@ -513,7 +547,7 @@ function itemSheet(id) {
       if (d.type === "doc" && amount) { C.toast("書類には金額を入れられません。種類を選び直してください"); return; }
       if (amount && multi && !d.for.length) { C.toast("誰の分かを、1人以上選んでください"); return; }
       const jpy = null;   // 円での上書きはやめた（あとで通貨を円にして、数字を打ち直せばよい）
-      const needRate = amount && cur !== "JPY" && !jpy && !Number((p.rates || {})[cur]);
+      const needRate = amount && cur !== "JPY" && !jpy && !Number((p.rates || {})[cur]) && !(FX && FX.r && Number(FX.r[cur]));   // 自動で入る通貨なら、案内は出さない
       const rm = d._rm || []; delete d._rm;
       Object.assign(d, { name, amount: amount || 0, cur: amount ? cur : "JPY", jpy, date: g("plDt").value || "", link: g("plLk").value.trim(), payer: multi ? d.payer : "m1", for: amount ? (multi ? d.for : ["m1"]) : [] });
       const k = p.items.findIndex((i) => i.id === d.id);

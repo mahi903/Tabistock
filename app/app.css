@@ -1938,6 +1938,10 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 .plck.on .bx:after{content:'';width:10px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
 .plsheet>.qhint{margin-top:10px}
 /* 為替レート（予約・支払いの一番下。いつでも変えられる） */
+/* 為替レート：ふだんは閉じておき、＋で開く */
+.plfx{border-bottom:0}
+.plrate .plau{flex:none;width:30px;padding-bottom:8px;font-style:normal;font-size:11px;font-weight:700;color:var(--green-d);text-align:right}
+.plfx summary small{font-size:11.5px;font-weight:500;color:var(--muted);margin-left:10px}
 .plrate{display:flex;align-items:flex-end;gap:10px;margin-top:12px;font-size:14px}
 .plrate label{flex:none;width:128px;padding-bottom:7px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .plrate label small{font-size:11px;font-weight:500;color:var(--muted);margin-left:6px}
