@@ -282,14 +282,11 @@ export async function pagePlan(el, id, ctx) {
 function draw() {
   if (!root || !P) return;
   const sc = root.querySelector("#plScroll"); if (!sc) return;
-  const top = sc.scrollTop, p = P, st = status(p), r = settle(p), n = p.members.length || 1, per = r.total / n, b = Number(p.budget) || 0, over = b && per > b;
+  const top = sc.scrollTop, p = P, st = status(p), r = settle(p);
   const tb = root.querySelector(".bar2 b"); if (tb) tb.textContent = titleOf(p);
   const tabs = [["kihon", "基本"], ["yoyaku", "予約・支払い"], ["yotei", "予定"]];
   sc.innerHTML = `
     ${SYNC_ERR ? `<p class="plwarn">${navigator.onLine ? "サーバーに保存できていません。内容はこの端末に残してあります。" : "圏外です。内容はこの端末に残し、つながったら送ります。"}</p>` : ""}
-    <div class="plsum"><div class="l1"><span class="plst ${st.k}">${st.l}</span><small>${[st.s, fmtPeriod(p.from, p.to) || "日程未定", nights(p)].filter(Boolean).map(esc).join(" ・ ")}</small></div>
-      <p class="l3">1人あたり <b class="num">${yen(Math.round(per))}</b><span> / 予算 ${b ? yen(b) : "未設定"}${b ? (over ? `<i class="ov">（${yen(Math.round(per - b))} 超え）</i>` : `（あと ${yen(Math.round(b - per))}）`) : ""}</span></p>
-      <div class="plm ${over ? "over" : ""}"><i style="width:${b ? Math.min(100, (per / b) * 100) : 0}%"></i></div></div>
     <div class="pltabs">${tabs.map(([k, l]) => `<button class="${TAB === k ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</div>
     ${TAB === "kihon" ? tKihon(p) : TAB === "yotei" ? tYotei(p) : tYoyaku(p, r)}`;
   // 下に固定：投稿に進む（旅行済みは緑の「投稿する」）
@@ -351,7 +348,33 @@ function tYotei(p) {
   if (!ds.length) return '<p class="fol-empty">「基本」で出発日と帰国日を入れると、日ごとの欄が出ます。</p>' + tRefs(p);
   return `<div class="plsec">${ds.map((d, i) => `<div class="pday pld"><div class="pdh"><b class="num">DAY ${i + 1}</b><small>${fmtDay(d)}${d === t ? " ・ 今日" : ""}</small></div>
     ${p.items.filter((x) => x.date === d).map((x) => `<button class="pldi" data-item="${esc(x.id)}">${esc(typeL(x.type))} ・ ${esc(x.name)}</button>`).join("")}
-    <textarea class="pfi" rows="1" data-day="${d}" placeholder="行きたい場所、やりたいことなど（自由に）">${esc((p.days || {})[d] || "")}</textarea></div>`).join("")}</div>` + tRefs(p);
+    <textarea class="pfi" rows="1" data-day="${d}" placeholder="行きたい場所、やりたいことなど（自由に）">${esc((p.days || {})[d] || "")}</textarea>
+    ${((p.dlinks || {})[d] || []).map((l) => `<div class="plnl"><a href="${esc(l.url)}" target="_blank" rel="noopener"><span>${esc(l.name || linkLabel(l.url))}</span><i>↗</i></a><button data-dlink="${d}" data-v="${esc(l.id)}" aria-label="リンクを直す">⋯</button></div>`).join("")}
+    <button class="pldl" data-dlink="${d}"><span>＋</span>リンク</button></div>`).join("")}</div>` + tRefs(p);
+}
+
+// 日ごとのリンク（名前つき）。名前がなければ、URLを短くして出す
+const linkLabel = (u) => u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+function dlinkSheet(day, id) {
+  const list = ((P.dlinks || {})[day] || []), e = id ? list.find((l) => l.id === id) : null;
+  C.sheet(`<div class="bsh"><h3>${e ? "リンクを直す" : "リンクを追加"}</h3>${e ? '<button id="plLd" style="color:#c0392b">消す</button>' : ""}</div>
+   <div class="bsb plsheet">
+    <div class="pf"><label class="qlb" for="plLu">URL</label><input class="pfi" id="plLu" type="url" inputmode="url" autocapitalize="off" autocomplete="off" value="${esc(e ? e.url : "")}" placeholder="https://…"></div>
+    <div class="pf"><label class="qlb" for="plLn">名前<span class="po">任意</span></label><input class="pfi" id="plLn" maxlength="40" value="${esc(e ? e.name || "" : "")}" placeholder="例：行きたいカフェ"></div>
+   </div><button class="ok" id="plLs">${e ? "保存する" : "追加"}</button>`, (bs) => {
+    const g = (i) => bs.querySelector("#" + i);
+    const put = (arr) => { P.dlinks = P.dlinks || {}; if (arr.length) P.dlinks[day] = arr; else delete P.dlinks[day]; touch(P); C.closeSheet(); draw(); };
+    if (g("plLd")) g("plLd").onclick = () => put(list.filter((l) => l.id !== id));
+    g("plLs").onclick = () => {
+      let url = (g("plLu").value || "").trim(); const name = (g("plLn").value || "").trim();
+      if (!url) { C.toast("URLを入れてください"); return; }
+      if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+      try { if (!new URL(url).hostname.includes(".")) throw 0; } catch (x) { C.toast("URLの形になっていません"); return; }
+      if (!e && list.length >= 10) { C.toast("リンクは1日10個までです"); return; }
+      C.haptic();
+      put(e ? list.map((l) => (l.id === id ? { ...l, url, name } : l)) : [...list, { id: "l" + Date.now().toString(36), url, name }]);
+    };
+  });
 }
 
 // ---------- 操作 ----------
@@ -359,6 +382,7 @@ function onClick(e) {
   if (!P) return;
   const tab = e.target.closest("[data-tab]"); if (tab) { TAB = tab.dataset.tab; C.haptic(); draw(); root.querySelector("#plScroll").scrollTop = 0; return; }
   const item = e.target.closest("[data-item]"); if (item) { itemSheet(item.dataset.item); return; }
+  const dl = e.target.closest("[data-dlink]"); if (dl) { dlinkSheet(dl.dataset.dlink, dl.dataset.v || null); return; }
   const a = e.target.closest("[data-a]"); if (!a) return;
   const k = a.dataset.a;
   if (k === "post") startPost(P);
