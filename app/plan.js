@@ -2,10 +2,10 @@
 // 行き先・期間・誰と・予算 → 予約と支払い（割り勘・外貨・添付）→ 日ごとの予定。帰ってきたら投稿フォームへ引き継ぐ。
 // 保存先：Firestore の users/{uid}/plans/{計画ID}（本人だけ）。添付は Storage の plans/{uid}/{計画ID}/。
 // 圏外でも使えるよう、中身はこの端末（localStorage）にも残し、添付はこの端末のキャッシュにも入れる。
-import { db, storage } from "../firebase-config.js";
+import { db, storage, auth } from "../firebase-config.js";
 import { collection, doc, getDocs, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
-import { COUNTRIES, COST_ITEMS, esc, yen, cinfo, fmtPeriod } from "../tabistock-render.js";
+import { COUNTRIES, COST_ITEMS, COUNTRY_LL, esc, yen, cinfo, fmtPeriod } from "../tabistock-render.js";
 import { COUNTRY_CL } from "../post-core.js";
 
 // 種類は投稿フォームの費用の項目と同じにしておく（記事にするとき、そのまま費用に入る）。書類は金額なし
@@ -168,7 +168,7 @@ async function pull() {
 }
 function newPlan(name) {
   const id = "pl" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const p = { id, countries: [], place: "", from: "", to: "", budget: null, members: [{ id: "m1", name: name || "自分" }], items: [], days: {}, rates: {}, refs: [], articleId: null, createdAt: Date.now(), updatedAt: Date.now() };
+  const p = { id, countries: [], place: "", from: "", to: "", budget: null, members: [{ id: "m1", name: name || "自分" }], items: [], days: {}, rates: {}, refs: [], pins: [], articleId: null, createdAt: Date.now(), updatedAt: Date.now() };
   DB.plans[id] = p; touch(p);
   return p;
 }
@@ -219,7 +219,8 @@ function prefillOf(p) {
     costs[it.type] = (costs[it.type] || 0) + j / f.length;
   });
   Object.keys(costs).forEach((k) => (costs[k] = String(Math.round(costs[k]))));
-  return { planId: p.id, countries: (p.countries || []).slice(), dateStart: p.from || "", dateEnd: p.to || "", styles: [p.members.length > 1 ? "friends" : "solo"], costs, days: dayMemos(p) };
+  return { planId: p.id, countries: (p.countries || []).slice(), dateStart: p.from || "", dateEnd: p.to || "", styles: [p.members.length > 1 ? "friends" : "solo"], costs, days: dayMemos(p),
+    places: dayList(p).map((d) => (p.pins || []).filter((x) => x.kind !== "stay" && x.day === d).map((x) => ({ name: x.name, lat: x.lat, lng: x.lng, cc: x.cc || "" }))) };
 }
 function dayMemos(p) {
   return dayList(p).map((d) => [((p.days || {})[d] || "").trim(), ...p.items.filter((i) => i.date === d && i.type !== "doc").map((i) => `・${typeL(i.type)} ${i.name}`)].filter(Boolean).join("\n"));
@@ -296,6 +297,7 @@ export async function pagePlan(el, id, ctx) {
     pull().then(() => { if (P && root === el && el.isConnected && (P.updatedAt !== before || SYNC_ERR) && !el.contains(document.activeElement)) draw(); });
   }
   TAB = "kihon";   // 開いたときは、いつも「基本」から
+  PIN_F = ""; PIN_MSG = "";
   el.innerHTML = C.bar(titleOf(P), '<button class="mo" id="plMenu" aria-label="メニュー">⋯</button>')
     + '<div class="ps under2 plp" id="plScroll"></div><div class="pfoot plfoot" id="plFoot"></div>';
   el.querySelector("#plMenu").onclick = menu;
@@ -307,25 +309,27 @@ export async function pagePlan(el, id, ctx) {
   draw();
   loadFx().then(() => { if (!P || root !== el || !el.isConnected || !applyFx(P)) return; touch(P); if (!el.contains(document.activeElement) || document.activeElement === document.body) draw(); });
   retryUploads(P);
-  return () => { flush(); if (root === el) { root = null; P = null; } };
+  return () => { flush(); if (MAP) { try { MAP.remove(); } catch (e) {} MAP = null; MAP_MS = {}; } if (root === el) { root = null; P = null; } };
 }
 
 function draw() {
   if (!root || !P) return;
   const sc = root.querySelector("#plScroll"); if (!sc) return;
   if (applyFx(P)) touch(P);   // 国や通貨が増えたら、その通貨のレートも自動で入れる
+  if (MAP) { try { MAP.remove(); } catch (e) {} MAP = null; MAP_MS = {}; }   // 前の地図は片づける（描き直すたびに作り直す）
   const top = sc.scrollTop, p = P, st = status(p), r = settle(p);
   const tb = root.querySelector(".bar2 b"); if (tb) tb.textContent = titleOf(p);
-  const tabs = [["kihon", "基本"], ["yoyaku", "予約・支払い"], ["yotei", "予定"]];
+  const tabs = [["kihon", "基本"], ["yoyaku", "予約・支払い"], ["yotei", "予定"], ["map", "マップ"]];
   sc.innerHTML = `
     ${SYNC_ERR ? `<p class="plwarn">${navigator.onLine ? "サーバーに保存できていません。内容はこの端末に残してあります。" : "圏外です。内容はこの端末に残し、つながったら送ります。"}</p>` : ""}
     <div class="pltabs">${tabs.map(([k, l]) => `<button class="${TAB === k ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</div>
-    ${TAB === "kihon" ? tKihon(p) : TAB === "yotei" ? tYotei(p) : tYoyaku(p, r)}`;
+    ${TAB === "kihon" ? tKihon(p) : TAB === "yotei" ? tYotei(p) : TAB === "map" ? tMap(p) : tYoyaku(p, r)}`;
   // 下に固定：投稿に進む（旅行済みは緑の「投稿する」）
   root.querySelector("#plFoot").innerHTML = p.articleId ? `<a class="plwr" href="#p-${esc(p.articleId)}">この計画から書いた記事を開く<span>→</span></a>`
     : st.k === "done" ? '<button class="plok" data-a="post">投稿する</button>' : '<button class="plwr" data-a="post">この計画から投稿に進む<span>→</span></button>';
   sc.querySelectorAll("textarea[data-day]").forEach(fit);   // 書いた長さに合わせて、入力欄の高さを決める（空白を残さない）
   sc.scrollTop = top;
+  if (TAB === "map") mountMap();
 }
 function fit(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
 
@@ -384,6 +388,131 @@ function tYotei(p) {
     <button class="pldl" data-dlink="${d}"><span>＋</span>リンク</button></div>`).join("")}</div>` + tRefs(p);
 }
 
+// ---------- マップ ----------
+// 「予定」のメモと予約の名前から場所を取り出して（記事の投稿と同じ /api/extractPlaces）、地図にピンを立てる。
+// 取り出すのは「場所を探す」を押したときだけ（AIを使うので、開くたびには動かさない）。自分で足したピンは、探し直しても消さない。
+// ピンは計画に残す：p.pins = [{ id, name, lat, lng, cc, day: 日付か "", kind: "day" | "stay", src: "auto" | "manual" }]
+let MAP = null, MAP_MS = {}, PIN_F = "", PIN_BUSY = false, PIN_MSG = "";
+const pinSvg = (c) => `<svg width="22" height="29" viewBox="0 0 30 40"><path transform="translate(3,3)" d="M13 1C6.4 1 1 6.2 1 12.6 1 21 13 35 13 35S25 21 25 12.6C25 6.2 19.6 1 13 1Z" fill="#1b2330"/><path d="M13 1C6.4 1 1 6.2 1 12.6 1 21 13 35 13 35S25 21 25 12.6C25 6.2 19.6 1 13 1Z" fill="${c}" stroke="#1b2330" stroke-width="1.8"/><circle cx="13" cy="12.5" r="5" fill="#fff"/></svg>`;
+const PIN_DAY = "#1f6f5b", PIN_STAY = "#e2683b";   // 宿だけオレンジ（どこに泊まるかが、ひと目でわかるように）
+const pinGroup = (x, ds) => (x.kind === "stay" ? "stay" : ds.includes(x.day) ? x.day : "");
+function tMap(p) {
+  const ds = dayList(p), pins = p.pins || [], off = !navigator.onLine;
+  const groups = [...ds.map((d, i) => ({ k: d, l: `DAY ${i + 1}`, s: fmtDay(d) })), { k: "stay", l: "宿", s: "" }, { k: "", l: "そのほか", s: "" }]
+    .map((g) => ({ ...g, list: pins.filter((x) => pinGroup(x, ds) === g.k) })).filter((g) => g.list.length);
+  if (PIN_F && !groups.some((g) => g.k === PIN_F)) PIN_F = "";
+  return `${off ? '<p class="plwarn">圏外のため、地図は出せません。場所の一覧だけ出しています。</p>' : '<div class="plmap" id="plMap"></div>'}
+  <div class="plsec plmp">
+    <div class="plmb"><button class="plcb sm" data-a="pins" ${PIN_BUSY || off ? "disabled" : ""}>${pins.some((x) => x.src === "auto") ? "予定から場所を探し直す" : "予定と予約から場所を探す"}</button>
+      <p class="qhint" id="plPinMsg">${esc(PIN_MSG || (pins.length ? "" : "「予定」のメモと、予約した宿の名前から場所を探して、地図に出します。"))}</p></div>
+    ${groups.map((g) => `<div class="plpg"><button class="plph ${PIN_F === g.k ? "on" : ""}" data-pf="${esc(g.k)}"><b class="num">${g.l}</b><small>${g.s}</small><i>この${g.k === "stay" ? "宿" : g.k ? "日" : "場所"}だけ見る</i></button>
+      ${g.list.map((x) => `<div class="plpr"><button class="nm" data-pin="${esc(x.id)}"><i class="${x.kind === "stay" ? "st" : ""}"></i><span>${esc(x.name)}</span></button><button data-pindel="${esc(x.id)}" aria-label="${esc(x.name)}を消す">✕</button></div>`).join("")}</div>`).join("")}
+    <div class="pladd plpa"><input class="pfi" id="plNewPin" placeholder="場所を自分で追加（例：景福宮）" maxlength="60"><button data-a="addpin" ${off ? "disabled" : ""}>追加</button></div>
+    <p class="qhint">${PIN_F ? "選んでいる日（宿）に追加されます。" : "日を選んでから追加すると、その日の場所になります。"}</p>
+  </div>`;
+}
+async function mountMap() {
+  const box = root && root.querySelector("#plMap"); if (!box || !P) return;
+  const p = P;
+  try { await C.loadLeaflet(); } catch (e) { box.innerHTML = '<p class="loading">地図を読み込めませんでした</p>'; return; }
+  if (!box.isConnected || P !== p || MAP) return;
+  const L = window.L, ds = dayList(p);
+  const map = L.map(box, { scrollWheelZoom: false, minZoom: 2, attributionControl: true, zoomControl: false, doubleClickZoom: true });
+  map.attributionControl.setPrefix(false);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap", maxZoom: 18, className: "tstile" }).addTo(map);
+  MAP = map; MAP_MS = {};
+  (p.pins || []).forEach((x) => {
+    const g = pinGroup(x, ds), lab = g === "stay" ? "宿" : g ? `DAY ${ds.indexOf(g) + 1}` : "";
+    const icon = L.divIcon({ className: "tpin", html: pinSvg(x.kind === "stay" ? PIN_STAY : PIN_DAY), iconSize: [22, 29], iconAnchor: [10, 26], popupAnchor: [0, -24] });
+    const m = L.marker([x.lat, x.lng], { icon }).addTo(map).bindPopup((lab ? lab + "　" : "") + esc(x.name));
+    m._g = g; m.on("click", () => hiRow(x.id));
+    MAP_MS[x.id] = m;
+  });
+  fitPins(true);
+}
+// 選んでいる日（宿）のピンに合わせて地図を動かす。ほかのピンは薄くする
+function fitPins(first) {
+  if (!MAP || !P) return;
+  const L = window.L, all = Object.values(MAP_MS);
+  const on = !!(root && root.querySelector("[data-pf].on"));   // 見出しを押して、日（宿）を選んでいるか
+  const show = on ? all.filter((m) => m._g === PIN_F) : all;
+  all.forEach((m) => m.setOpacity(show.includes(m) ? 1 : 0.25));
+  if (show.length) MAP.fitBounds(L.featureGroup(show).getBounds().pad(0.3), { maxZoom: 14, animate: !first });
+  else { const c = COUNTRY_LL[(P.countries || [])[0]] || COUNTRY_LL.japan || [36, 138]; MAP.setView(c, 5); }
+}
+function hiRow(id) {
+  if (!root) return;
+  root.querySelectorAll(".plpr").forEach((r) => r.classList.remove("hi"));
+  const b = root.querySelector(`[data-pin="${id}"]`); if (!b) return;
+  b.parentNode.classList.add("hi"); b.parentNode.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+function focusPin(id) {
+  const m = MAP_MS[id]; hiRow(id); C.haptic();
+  if (!MAP || !m) return;
+  const box = root.querySelector("#plMap"); if (box) box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  MAP.flyTo(m.getLatLng(), Math.max(MAP.getZoom(), 13), { duration: 0.6 }); m.openPopup();
+}
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+// 場所の名前 → 緯度・経度（OpenStreetMap の Nominatim。利用ルール：1秒に1回まで）
+async function geocode(q) {
+  if (!q) return null;
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=en&addressdetails=1&q=${encodeURIComponent(q)}`, { headers: { Accept: "application/json" } });
+    if (!r.ok) return null;
+    const a = await r.json();
+    if (a && a.length) return { lat: +(+a[0].lat).toFixed(5), lng: +(+a[0].lon).toFixed(5), cc: (a[0].address || {}).country_code || "" };
+  } catch (e) {}
+  return null;
+}
+const pinId = () => "n" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const setPinMsg = (t) => { PIN_MSG = t; const m = root && root.querySelector("#plPinMsg"); if (m) m.textContent = t; };
+async function findPins() {
+  if (PIN_BUSY || !P) return;
+  const p = P, ds = dayList(p);
+  const jobs = ds.map((d) => ({ day: d, kind: "day", text: [((p.days || {})[d] || "").trim(), ...p.items.filter((i) => i.date === d && !["doc", "flight", "stay"].includes(i.type)).map((i) => i.name)].filter(Boolean).join("\n") })).filter((j) => j.text);
+  const stays = p.items.filter((i) => i.type === "stay" && i.name).map((i) => i.name);
+  if (stays.length) jobs.push({ day: "", kind: "stay", text: "泊まる場所：\n" + stays.join("\n") });
+  if (!jobs.length) { setPinMsg("「予定」のメモか、宿の予約を先に入れてください。"); return; }
+  let tok; try { tok = await auth.currentUser.getIdToken(); } catch (e) { setPinMsg("ログインを確認できませんでした。"); return; }
+  const ces = (p.countries || []).map((v) => (cinfo(v) || {}).en).filter(Boolean);
+  PIN_BUSY = true; C.haptic();
+  if (TAB === "map" && P === p) draw();
+  const got = []; let miss = 0;
+  for (let i = 0; i < jobs.length; i++) {
+    const j = jobs[i];
+    setPinMsg(`場所を探しています…（${i + 1}/${jobs.length}）`);
+    try {
+      const r = await fetch("/api/extractPlaces", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${tok}` }, body: JSON.stringify({ text: j.text, country: ces[0] || "", countries: ces }) });
+      if (!r.ok) throw 0;
+      const places = (((await r.json()) || {}).places || []).slice(0, 8);
+      for (const pl of places) {
+        const ll = await geocode((pl && pl.query) || (pl && pl.name)); await wait(1100);
+        if (!ll) continue;
+        const name = String((pl && pl.name) || (pl && pl.query) || "").slice(0, 60);
+        if (got.some((x) => x.day === j.day && x.kind === j.kind && Math.abs(x.lat - ll.lat) < 0.0005 && Math.abs(x.lng - ll.lng) < 0.0005)) continue;
+        got.push({ id: pinId(), name, lat: ll.lat, lng: ll.lng, cc: ll.cc, day: j.day, kind: j.kind, src: "auto" });
+      }
+    } catch (e) { miss++; }
+  }
+  PIN_BUSY = false;
+  p.pins = [...(p.pins || []).filter((x) => x.src !== "auto"), ...got];
+  touch(p);
+  PIN_MSG = got.length ? `${got.length}か所を地図に出しました。ちがう場所は ✕ で消せます。` + (miss ? `（${miss}件は読み取れませんでした）` : "") : "場所を特定できませんでした。下の欄から、自分で追加できます。";
+  if (P === p && root && root.isConnected && TAB === "map") draw();
+}
+async function addPin() {
+  const inp = root.querySelector("#plNewPin"), text = (inp.value || "").trim();
+  if (!text) { C.toast("場所の名前を入れてください"); return; }
+  const p = P, en = ((cinfo((p.countries || [])[0]) || {}).en) || "";
+  setPinMsg("探しています…");
+  let ll = en ? await geocode(`${text}, ${en}`) : null;
+  if (!ll) { if (en) await wait(1100); ll = await geocode(text); }
+  if (!ll) { setPinMsg("見つかりませんでした。英語や現地の名前でも試せます。"); return; }
+  if (P !== p) return;
+  p.pins = [...(p.pins || []), { id: pinId(), name: text.slice(0, 60), lat: ll.lat, lng: ll.lng, cc: ll.cc, day: PIN_F && PIN_F !== "stay" ? PIN_F : "", kind: PIN_F === "stay" ? "stay" : "day", src: "manual" }];
+  touch(p); PIN_MSG = ""; C.haptic(); draw();
+}
+
 // 日ごとのリンク（名前つき）。名前がなければ、URLを短くして出す
 const linkLabel = (u) => u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 function dlinkSheet(day, id) {
@@ -413,11 +542,16 @@ function onClick(e) {
   if (!P) return;
   const tab = e.target.closest("[data-tab]"); if (tab) { TAB = tab.dataset.tab; C.haptic(); draw(); root.querySelector("#plScroll").scrollTop = 0; return; }
   const item = e.target.closest("[data-item]"); if (item) { itemSheet(item.dataset.item); return; }
+  const pd = e.target.closest("[data-pindel]"); if (pd) { P.pins = (P.pins || []).filter((x) => x.id !== pd.dataset.pindel); touch(P); draw(); return; }
+  const pn = e.target.closest("[data-pin]"); if (pn) { focusPin(pn.dataset.pin); return; }
+  const pf = e.target.closest("[data-pf]"); if (pf) { PIN_F = PIN_F === pf.dataset.pf ? "" : pf.dataset.pf; C.haptic(); root.querySelectorAll("[data-pf]").forEach((b) => b.classList.toggle("on", b.dataset.pf === PIN_F)); fitPins(); return; }
   const dl = e.target.closest("[data-dlink]"); if (dl) { dlinkSheet(dl.dataset.dlink, dl.dataset.v || null); return; }
   const a = e.target.closest("[data-a]"); if (!a) return;
   const k = a.dataset.a;
   if (k === "post") startPost(P);
   else if (k === "add") itemSheet(null);
+  else if (k === "pins") findPins();
+  else if (k === "addpin") addPin();
   else if (k === "country") countrySheet();
   else if (k === "refs") refsSheet();
   else if (k === "addm") {

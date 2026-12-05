@@ -1988,3 +1988,24 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 .mhp>.mhb:last-child{border-bottom:1px solid var(--line)}
 .mhp>.mht:last-of-type[aria-expanded="false"]{border-bottom:1px solid var(--line)}
 .mhb+.mht{margin-top:8px}
+
+/* ==== 旅の計画：マップのタブ ==== */
+.plmap{position:relative;z-index:0;isolation:isolate;height:46vh;min-height:260px;max-height:420px;background:var(--fill);border-bottom:1px solid var(--line)}
+.plmp{padding-top:8px}
+.plmb .qhint{margin-top:8px;min-height:1em}
+.plcb:disabled,.pladd button:disabled{opacity:.45}
+.plpg{margin-top:18px}
+.plph{display:flex;align-items:baseline;gap:8px;width:100%;text-align:left;padding:0 0 8px;border-bottom:1px solid var(--line)}
+.plph b{font-size:15px}
+.plph small{font-size:12px;color:var(--muted)}
+.plph i{margin-left:auto;font-style:normal;font-size:11.5px;font-weight:700;color:var(--muted)}
+.plph.on i{color:var(--green)}
+.plph.on{border-bottom-color:var(--ink)}
+.plpr{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);transition:background var(--fast)}
+.plpr.hi{background:var(--green-t)}
+.plpr .nm{flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;padding:11px 0;font-size:14.5px}
+.plpr .nm span{overflow-wrap:anywhere}
+.plpr .nm i{flex:none;width:10px;height:10px;border-radius:50%;background:#1f6f5b;box-shadow:0 0 0 1.5px var(--ink)}
+.plpr .nm i.st{background:#e2683b}
+.plpr>button:last-child{flex:none;width:32px;height:32px;color:var(--muted);font-size:12px}
+.plpa{margin-top:22px}

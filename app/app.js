@@ -1160,7 +1160,7 @@ function pushPage(h) {
   else if (kind === "w") pageFrame(el, arg);
   else if (kind === "f") pageFollows(el, arg);
   else if (kind === "pass") { const entry = STACK[STACK.length - 1]; el.classList.add("ppg"); ppCircle(true, () => { el.classList.add("shown"); if (STACK.includes(entry)) $("tab").classList.add("hide"); }, { edge: () => { if (ppTabHold > 0) { ppTabHold = 0; syncNativeTab(); } } }); import("./passport.js?v=202612040045").then((M) => new Promise((ok) => raf2(() => ok(M)))).then((M) => { const pf = PASS_FOCUS; PASS_FOCUS = null; const c = M.pagePassport(el, { focus: pf, me, esc, bar, haptic, cinfo, fmtPeriod, profile: PROF[me] || {}, arts: [...MY.trips, ...MY.transit].filter((d) => d.authorId === me || d._collab), loadSig: async () => ((await getDoc(doc(db, "users", me))).data() || {}).ppSig || "", saveSig: (d) => setDoc(doc(db, "users", me), { ppSig: d }, { merge: true }), created: (auth.currentUser && auth.currentUser.metadata && auth.currentUser.metadata.creationTime) ? new Date(auth.currentUser.metadata.creationTime).toISOString().slice(0, 10) : "" }); if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("Tabistock パスポート") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
-  else if (kind === "t") { const entry = STACK[STACK.length - 1]; isAdminMe().then((ok) => { if (!ok) { el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">この機能は準備中です</p></div>'; return null; } return import("./plan.js?v=202612051545").then((M) => M.pagePlan(el, arg, planCtx())); }).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
+  else if (kind === "t") { const entry = STACK[STACK.length - 1]; isAdminMe().then((ok) => { if (!ok) { el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">この機能は準備中です</p></div>'; return null; } return import("./plan.js?v=202612051730").then((M) => M.pagePlan(el, arg, planCtx())); }).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
   else if (kind === "x" && arg === "mailhelp") pageMailHelp(el);
   else if (kind === "x" && arg === "profile") pageProfileEdit(el);
   else if (kind === "x" && arg === "login") pageLogin(el);
@@ -1171,7 +1171,7 @@ function pushPage(h) {
   else if (kind === "x") pageBlocks(el);
   else if (kind === "n") pageNotify(el);
   else if (kind === "fare") { const entry = STACK[STACK.length - 1]; import("./fares.js?v=202611300725").then((M) => M.pageFares(el, { me, bar, haptic, loadLeaflet, all: () => ALL, thumb: thumbOf, rings: ringsOf, shapes: async () => (SHAPES = SHAPES || (await fetch("/country-shapes.json").then((r) => r.json()))) })).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("航空券の相場") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
-  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612051545").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
+  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612051730").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
   haptic();
 }
 // パスポートを開く・閉じるとき：バッジの位置から緑の円が画面いっぱいに広がる／バッジへ縮んで戻る
@@ -2129,7 +2129,7 @@ function drawMyPosts() {
   }));
 }
 // 旅の計画（試験中）：いまは管理者にだけ、投稿タブに出す
-function planCtx() { return { me, name: (PROF[me] || {}).nickname || "自分", bar, back, toast, haptic, sheet: openBS, closeSheet, card: gridCard, art: (id) => BY[id] || null, savedList: () => ALL.filter((d) => saved.has(d.id)) }; }
+function planCtx() { return { me, name: (PROF[me] || {}).nickname || "自分", bar, back, toast, haptic, sheet: openBS, closeSheet, loadLeaflet, card: gridCard, art: (id) => BY[id] || null, savedList: () => ALL.filter((d) => saved.has(d.id)) }; }
 // 投稿タブの上の切り替え（投稿／旅の計画）。旅の計画が使える人にだけ出す
 function postTab(i) {
   [...$("ptabs").children].forEach((b, j) => b.classList.toggle("on", i === j));
@@ -2141,26 +2141,46 @@ async function renderPlans() {
   const sec = $("planSec"); if (!sec) return;
   const off = () => { sec.hidden = true; $("ptabs").hidden = true; postTab(0); };
   if (!me || !(await isAdminMe())) { off(); return; }
-  try { const M = await import("./plan.js?v=202612051545"); sec.hidden = false; $("ptabs").hidden = false; await M.renderPlanList($("planList"), planCtx()); }
+  try { const M = await import("./plan.js?v=202612051730"); sec.hidden = false; $("ptabs").hidden = false; await M.renderPlanList($("planList"), planCtx()); }
   catch (e) { console.error(e); off(); }
 }
 // 投稿タブの下書き一覧（タップで続きを編集）
-async function renderDrafts() {
+// 起動してすぐ投稿タブを開いても、下書きが遅れて出てこないようにする：
+//   - ログインがわかった時点で、先に読んでおく（タブを開く前に用意する）
+//   - 前に読んだ分をこの端末に残しておき、まずそれを出してから、新しい中身に差し替える
+let DRAFTS = null, DRAFTS_OF = null;
+const DRAFT_LS = (uid) => `tbs-drafts:${uid}`;
+function paintDrafts(list) {
   const sec = $("draftSec"), box = $("draftList"); if (!sec) return;
-  if (!me) { sec.hidden = true; return; }
+  const html = list.length ? `<div class="ogrid">${list.map((d) => myCard(d, true)).join("")}</div>` : "";
+  sec.hidden = !list.length;
+  if (box._html === html) return;   // 中身が同じなら、描き直さない（ちらつかせない）
+  box._html = html; box.innerHTML = html;
+  box.querySelectorAll("[data-pm]").forEach((b) => (b.onclick = (e) => { e.preventDefault(); postMenu(b.dataset.pm); }));
+}
+async function renderDrafts() {
+  const sec = $("draftSec"); if (!sec) return;
+  if (!me) { DRAFTS = null; DRAFTS_OF = null; paintDrafts([]); return; }
+  const uid = me;
+  if (DRAFTS_OF !== uid) {   // ログインした人が変わったら、この端末に残してある分から始める
+    DRAFTS_OF = uid; DRAFTS = null;
+    try { const k = JSON.parse(localStorage.getItem(DRAFT_LS(uid)) || "null"); if (Array.isArray(k)) DRAFTS = k; } catch (e) {}
+  }
+  if (DRAFTS) { DRAFTS.forEach((d) => { if (!BY[d.id]) BY[d.id] = d; }); paintDrafts(DRAFTS); }
   const list = [];
   try {
     const [a, b] = await Promise.all([
-      getDocs(query(collection(db, "articles"), where("authorId", "==", me))),
-      getDocs(query(collection(db, "articles"), where("coAuthorIds", "array-contains", me))).catch(() => null)
+      getDocs(query(collection(db, "articles"), where("authorId", "==", uid))),
+      getDocs(query(collection(db, "articles"), where("coAuthorIds", "array-contains", uid))).catch(() => null)
     ]);
     const add = (x, co) => { const d = { id: x.id, ...x.data(), ...(co ? { _collab: true } : {}) }; if (d.status === "draft" && !list.some((y) => y.id === d.id)) { list.push(d); BY[d.id] = d; } };
     a.forEach((x) => add(x)); if (b) b.forEach((x) => add(x, true));
-  } catch (e) { sec.hidden = true; return; }
+  } catch (e) { return; }   // 読めなかったとき（圏外など）は、いま出ている分をそのままにする
+  if (me !== uid) return;
   list.sort((x, y) => ((y.updatedAt || y.createdAt || {}).seconds || 0) - ((x.updatedAt || x.createdAt || {}).seconds || 0));
-  sec.hidden = !list.length;
-  box.innerHTML = `<div class="ogrid">${list.map((d) => myCard(d, true)).join("")}</div>`;
-  box.querySelectorAll("[data-pm]").forEach((b) => (b.onclick = (e) => { e.preventDefault(); postMenu(b.dataset.pm); }));
+  DRAFTS = list;
+  try { localStorage.setItem(DRAFT_LS(uid), JSON.stringify(list.slice(0, 12))); } catch (e) {}
+  paintDrafts(list);
 }
 
 // 記事メニュー（サイトのマイページと同じ：編集／共同投稿者／投稿者を譲る／非表示・再公開／削除・抜ける）
@@ -2836,6 +2856,7 @@ onAuthStateChanged(auth, async (u) => {
   ADMIN_ME = null; BOARDS = null;
   authReadyOk();          // ログインし直したら、管理者かどうか・掲示板の記事を読み直す
   if (!$("boardPane").hidden) renderBoard();
+  renderDrafts();   // 下書きは、投稿タブを開く前に用意しておく（開いてから遅れて出てくるのを防ぐ）
   if (me) setTimeout(setupNativePush, 2500);   // iPhoneアプリ：通知の許可と宛先の登録（起動のロゴのあとに）
   if (!me) watchDmBadge();
   saved = new Set();
