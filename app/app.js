@@ -2159,7 +2159,6 @@ async function renderDrafts() {
   } catch (e) { sec.hidden = true; return; }
   list.sort((x, y) => ((y.updatedAt || y.createdAt || {}).seconds || 0) - ((x.updatedAt || x.createdAt || {}).seconds || 0));
   sec.hidden = !list.length;
-  $("draftN").textContent = list.length || "";
   box.innerHTML = `<div class="ogrid">${list.map((d) => myCard(d, true)).join("")}</div>`;
   box.querySelectorAll("[data-pm]").forEach((b) => (b.onclick = (e) => { e.preventDefault(); postMenu(b.dataset.pm); }));
 }
