@@ -1797,10 +1797,9 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 .plnew{display:flex;align-items:center;gap:8px;width:100%;padding:8px 0 16px;font-size:14px;font-weight:700;color:var(--green);text-align:left;transition:transform var(--fast) var(--ease)}
 .plnew span{font-family:Manrope,sans-serif;font-weight:800;font-size:18px;line-height:1}
 /* 計画のページ */
-.plp{padding-bottom:calc(120px + var(--sb))}
+.plp{padding-bottom:calc(48px + var(--sb))}
 .plwarn{margin:12px 20px 0;padding:10px 12px;font-size:12.5px;line-height:1.6;color:#8a4a1c;background:#fdf1e7;border-radius:var(--r)}
 .plok{display:flex;align-items:center;justify-content:center;width:100%;height:46px;line-height:1;text-decoration:none;font-size:15px;font-weight:700;border-radius:var(--r);background:var(--green);color:#fff;transition:transform var(--fast) var(--ease)}
-.plfoot .plok,.plfoot .plwr{flex:1;height:48px}
 /* 上の固定情報は小さく（状態・期間を1行、費用を1行） */
 .plsum{padding:12px 20px 12px}
 .plsum .l1{display:flex;align-items:center;gap:8px}
@@ -2009,3 +2008,14 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 .plpr .nm i.st{background:#e2683b}
 .plpr>button:last-child{flex:none;width:32px;height:32px;color:var(--muted);font-size:12px}
 .plpa{margin-top:22px}
+
+/* ==== 2026-12-05：一覧カードの「…」、日ごとの写真 ==== */
+.plmo{position:absolute;top:4px;right:4px;width:40px;height:36px;font-size:18px;line-height:1;color:var(--muted)}
+.plmo:active{opacity:.5}
+.pldb{display:flex;gap:18px}
+.pldl input{display:none}
+.pldp{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pldp button{width:72px;height:72px;border-radius:var(--r);overflow:hidden;background:var(--fill);box-shadow:inset 0 0 0 1px #d3ccbd}
+.pldp img{display:block;width:100%;height:100%;object-fit:cover}
+.pldp img:not([src]){visibility:hidden}
+.plvd{flex:none;font-size:12.5px;font-weight:700;color:#ffb4a8;padding:0 6px;height:34px}

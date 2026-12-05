@@ -1160,7 +1160,7 @@ function pushPage(h) {
   else if (kind === "w") pageFrame(el, arg);
   else if (kind === "f") pageFollows(el, arg);
   else if (kind === "pass") { const entry = STACK[STACK.length - 1]; el.classList.add("ppg"); ppCircle(true, () => { el.classList.add("shown"); if (STACK.includes(entry)) $("tab").classList.add("hide"); }, { edge: () => { if (ppTabHold > 0) { ppTabHold = 0; syncNativeTab(); } } }); import("./passport.js?v=202612040045").then((M) => new Promise((ok) => raf2(() => ok(M)))).then((M) => { const pf = PASS_FOCUS; PASS_FOCUS = null; const c = M.pagePassport(el, { focus: pf, me, esc, bar, haptic, cinfo, fmtPeriod, profile: PROF[me] || {}, arts: [...MY.trips, ...MY.transit].filter((d) => d.authorId === me || d._collab), loadSig: async () => ((await getDoc(doc(db, "users", me))).data() || {}).ppSig || "", saveSig: (d) => setDoc(doc(db, "users", me), { ppSig: d }, { merge: true }), created: (auth.currentUser && auth.currentUser.metadata && auth.currentUser.metadata.creationTime) ? new Date(auth.currentUser.metadata.creationTime).toISOString().slice(0, 10) : "" }); if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("Tabistock パスポート") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
-  else if (kind === "t") { const entry = STACK[STACK.length - 1]; isAdminMe().then((ok) => { if (!ok) { el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">この機能は準備中です</p></div>'; return null; } return import("./plan.js?v=202612051730").then((M) => M.pagePlan(el, arg, planCtx())); }).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
+  else if (kind === "t") { const entry = STACK[STACK.length - 1]; isAdminMe().then((ok) => { if (!ok) { el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">この機能は準備中です</p></div>'; return null; } return import("./plan.js?v=202612051800").then((M) => M.pagePlan(el, arg, planCtx())); }).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
   else if (kind === "x" && arg === "mailhelp") pageMailHelp(el);
   else if (kind === "x" && arg === "profile") pageProfileEdit(el);
   else if (kind === "x" && arg === "login") pageLogin(el);
@@ -1171,7 +1171,7 @@ function pushPage(h) {
   else if (kind === "x") pageBlocks(el);
   else if (kind === "n") pageNotify(el);
   else if (kind === "fare") { const entry = STACK[STACK.length - 1]; import("./fares.js?v=202611300725").then((M) => M.pageFares(el, { me, bar, haptic, loadLeaflet, all: () => ALL, thumb: thumbOf, rings: ringsOf, shapes: async () => (SHAPES = SHAPES || (await fetch("/country-shapes.json").then((r) => r.json()))) })).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("航空券の相場") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
-  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612051730").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
+  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612051800").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
   haptic();
 }
 // パスポートを開く・閉じるとき：バッジの位置から緑の円が画面いっぱいに広がる／バッジへ縮んで戻る
@@ -2099,8 +2099,13 @@ function myCard(d, editLink) {
     <div class="mymeta">${st !== "published" ? `<span class="pst s-${st}">${STATUS_LABEL[st]}</span>` : ""}${d._collab || (d.coAuthorIds || []).length ? '<span class="pst">共同投稿</span>' : ""}<button class="pmn" data-pm="${esc(d.id)}" aria-label="メニュー"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div></div>`;
 }
 let ADMIN_ME = null;
-const isAdminMe = async () => { if (!me) return false; if (ADMIN_ME === null && isOffline()) return false;   // 圏外では確かめられないので、待たずに「管理者ではない」として進める
-  if (ADMIN_ME === null) { try { ADMIN_ME = (await getDoc(doc(db, "admins", me))).exists(); } catch (e) { ADMIN_ME = false; } } return ADMIN_ME; };
+// 管理者かどうか。一度わかったら、この端末にも覚えておく：
+//   - 起動してすぐ、確かめる前から「旅の計画」の切り替えを出せる（遅れて出てくるのを防ぐ）
+//   - 圏外でも、前に管理者だとわかっていれば、旅の計画を開ける
+const ADMIN_LS = (uid) => `tbs-admin:${uid}`;
+const adminKept = () => { try { return !!me && localStorage.getItem(ADMIN_LS(me)) === "1"; } catch (e) { return false; } };
+const isAdminMe = async () => { if (!me) return false; if (ADMIN_ME === null && isOffline()) return adminKept();   // 圏外では確かめられないので、前にわかった結果を使う
+  if (ADMIN_ME === null) { const uid = me; try { ADMIN_ME = (await getDoc(doc(db, "admins", uid))).exists(); try { localStorage.setItem(ADMIN_LS(uid), ADMIN_ME ? "1" : "0"); } catch (e) {} } catch (e) { ADMIN_ME = adminKept(); } } return ADMIN_ME; };
 function drawMyPosts() {
   const box = $("myPosts"); if (!box) return;
   if (myTab === "sodan") { SD().then((M) => M.renderMine(box, me, true)); return; }
@@ -2140,8 +2145,10 @@ document.querySelectorAll("#ptabs button").forEach((b) => b.addEventListener("cl
 async function renderPlans() {
   const sec = $("planSec"); if (!sec) return;
   const off = () => { sec.hidden = true; $("ptabs").hidden = true; postTab(0); };
-  if (!me || !(await isAdminMe())) { off(); return; }
-  try { const M = await import("./plan.js?v=202612051730"); sec.hidden = false; $("ptabs").hidden = false; await M.renderPlanList($("planList"), planCtx()); }
+  if (!me) { off(); return; }
+  if (adminKept()) { sec.hidden = false; $("ptabs").hidden = false; }   // 前に管理者だとわかっていれば、確かめる前に切り替えを出す
+  if (!(await isAdminMe())) { off(); return; }
+  try { const M = await import("./plan.js?v=202612051800"); sec.hidden = false; $("ptabs").hidden = false; await M.renderPlanList($("planList"), planCtx()); }
   catch (e) { console.error(e); off(); }
 }
 // 投稿タブの下書き一覧（タップで続きを編集）
@@ -2857,6 +2864,7 @@ onAuthStateChanged(auth, async (u) => {
   authReadyOk();          // ログインし直したら、管理者かどうか・掲示板の記事を読み直す
   if (!$("boardPane").hidden) renderBoard();
   renderDrafts();   // 下書きは、投稿タブを開く前に用意しておく（開いてから遅れて出てくるのを防ぐ）
+  renderPlans();    // 旅の計画の切り替えも、先に用意しておく
   if (me) setTimeout(setupNativePush, 2500);   // iPhoneアプリ：通知の許可と宛先の登録（起動のロゴのあとに）
   if (!me) watchDmBadge();
   saved = new Set();
