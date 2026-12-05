@@ -237,7 +237,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 /* 投稿タブの上の切り替え：ホームと同じ見た目。上に貼りつけず、見出しのすぐ下に置く */
 #post .htabs{position:static;margin-top:12px}
 #post .htabs[hidden]{display:none}
-#ptabs:not([hidden])+#postPane{padding-top:8px}
+/* 投稿の面：上の説明文と黒い線はなし。最初の項目から始める */
+#post .plist.pl0{border-top:0;margin-top:6px}
 .post{border-bottom:1px solid var(--line);padding-bottom:16px}
 .post .ph{display:flex;align-items:center;gap:10px;padding:12px 16px}
 .post .ph img{width:34px;height:34px;border-radius:50%;object-fit:cover}
