@@ -1909,7 +1909,7 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 .plnl{display:flex;align-items:center;border-bottom:1px solid var(--line)}
 .plnl a{flex:1;min-width:0;display:flex;align-items:center;gap:6px;padding:10px 0;font-size:13.5px;font-weight:700;color:var(--green);text-decoration:none}
 .plnl a span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.plnl a i{flex:none;font-style:normal;font-family:Manrope,sans-serif;font-size:12px}
+.plar{flex:none;vertical-align:-1px}
 .plnl a:active{opacity:.6}
 .plnl button{flex:none;width:36px;height:36px;margin-right:-8px;font-size:16px;color:var(--muted)}
 .pldl{display:inline-flex;align-items:center;gap:4px;padding:10px 0 0;font-size:12.5px;font-weight:700;color:var(--muted)}

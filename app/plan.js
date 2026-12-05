@@ -380,7 +380,7 @@ function tYotei(p) {
   return `<div class="plsec">${ds.map((d, i) => `<div class="pday pld"><div class="pdh"><b class="num">DAY ${i + 1}</b><small>${fmtDay(d)}${d === t ? " ・ 今日" : ""}</small></div>
     ${p.items.filter((x) => x.date === d).map((x) => `<button class="pldi" data-item="${esc(x.id)}">${esc(typeL(x.type))} ・ ${esc(x.name)}</button>`).join("")}
     <textarea class="pfi" rows="1" data-day="${d}" placeholder="行きたい場所、やりたいことなど（自由に）">${esc((p.days || {})[d] || "")}</textarea>
-    ${((p.dlinks || {})[d] || []).map((l) => `<div class="plnl"><a href="${esc(l.url)}" target="_blank" rel="noopener"><span>${esc(l.name || linkLabel(l.url))}</span><i>↗</i></a><button data-dlink="${d}" data-v="${esc(l.id)}" aria-label="リンクを直す">⋯</button></div>`).join("")}
+    ${((p.dlinks || {})[d] || []).map((l) => `<div class="plnl"><a href="${esc(l.url)}" target="_blank" rel="noopener"><span>${esc(l.name || linkLabel(l.url))}</span><svg class="plar" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a><button data-dlink="${d}" data-v="${esc(l.id)}" aria-label="リンクを直す">⋯</button></div>`).join("")}
     <button class="pldl" data-dlink="${d}"><span>＋</span>リンク</button></div>`).join("")}</div>` + tRefs(p);
 }
 
@@ -513,7 +513,7 @@ function itemSheet(id) {
     <div class="plg2"><div class="pf"><label class="qlb" for="plTy">種類</label><select class="pfi" id="plTy">${TYPES.map((t) => `<option value="${t.k}" ${t.k === d.type ? "selected" : ""}>${t.l}</option>`).join("")}</select></div>
       <div class="pf"><label class="qlb" for="plDt">日付<span class="po">任意</span></label><div class="pdt"><input type="date" id="plDt" value="${esc(d.date || "")}"></div></div></div>
     <div class="pf"><label class="qlb">スクショ・PDF<span class="po">10MBまで</span></label><div id="plFs">${fileRows()}</div><label class="plcb sm">＋ ファイルを選ぶ<input type="file" id="plFi" accept="image/*,application/pdf" multiple hidden></label></div>
-    <div class="pf"><label class="qlb">予約リンク<span class="po">任意</span></label><input class="pfi" id="plLk" type="url" inputmode="url" value="${esc(d.link || "")}" placeholder="https://…">${d.link ? `<a class="qhint lk" href="${esc(d.link)}" target="_blank" rel="noopener">リンクを開く ↗</a>` : ""}</div>
+    <div class="pf"><label class="qlb">予約リンク<span class="po">任意</span></label><input class="pfi" id="plLk" type="url" inputmode="url" value="${esc(d.link || "")}" placeholder="https://…">${d.link ? `<a class="qhint lk" href="${esc(d.link)}" target="_blank" rel="noopener">リンクを開く <svg class="plar" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>` : ""}</div>
    </div><button class="ok" id="plSv">${e ? "保存する" : "追加"}</button>`;
   C.sheet(html, (bs) => {
     const g = (i) => bs.querySelector("#" + i);
