@@ -1310,7 +1310,7 @@ async function pageArticle(el, id, opt = {}) {
         ${d.flightWhen ? `<div class="r2"><small>予約時期</small><div>${esc(d.flightWhen)}</div></div>` : ""}${d.flightSite ? `<div class="r2"><small>予約サイト</small><div>${esc(d.flightSite)}</div></div>` : ""}</div>` : ""}
       ${services.length ? `<div class="dh"><h2>利用サービス</h2></div><div class="rows2">${services.map((x) => `<div class="r2"><small>${esc(x.label || "")}</small><div>${(x.items || []).map(esc).join("<br>")}</div></div>`).join("")}</div>` : ""}
       ${hasRoute ? `<div class="dh"><h2>ルートマップ</h2></div><div class="rtabs" id="rtabs"></div><div id="rmap"></div>` : ""}
-      ${days.length ? `<div class="dh"><h2>旅の記録</h2><small style="color:var(--muted);font-size:12px">${days.length}日間</small></div>
+      ${days.length ? `<div class="dh"><h2>旅の記録</h2><button class="bkopen" id="bkOpen" hidden>本で読む</button><small style="color:var(--muted);font-size:12px">${days.length}日間</small></div>
       ${(() => { const emp = days.map((x) => !(x.photoUrls || []).length); return `<div class="days${emp.every(Boolean) ? " alln" : emp[0] ? " f0" : ""}">${days.map((x, i) => {
         const ph = x.photoUrls || [];
         const has = String(x.text || "").trim() || ph.length;
@@ -1347,6 +1347,8 @@ async function pageArticle(el, id, opt = {}) {
   { const rest = () => gal.querySelectorAll("[data-bg]").forEach((x) => { x.style.backgroundImage = `url('${x.dataset.bg}')`; x.removeAttribute("data-bg"); });
     const im = new Image(); im.onload = im.onerror = () => setTimeout(rest, 150); im.src = imgs[0] || ""; if (!imgs[0]) rest(); gal.addEventListener("scroll", rest, { once: true, passive: true }); }
   el.querySelectorAll("[data-day]").forEach((b) => (b.onclick = () => { b.parentNode.classList.toggle("open"); haptic(); }));
+  { const bb = el.querySelector("#bkOpen");   // 本モード（試作）：管理者だけに出す
+    if (bb && me) isAdminMe().then((ok) => { if (!ok) return; bb.hidden = false; bb.onclick = () => { haptic(); import("./book.js?v=202612071515").then((M) => M.openBook(d, { esc, yen, title: titleOf(d), place: placeJp(d), author: authors.map((u) => (PROF[u] || {}).nickname || (u === d.authorId ? authorName(d) : "旅人")).join("・"), period: fmtPeriod(d.dateStart, d.dateEnd), thumb: thumbOf(d), costs: crow, total })).catch((e) => { console.error(e); toast("開けませんでした"); }); }; }).catch(() => {}); }
   attachTripReal(d.id, el);   // この記事に「本物の地形の立体地図」が付いていれば、そのDAYの下に出す（real-trips.js）
   el.querySelectorAll("[data-pl]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); goPlace(el, b.dataset.pl); }));
   el.querySelectorAll("[data-dv]").forEach((im) => (im.onclick = () => openViewer(days[+im.dataset.dv].photoUrls, +im.dataset.k)));
