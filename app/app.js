@@ -788,6 +788,7 @@ function openPushUrl(u) {
   else if ((m = u.match(/view\.html\?id=([^&#]+)/))) location.hash = "#a-" + m[1];
   else if ((m = u.match(/dm\.html\?to=([^&#]+)/))) location.hash = "#dm-" + m[1];
   else if ((m = u.match(/user\.html\?uid=([^&#]+)/))) location.hash = "#u-" + m[1];
+  else if (u.includes("to=plans")) openPlans();
   else if (u.includes("collab")) go("me");
 }
 
@@ -1160,7 +1161,7 @@ function pushPage(h) {
   else if (kind === "w") pageFrame(el, arg);
   else if (kind === "f") pageFollows(el, arg);
   else if (kind === "pass") { const entry = STACK[STACK.length - 1]; el.classList.add("ppg"); ppCircle(true, () => { el.classList.add("shown"); if (STACK.includes(entry)) $("tab").classList.add("hide"); }, { edge: () => { if (ppTabHold > 0) { ppTabHold = 0; syncNativeTab(); } } }); import("./passport.js?v=202612040045").then((M) => new Promise((ok) => raf2(() => ok(M)))).then((M) => { const pf = PASS_FOCUS; PASS_FOCUS = null; const c = M.pagePassport(el, { focus: pf, me, esc, bar, haptic, cinfo, fmtPeriod, profile: PROF[me] || {}, arts: [...MY.trips, ...MY.transit].filter((d) => d.authorId === me || d._collab), loadSig: async () => ((await getDoc(doc(db, "users", me))).data() || {}).ppSig || "", saveSig: (d) => setDoc(doc(db, "users", me), { ppSig: d }, { merge: true }), created: (auth.currentUser && auth.currentUser.metadata && auth.currentUser.metadata.creationTime) ? new Date(auth.currentUser.metadata.creationTime).toISOString().slice(0, 10) : "" }); if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("Tabistock パスポート") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
-  else if (kind === "t") { const entry = STACK[STACK.length - 1]; isAdminMe().then((ok) => { if (!ok) { el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">この機能は準備中です</p></div>'; return null; } return import("./plan.js?v=202612051800").then((M) => M.pagePlan(el, arg, planCtx())); }).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
+  else if (kind === "t") { const entry = STACK[STACK.length - 1]; (me ? isAdminMe().catch(() => false) : Promise.resolve(false)).then(() => { if (!me) { el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty"><a href="#x-login" style="color:var(--green);font-weight:700">ログイン</a>すると使えます</p></div>'; return null; } return import("./plan.js?v=202612061630").then((M) => M.pagePlan(el, arg, planCtx())); }).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
   else if (kind === "x" && arg === "mailhelp") pageMailHelp(el);
   else if (kind === "x" && arg === "profile") pageProfileEdit(el);
   else if (kind === "x" && arg === "login") pageLogin(el);
@@ -1171,7 +1172,7 @@ function pushPage(h) {
   else if (kind === "x") pageBlocks(el);
   else if (kind === "n") pageNotify(el);
   else if (kind === "fare") { const entry = STACK[STACK.length - 1]; import("./fares.js?v=202611300725").then((M) => M.pageFares(el, { me, bar, haptic, loadLeaflet, all: () => ALL, thumb: thumbOf, rings: ringsOf, shapes: async () => (SHAPES = SHAPES || (await fetch("/country-shapes.json").then((r) => r.json()))) })).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("航空券の相場") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
-  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612051800").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
+  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612061630").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
   haptic();
 }
 // パスポートを開く・閉じるとき：バッジの位置から緑の円が画面いっぱいに広がる／バッジへ縮んで戻る
@@ -2133,9 +2134,12 @@ function drawMyPosts() {
     } catch (e) { toast("操作できませんでした"); b.disabled = false; }
   }));
 }
-// 旅の計画（試験中）：いまは管理者にだけ、投稿タブに出す
-function planCtx() { return { me, name: (PROF[me] || {}).nickname || "自分", bar, back, toast, haptic, sheet: openBS, closeSheet, loadLeaflet, card: gridCard, art: (id) => BY[id] || null, savedList: () => ALL.filter((d) => saved.has(d.id)) }; }
-// 投稿タブの上の切り替え（投稿／旅の計画）。旅の計画が使える人にだけ出す
+// 旅の計画：投稿タブの「旅の計画」の面に出す（ログインした人みんな。ログインしていない人には案内だけ）
+function planCtx() { return { me, admin: ADMIN_ME === true || adminKept(), notify, dot: (n) => { const d = $("planDot"); if (d) d.hidden = !n; }, name: (PROF[me] || {}).nickname || "自分", photo: (PROF[me] || {}).photoURL || "", bar, back, toast, haptic, sheet: openBS, closeSheet, loadLeaflet, card: gridCard, art: (id) => BY[id] || null, savedList: () => ALL.filter((d) => saved.has(d.id)) }; }
+// 投稿タブの上の切り替え（投稿／旅の計画）
+// 通知などから「旅の計画」の面を開く
+function openPlans() { go("post"); postTab(1); renderPlans(); }
+document.addEventListener("click", (e) => { const a = e.target.closest("[data-nplan]"); if (a) { e.preventDefault(); openPlans(); } });
 function postTab(i) {
   [...$("ptabs").children].forEach((b, j) => b.classList.toggle("on", i === j));
   $("postPane").hidden = i !== 0; $("planPane").hidden = i !== 1;
@@ -2144,12 +2148,11 @@ function postTab(i) {
 document.querySelectorAll("#ptabs button").forEach((b) => b.addEventListener("click", () => { haptic(); postTab(+b.dataset.pt); }));
 async function renderPlans() {
   const sec = $("planSec"); if (!sec) return;
-  const off = () => { sec.hidden = true; $("ptabs").hidden = true; postTab(0); };
-  if (!me) { off(); return; }
-  if (adminKept()) { sec.hidden = false; $("ptabs").hidden = false; }   // 前に管理者だとわかっていれば、確かめる前に切り替えを出す
-  if (!(await isAdminMe())) { off(); return; }
-  try { const M = await import("./plan.js?v=202612051800"); sec.hidden = false; $("ptabs").hidden = false; await M.renderPlanList($("planList"), planCtx()); }
-  catch (e) { console.error(e); off(); }
+  sec.hidden = false; $("ptabs").hidden = false;   // 切り替えは、いつも最初から出しておく
+  if (!me) { $("planList").innerHTML = '<p class="fol-empty">予約・支払い・割り勘・日ごとの予定を、ひとつの計画にまとめられます。<br><br><a href="#x-login" style="color:var(--green);font-weight:700">ログイン</a>すると使えます。</p>'; return; }
+  isAdminMe();   // マップのタブを出すかどうかのために、管理者かどうかも確かめておく（待たない）
+  try { const M = await import("./plan.js?v=202612061630"); await M.renderPlanList($("planList"), planCtx()); }
+  catch (e) { console.error(e); $("planList").innerHTML = '<p class="fol-empty">旅の計画を開けませんでした。</p>'; }
 }
 // 投稿タブの下書き一覧（タップで続きを編集）
 // 起動してすぐ投稿タブを開いても、下書きが遅れて出てこないようにする：
@@ -2598,6 +2601,7 @@ async function pageNotify(el) {
     else if (n.type === "dm") { txt = `${name}さんからメッセージが届きました`; href = "#dm-" + esc(n.fromUid || ""); }
     else if (n.type === "handover") { txt = `${name}さんから「${t}」の投稿者を引き継ぎました`; href = "#a-" + esc(n.articleId || ""); }
     else if (n.type === "collab") { txt = `${name}さんから「${t}」の共同投稿に招待されました`; href = "#a-" + esc(n.articleId || ""); }
+    else if (n.type === "plan") { txt = `${name}さんから旅の計画「${t}」に招待されました`; href = '#" data-nplan="1'; }
     else if (n.type === "tag") { txt = `${name}さんが「${t}」にあなたを「一緒に行った人」としてタグ付けしました`; href = "#a-" + esc(n.articleId || ""); }
     else if (n.type === "sodan") { txt = `${name}さんがあなたの旅ひろばの投稿に回答しました${t ? `「${t}」` : ""}`; href = "#c-" + esc(n.articleId || ""); }
     else if (n.type === "comment") { txt = `${name}さんが「${t}」にコメントしました`; href = "#a-" + esc(n.articleId || ""); }

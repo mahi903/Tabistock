@@ -149,7 +149,13 @@ export default async function handler(req, res) {
     await rdel(me);
     await rdel(db.collection("publicProfiles").doc(uid));
     await delFolder(`avatars/${uid}/`);
-    await delFolder(`plans/${uid}/`);   // 旅の計画の添付
+    // 旅の計画：自分が作ったものは添付ごと消す。参加しているだけのものは、メンバーと招待から外れる（名前と記録は残る）
+    const owned = await db.collection("plans").where("ownerId", "==", uid).get();
+    for (const p of owned.docs) { await delFolder(`planfiles/${p.id}/`); await p.ref.delete(); }
+    const joined = await db.collection("plans").where("memberIds", "array-contains", uid).get();
+    for (const p of joined.docs) await p.ref.update({ memberIds: FV.arrayRemove(uid), members: (p.data().members || []).map((m) => { if (m.uid !== uid) return m; const { uid: _u, ...rest } = m; return rest; }) });
+    const invited = await db.collection("plans").where("inviteIds", "array-contains", uid).get();
+    for (const p of invited.docs) await p.ref.update({ inviteIds: FV.arrayRemove(uid) });
 
     // 7) ログイン情報（最後に消す）
     await admin.auth().deleteUser(uid);

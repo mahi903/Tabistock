@@ -23,7 +23,7 @@ export async function sendNotification({ toUid, type, articleId = "", articleTit
   try {
     const nick = await myNickname(user.uid);
     await addDoc(collection(db, "users", toUid, "notifications"), {
-      type,                       // 'like' | 'comment' | 'follow' | 'dm' | 'collab' | 'handover' | 'tag'
+      type,                       // 'like' | 'comment' | 'follow' | 'dm' | 'collab' | 'handover' | 'tag' | 'plan'
       fromUid: user.uid,
       fromNickname: nick,
       articleId,
@@ -51,6 +51,10 @@ export async function sendNotification({ toUid, type, articleId = "", articleTit
         title = nick + "さんから共同投稿の招待が届きました";
         text = articleTitle || "";
         url = "/account.html#collab";
+      } else if (type === "plan") {
+        title = nick + "さんから旅の計画の招待が届きました";
+        text = articleTitle || "";
+        url = "/app/?to=plans";
       } else if (type === "tag") {
         title = nick + "さんが旅にあなたをタグ付けしました";
         text = articleTitle || "";

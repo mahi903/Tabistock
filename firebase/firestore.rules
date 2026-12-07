@@ -29,11 +29,6 @@ service cloud.firestore {
         allow read, write: if isSignedIn() && request.auth.uid == uid;
       }
 
-      // 旅の計画（予約・支払い・日ごとの予定）。本人だけが読み書きできる。
-      match /plans/{planId} {
-        allow read, write: if isSignedIn() && request.auth.uid == uid;
-      }
-
       // プッシュ通知トークン。本人だけが登録・削除できる。
       // 送信側（サーバー/firebase-admin）はルールを介さず読めるため read は本人のみで十分。
       match /pushTokens/{tokenId} {
@@ -155,6 +150,60 @@ service cloud.firestore {
     match /sodanPins/{roomId} {
       allow read:  if true;
       allow write: if isAdmin();
+    }
+
+    // ---- 旅の計画（共同投稿と同じ考え方）----
+    //   ownerId   … 作った人（消せる・招待できる・メンバーを外せる）
+    //   memberIds … 書きこめる人（作った人も入る。本人が「参加する」を押して入る）
+    //   inviteIds … 招待中の人（読めるだけ。参加するか、断るかを選べる）
+    match /plans/{planId} {
+      function mem(d) { return d.get('memberIds', []); }
+      function inv(d) { return d.get('inviteIds', []); }
+      function me()   { return request.auth.uid; }
+
+      // 読めるのは、メンバーと、招待された人だけ
+      //（一覧クエリでも評価できるよう、配列は get() を使わず直接参照する）
+      allow read: if isSignedIn()
+                  && (me() in resource.data.memberIds || me() in resource.data.inviteIds);
+
+      // 作る：自分が作った人で、メンバーは自分だけ（ほかの人は、招待 → 本人の参加を通る）
+      allow create: if isSignedIn()
+                    && request.resource.data.ownerId == me()
+                    && request.resource.data.memberIds == [me()]
+                    && inv(request.resource.data).size() <= 11;
+
+      allow update: if isSignedIn() && (
+                    // 作った人：中身・招待の追加と取り消し・メンバーを外す（勝手に足すことはできない）
+                    (resource.data.ownerId == me()
+                        && request.resource.data.ownerId == me()
+                        && me() in mem(request.resource.data)
+                        && mem(request.resource.data).toSet().difference(mem(resource.data).toSet()).size() == 0
+                        && inv(request.resource.data).size() <= 11)
+                    // 参加した人：中身を書ける（作った人・メンバー・招待は変えられない）
+                    || (me() in mem(resource.data)
+                        && request.resource.data.ownerId == resource.data.ownerId
+                        && mem(request.resource.data) == mem(resource.data)
+                        && inv(request.resource.data) == inv(resource.data))
+                    // 参加した人：自分だけ抜ける
+                    || (me() in mem(resource.data)
+                        && me() != resource.data.ownerId
+                        && request.resource.data.ownerId == resource.data.ownerId
+                        && inv(request.resource.data) == inv(resource.data)
+                        && mem(request.resource.data).toSet()
+                           == mem(resource.data).toSet().difference([me()].toSet()))
+                    // 招待された人：参加する（招待 → メンバーへ）か、断る（招待から外れる）
+                    || (me() in inv(resource.data)
+                        && request.resource.data.diff(resource.data).affectedKeys()
+                             .hasOnly(['inviteIds', 'memberIds', 'members', 'people', 'updatedAt'])
+                        && inv(request.resource.data).toSet()
+                           == inv(resource.data).toSet().difference([me()].toSet())
+                        && (mem(request.resource.data) == mem(resource.data)
+                            || mem(request.resource.data).toSet()
+                               == mem(resource.data).toSet().union([me()].toSet())))
+                    );
+
+      // 消せるのは、作った人だけ
+      allow delete: if isSignedIn() && resource.data.ownerId == me();
     }
 
     // ---- 旅の掲示板（今は管理者だけが書ける。公開中の記事は誰でも読める）----

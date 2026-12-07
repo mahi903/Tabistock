@@ -49,12 +49,16 @@ service firebase.storage {
                     && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid));
     }
 
-    // 旅の計画の添付（予約確認のスクショ・PDFなど）： plans/{uid}/{計画ID}/{fileName}
-    // 本人だけが見られる・上げられる・消せる。10MB以下・画像かPDFだけ
-    match /plans/{uid}/{planId}/{fileName} {
-      allow read, delete: if isSignedIn() && request.auth.uid == uid;
-      allow create: if isSignedIn()
-                    && request.auth.uid == uid
+    // 旅の計画の添付（予約確認のスクショ・PDF、日ごとの写真）： planfiles/{計画ID}/{fileName}
+    // その計画のメンバーだけが見られる・上げられる・消せる。10MB以下・画像かPDFだけ
+    //（メンバーかどうかは、Firestore の plans/{計画ID} の memberIds を見て決める）
+    match /planfiles/{planId}/{fileName} {
+      function isPlanMember() {
+        return isSignedIn()
+            && request.auth.uid in firestore.get(/databases/(default)/documents/plans/$(planId)).data.memberIds;
+      }
+      allow read, delete: if isPlanMember();
+      allow create: if isPlanMember()
                     && request.resource.size < 10 * 1024 * 1024
                     && (request.resource.contentType.matches('image/.*')
                         || request.resource.contentType == 'application/pdf');
