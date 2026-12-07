@@ -2066,7 +2066,7 @@ button.pliv small{color:var(--green);font-weight:700}
 #book .bkR::before{content:"";position:absolute;left:0;top:0;bottom:0;width:20px;background:linear-gradient(90deg,rgba(27,35,48,.10),transparent);z-index:2;pointer-events:none}
 @media (orientation:portrait){#book .bksp{grid-template-columns:1fr;grid-template-rows:42% minmax(0,1fr)}#book .bkR::before{display:none}}
 #book .bksp.bkwide{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr)}
-@media (orientation:landscape){#book .bkW.bktx{padding-left:calc(40px + env(safe-area-inset-left));padding-right:calc(40px + env(safe-area-inset-right))}
+@media (orientation:landscape){#book .bkW.bktx{padding-left:calc(40px + env(safe-area-inset-left));padding-right:calc(40px + env(safe-area-inset-right))}}
 #book .bkphs{height:100%;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
 #book .bkphs img{display:block;flex:0 0 100%;width:100%;height:100%;object-fit:cover;scroll-snap-align:start;scroll-snap-stop:always}
 #book .bkone img{display:block;width:100%;height:100%;object-fit:cover}
