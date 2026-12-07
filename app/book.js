@@ -30,16 +30,25 @@ export function openBook(d, C) {
   root.innerHTML = `<main class="bkrd">${h}</main>`;
   document.body.appendChild(root);
   const rd = root.querySelector(".bkrd");
-  let cur = 0;
+  let cur = 0, W = 0;   // 今のページ番号と、そのときの幅（向きが変わって幅が変わったら、同じページ・同じ写真に合わせ直す）
   const go = (dir) => rd.scrollBy({ left: dir * rd.clientWidth, behavior: "smooth" });
   const onKey = (e) => { if (getComputedStyle(root).visibility !== "visible") return; if (e.key === "ArrowRight") go(1); else if (e.key === "ArrowLeft") go(-1); else if (e.key === "Escape") close(); };
-  const onSize = () => { const k = cur; requestAnimationFrame(() => { rd.scrollLeft = k * rd.clientWidth; }); };
+  const strips = [...root.querySelectorAll(".bkphs")];
+  strips.forEach((p) => { p._k = 0; p._w = 0; });
+  // 幅が変わったとき（縦⇄横）：スナップを一度切って、覚えておいたページと写真の位置にぴったり戻す
+  const refit = () => {
+    W = rd.clientWidth; rd.style.scrollSnapType = "none"; rd.scrollLeft = cur * W;
+    strips.forEach((p) => { p._w = p.clientWidth; p.style.scrollSnapType = "none"; p.scrollLeft = p._k * p._w; });
+    requestAnimationFrame(() => { rd.style.scrollSnapType = ""; strips.forEach((p) => (p.style.scrollSnapType = "")); });
+  };
+  const ro = new ResizeObserver(refit);
   function close() {
-    removeEventListener("keydown", onKey); removeEventListener("resize", onSize);
+    removeEventListener("keydown", onKey); ro.disconnect();
     root.remove();
   }
-  rd.addEventListener("scroll", () => { cur = Math.round(rd.scrollLeft / rd.clientWidth); }, { passive: true });
-  root.querySelectorAll(".bkphs").forEach((p) => p.addEventListener("scroll", () => { const c = p.parentNode.querySelector(".bkcnt"); if (c) c.textContent = `${Math.round(p.scrollLeft / p.clientWidth) + 1} / ${p.children.length}`; }, { passive: true }));
+  // 幅が変わっている途中のスクロールは数えない（ここでずれた番号を覚えると、写真と文章が半分ずつ見えてしまう）
+  rd.addEventListener("scroll", () => { if (rd.clientWidth !== W) return; cur = Math.round(rd.scrollLeft / W); }, { passive: true });
+  strips.forEach((p) => p.addEventListener("scroll", () => { if (p.clientWidth !== p._w) return; p._k = Math.round(p.scrollLeft / p._w); const c = p.parentNode.querySelector(".bkcnt"); if (c) c.textContent = `${p._k + 1} / ${p.children.length}`; }, { passive: true }));
   root.addEventListener("click", (e) => {
     const ps = e.target.closest(".bkphs");
     if (ps && ps.children.length > 1) {   // 写真の右側タップで次、左側タップで前
@@ -48,6 +57,6 @@ export function openBook(d, C) {
       return; }
     if (e.clientX / innerWidth > 0.88) go(1);
   });
-  addEventListener("keydown", onKey); addEventListener("resize", onSize);
+  addEventListener("keydown", onKey); ro.observe(rd); refit();
   return close;
 }
