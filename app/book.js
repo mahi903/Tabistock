@@ -1,7 +1,7 @@
 // 本モード（試作・管理者だけ）：旅程を「本の見開き」で読む。
 // 1つのDAYが1ページ。横画面は左に写真・右に文章、縦画面は上に写真・下に文章。横スワイプでめくる。
 export function openBook(d, C) {
-  const esc = C.esc, days = d.days || [], n = days.length + 3;
+  const esc = C.esc, days = d.days || [], n = days.length + 2;
   const hero = (d.heroUrls && d.heroUrls[0]) || C.thumb || "";
   const ft = (k) => `<div class="bkft"><span>${esc(C.title)}</span><span>${k} / ${n}</span></div>`;
   let h = `<section class="bksp"><div class="bkL bkone">${hero ? `<img src="${esc(hero)}" alt="">` : ""}</div><div class="bkR bktx bkcv"><div class="bkey">${esc(C.place || "")}</div><h1>${esc(C.title)}</h1>${d.lead ? `<p class="bkld">${esc(d.lead)}</p>` : ""}<p class="bkby">${esc(C.author || "")}${C.period ? "<br>" + esc(C.period) : ""}・${days.length}日間</p></div></section>`;
@@ -13,9 +13,17 @@ export function openBook(d, C) {
     const body = String(x.text || "").split("\n").filter((p) => p.trim()).map((p) => `<p>${esc(p)}</p>`).join("");
     h += `<section class="bksp"><div class="bkL${ph.length ? "" : " bknop"}">${left}</div><div class="bkR bktx"><div class="bklab">DAY ${i + 1}${x.date ? `<span>${esc(x.date)}</span>` : ""}</div><h2>${esc(x.summary || "")}</h2><div class="bkrule"></div><div class="bkbody">${body}</div>${ft(i + 2)}</div></section>`;
   });
-  const rows = (C.costs || []).map((c) => `<tr><td>${esc(c[0])}</td><td>${C.yen(c[1])}</td></tr>`).join("");
-  h += `<section class="bksp"><div class="bkL bktx bkap"><div class="bklab">付録</div><h2>費用</h2><div class="bkrule"></div><div class="bkbody">${rows ? `<table>${rows}<tr class="t"><td>合計</td><td>${C.yen(C.total)}</td></tr></table>` : "<p>費用の記録はありません。</p>"}</div></div><div class="bkR bktx bkap"><div class="bklab">付録</div><h2>旅程</h2><div class="bkrule"></div><div class="bkbody"><ol>${days.map((x, i) => `<li><b>DAY ${i + 1}</b>${esc(x.summary || "")}</li>`).join("")}</ol></div>${ft(n - 1)}</div></section>`;
-  h += `<section class="bksp"><div class="bkL bktx bkend"><p>おわり</p><small>${esc(C.author || "")}${C.author ? "さんの旅" : ""}</small><button data-bk="again">はじめから読む</button></div><div class="bkR bktx bkend"><p>Tabistock</p><small>若者のための、旅のプラットフォーム</small><button data-bk="close">記事に戻る</button></div></section>`;
+  // 費用は円グラフ（ドーナツ）で見せる。大きい項目から時計回り
+  const cs = (C.costs || []).filter((c) => c[1] > 0), tot = C.total || cs.reduce((s, c) => s + c[1], 0), COL = C.cols || ["#1f6f5b"];
+  let acc = 0;
+  const arcs = cs.map((c, i) => {
+    const a0 = (acc / tot) * Math.PI * 2, a1 = ((acc += c[1]) / tot) * Math.PI * 2, R = 52, r = 37, big = a1 - a0 > Math.PI ? 1 : 0;
+    const p = (rad, ang) => `${(60 + rad * Math.sin(ang)).toFixed(2)} ${(60 - rad * Math.cos(ang)).toFixed(2)}`;
+    if (cs.length === 1) return `<circle cx="60" cy="60" r="44.5" fill="none" stroke="${COL[0]}" stroke-width="15"/>`;
+    return `<path d="M${p(R, a0)}A${R} ${R} 0 ${big} 1 ${p(R, a1)}L${p(r, a1)}A${r} ${r} 0 ${big} 0 ${p(r, a0)}Z" fill="${COL[i % COL.length]}" stroke="#fbf9f4" stroke-width="1"/>`;
+  }).join("");
+  const pie = cs.length ? `<div class="bkpie"><div class="bkpw"><svg viewBox="0 0 120 120" aria-hidden="true">${arcs}</svg><div class="bkpt"><small>合計</small><b>${C.yen(tot)}</b></div></div><ul>${cs.map((c, i) => `<li><i style="background:${COL[i % COL.length]}"></i><span>${esc(c[0])}</span><em>${Math.round((c[1] / tot) * 100)}%</em><b>${C.yen(c[1])}</b></li>`).join("")}</ul></div>` : "<p>費用の記録はありません。</p>";
+  h += `<section class="bksp"><div class="bkL bktx bkap"><h2>費用</h2><div class="bkrule"></div><div class="bkbody">${pie}</div></div><div class="bkR bktx bkap"><h2>旅程</h2><div class="bkrule"></div><div class="bkbody"><ol>${days.map((x, i) => `<li><b>DAY ${i + 1}</b>${esc(x.summary || "")}</li>`).join("")}</ol></div>${ft(n)}</div></section>`;
 
   const root = document.createElement("div");
   root.id = "book";
@@ -35,9 +43,12 @@ export function openBook(d, C) {
   root.querySelectorAll(".bkphs").forEach((p) => p.addEventListener("scroll", () => { const c = p.parentNode.querySelector(".bkcnt"); if (c) c.textContent = `${Math.round(p.scrollLeft / p.clientWidth) + 1} / ${p.children.length}`; }, { passive: true }));
   root.addEventListener("click", (e) => {
     const b = e.target.closest("[data-bk]");
-    if (b) { const a = b.dataset.bk; if (a === "close") close(); else if (a === "next") { go(1); flash(); } else if (a === "again") rd.scrollTo({ left: 0 }); return; }
+    if (b) { const a = b.dataset.bk; if (a === "close") close(); else if (a === "next") { go(1); flash(); } return; }
     const ps = e.target.closest(".bkphs");
-    if (ps && ps.children.length > 1) { const k = Math.round(ps.scrollLeft / ps.clientWidth) + 1; ps.scrollTo({ left: (k >= ps.children.length ? 0 : k) * ps.clientWidth, behavior: "smooth" }); return; }
+    if (ps && ps.children.length > 1) {   // 写真の右側タップで次、左側タップで前
+      const r = ps.getBoundingClientRect(), k = Math.round(ps.scrollLeft / ps.clientWidth) + (e.clientX > r.left + r.width / 2 ? 1 : -1);
+      if (k >= 0 && k < ps.children.length) ps.scrollTo({ left: k * ps.clientWidth, behavior: "smooth" });
+      return; }
     if (e.clientX / innerWidth > 0.88) go(1); else flash();
   });
   addEventListener("keydown", onKey); addEventListener("resize", onSize);
