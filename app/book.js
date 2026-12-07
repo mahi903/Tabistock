@@ -7,23 +7,14 @@ export function openBook(d, C) {
   let h = `<section class="bksp"><div class="bkL bkone">${hero ? `<img src="${esc(hero)}" alt="">` : ""}</div><div class="bkR bktx bkcv"><div class="bkey">${esc(C.place || "")}</div><h1>${esc(C.title)}</h1>${d.lead ? `<p class="bkld">${esc(d.lead)}</p>` : ""}<p class="bkby">${esc(C.author || "")}${C.period ? "<br>" + esc(C.period) : ""}・${days.length}日間</p></div></section>`;
   days.forEach((x, i) => {
     const ph = x.photoUrls || [], cap = (x.places || []).filter((p) => p && p.name).slice(0, 2).map((p) => p.name).join("・");
-    const left = ph.length
-      ? `<div class="bkphs">${ph.map((u) => `<img src="${esc(u)}" alt="" loading="lazy" decoding="async">`).join("")}</div>${cap ? `<div class="bkcap">${esc(cap)}</div>` : ""}${ph.length > 1 ? `<div class="bkcnt">1 / ${ph.length}</div>` : ""}`
-      : `<b>${i + 1}</b>`;
     const body = String(x.text || "").split("\n").filter((p) => p.trim()).map((p) => `<p>${esc(p)}</p>`).join("");
-    h += `<section class="bksp"><div class="bkL${ph.length ? "" : " bknop"}">${left}</div><div class="bkR bktx"><div class="bklab">DAY ${i + 1}${x.date ? `<span>${esc(x.date)}</span>` : ""}</div><h2>${esc(x.summary || "")}</h2><div class="bkrule"></div><div class="bkbody">${body}</div>${ft(i + 2)}</div></section>`;
+    const text = (cls) => `<div class="${cls} bktx"><div class="bklab">DAY ${i + 1}${x.date ? `<span>${esc(x.date)}</span>` : ""}</div><h2>${esc(x.summary || "")}</h2><div class="bkrule"></div><div class="bkbody">${body}</div>${ft(i + 2)}</div>`;
+    // 写真のない日は、見開き全体に文章だけを出す
+    if (!ph.length) { h += `<section class="bksp bkwide">${text("bkW")}</section>`; return; }
+    h += `<section class="bksp"><div class="bkL"><div class="bkphs">${ph.map((u) => `<img src="${esc(u)}" alt="" loading="lazy" decoding="async">`).join("")}</div>${cap ? `<div class="bkcap">${esc(cap)}</div>` : ""}${ph.length > 1 ? `<div class="bkcnt">1 / ${ph.length}</div>` : ""}</div>${text("bkR")}</section>`;
   });
-  // 費用は円グラフ（ドーナツ）で見せる。大きい項目から時計回り
-  const cs = (C.costs || []).filter((c) => c[1] > 0), tot = C.total || cs.reduce((s, c) => s + c[1], 0), COL = C.cols || ["#1f6f5b"];
-  let acc = 0;
-  const arcs = cs.map((c, i) => {
-    const a0 = (acc / tot) * Math.PI * 2, a1 = ((acc += c[1]) / tot) * Math.PI * 2, R = 52, r = 37, big = a1 - a0 > Math.PI ? 1 : 0;
-    const p = (rad, ang) => `${(60 + rad * Math.sin(ang)).toFixed(2)} ${(60 - rad * Math.cos(ang)).toFixed(2)}`;
-    if (cs.length === 1) return `<circle cx="60" cy="60" r="44.5" fill="none" stroke="${COL[0]}" stroke-width="15"/>`;
-    return `<path d="M${p(R, a0)}A${R} ${R} 0 ${big} 1 ${p(R, a1)}L${p(r, a1)}A${r} ${r} 0 ${big} 0 ${p(r, a0)}Z" fill="${COL[i % COL.length]}" stroke="#fbf9f4" stroke-width="1"/>`;
-  }).join("");
-  const pie = cs.length ? `<div class="bkpie"><div class="bkpw"><svg viewBox="0 0 120 120" aria-hidden="true">${arcs}</svg><div class="bkpt"><small>合計</small><b>${C.yen(tot)}</b></div></div><ul>${cs.map((c, i) => `<li><i style="background:${COL[i % COL.length]}"></i><span>${esc(c[0])}</span><em>${Math.round((c[1] / tot) * 100)}%</em><b>${C.yen(c[1])}</b></li>`).join("")}</ul></div>` : "<p>費用の記録はありません。</p>";
-  h += `<section class="bksp"><div class="bkL bktx bkap"><h2>費用</h2><div class="bkrule"></div><div class="bkbody">${pie}</div></div><div class="bkR bktx bkap"><h2>旅程</h2><div class="bkrule"></div><div class="bkbody"><ol>${days.map((x, i) => `<li><b>DAY ${i + 1}</b>${esc(x.summary || "")}</li>`).join("")}</ol></div>${ft(n)}</div></section>`;
+  // 最後は旅程の一覧（見開き全体）
+  h += `<section class="bksp bkwide"><div class="bkW bktx bkap"><h2>旅程</h2><div class="bkrule"></div><div class="bkbody"><ol>${days.map((x, i) => `<li><b>DAY ${i + 1}</b>${esc(x.summary || "")}</li>`).join("")}</ol></div>${ft(n)}</div></section>`;
 
   const root = document.createElement("div");
   root.id = "book";
