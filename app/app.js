@@ -1137,19 +1137,19 @@ function route() {
   if (idx >= 0) { while (STACK.length > idx + 1) popPage(); return; }
   pushPage(h);
 }
-// 本モード：いちばん上が（管理者の開いた）記事のときだけ横向きを許し、横になったら本を開く。縦に戻す・記事を閉じると本も閉じる
+// 本モード：いちばん上が（管理者の開いた）記事のときだけ横向きを許す。横にすると本が出て、縦に戻すと記事に戻る。記事を閉じると本も片づける
 let BOOK = null;   // 開いている本 { el, close }。読み込み中は { el }
-const bookMq = matchMedia("(orientation:landscape) and (max-height:520px)");
 function bookSync() {
-  const top = STACK[STACK.length - 1], arm = top && top.el._book && !$("bs").classList.contains("show") && !document.querySelector(".md-menu,.md-ov") ? top.el : null;
-  if (NTAB()) try { window.webkit.messageHandlers.tabbar.postMessage({ landscape: !!arm }); } catch (e) {}
-  if (BOOK && (BOOK.el !== arm || !bookMq.matches)) { const b = BOOK; BOOK = null; if (b.close) b.close(); }
-  if (!BOOK && arm && bookMq.matches) {
-    const b = (BOOK = { el: arm });
-    import("./book.js?v=202612071605").then((M) => { if (BOOK !== b) return; b.close = M.openBook(arm._book.d, arm._book.C); }).catch((e) => { console.error(e); if (BOOK === b) BOOK = null; });
+  const top = STACK[STACK.length - 1], art = top && top.el._book ? top.el : null;
+  const arm = !!art && !$("bs").classList.contains("show") && !document.querySelector(".md-menu,.md-ov");
+  if (NTAB()) try { window.webkit.messageHandlers.tabbar.postMessage({ landscape: arm }); } catch (e) {}
+  if (BOOK && BOOK.el !== art) { const b = BOOK; BOOK = null; if (b.close) b.close(); }
+  // 本は、記事を開いた時点で見えない状態で先に作っておく。横にしたときの出し入れはCSSがやる（回るのと同時に切り替わり、がたつかない）
+  if (!BOOK && art) {
+    const b = (BOOK = { el: art });
+    import("./book.js?v=202612072015").then((M) => { if (BOOK !== b) return; b.close = M.openBook(art._book.d, art._book.C); }).catch((e) => { console.error(e); if (BOOK === b) BOOK = null; });
   }
 }
-bookMq.addEventListener ? bookMq.addEventListener("change", bookSync) : bookMq.addListener(bookSync);
 new MutationObserver(bookSync).observe($("bs"), { attributes: true, attributeFilter: ["class"] });
 new MutationObserver(bookSync).observe(document.body, { childList: true });
 window.addEventListener("hashchange", route);

@@ -32,11 +32,11 @@ export function openBook(d, C) {
   const rd = root.querySelector(".bkrd");
   let cur = 0;
   const go = (dir) => rd.scrollBy({ left: dir * rd.clientWidth, behavior: "smooth" });
-  const onKey = (e) => { if (e.key === "ArrowRight") go(1); else if (e.key === "ArrowLeft") go(-1); else if (e.key === "Escape") close(); };
+  const onKey = (e) => { if (getComputedStyle(root).visibility !== "visible") return; if (e.key === "ArrowRight") go(1); else if (e.key === "ArrowLeft") go(-1); else if (e.key === "Escape") close(); };
   const onSize = () => { const k = cur; requestAnimationFrame(() => { rd.scrollLeft = k * rd.clientWidth; }); };
   function close() {
     removeEventListener("keydown", onKey); removeEventListener("resize", onSize);
-    root.classList.remove("on"); setTimeout(() => root.remove(), 420);
+    root.remove();
   }
   rd.addEventListener("scroll", () => { cur = Math.round(rd.scrollLeft / rd.clientWidth); }, { passive: true });
   root.querySelectorAll(".bkphs").forEach((p) => p.addEventListener("scroll", () => { const c = p.parentNode.querySelector(".bkcnt"); if (c) c.textContent = `${Math.round(p.scrollLeft / p.clientWidth) + 1} / ${p.children.length}`; }, { passive: true }));
@@ -49,6 +49,5 @@ export function openBook(d, C) {
     if (e.clientX / innerWidth > 0.88) go(1);
   });
   addEventListener("keydown", onKey); addEventListener("resize", onSize);
-  requestAnimationFrame(() => requestAnimationFrame(() => { root.classList.add("on"); }));
   return close;
 }
