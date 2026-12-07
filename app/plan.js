@@ -45,29 +45,46 @@ const pad = (n) => String(n).padStart(2, "0");
 const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const D = (s) => new Date(s + "T00:00:00");
 const today = () => iso(new Date());
-// 日にちの並び。日程が未定で日数だけ決めた計画は、日付の代わりに d1, d2, … を使う（あとで日付を入れたら、付け替える）
+// 日ごとの予定・リンク・写真・ピンは、日付ではなく「何日目か」（d1, d2, …）に付けて持つ。
+// 日付を変えても、書いた予定は DAY の番号のまま残り、日付だけが付け替わる。
 const isDn = (k) => /^d\d+$/.test(String(k));
+const isDate = (k) => /^\d{4}-\d{2}-\d{2}$/.test(String(k));
 const addDays = (s, n) => { const d = D(s); d.setDate(d.getDate() + n); return iso(d); };
+const diffDays = (a, b) => Math.round((D(a) - D(b)) / 864e5);
 // 日付ではなく、日数で日を数える計画か：「未定」にしてある、または「日付を入れる」を押したがまだ出発日を入れていない
-//（あとの方は、書いた予定が途中で見えなくならないように、出発日が入るまで DAY 1, 2, … のまま出しておく）
 const byCount = (p) => !!p.undated || (!p.from && Number(p.nDays) > 0);
-function dayList(p) {
-  if (byCount(p)) return Array.from({ length: Math.min(60, Math.max(0, Number(p.nDays) || 0)) }, (_, i) => "d" + (i + 1));
-  if (!p.from || !p.to) return [];
-  const a = D(p.from), b = D(p.to), o = [];
-  if (isNaN(a) || isNaN(b) || b < a) return [];
-  for (let d = new Date(a), i = 0; d <= b && i < 60; d.setDate(d.getDate() + 1), i++) o.push(iso(d));
-  return o;
+// 出発日〜帰国日の日数（未定・片方だけ・逆になっているときは 0）
+function rangeLen(p) {
+  if (p.undated || !p.from || !p.to) return 0;
+  const n = diffDays(p.to, p.from) + 1;
+  return isNaN(n) || n < 1 ? 0 : Math.min(60, n);
 }
-const fmtDay = (s) => { if (isDn(s)) return ""; const d = D(s); return `${d.getMonth() + 1}/${d.getDate()}（${WD[d.getDay()]}）`; };
-const nights = (p) => { if (byCount(p)) return ""; const n = dayList(p).length; return n ? (n > 1 ? `${n - 1}泊${n}日` : "日帰り") : ""; };
+// 何か書いてある、いちばんうしろの日
+function lastUsed(p) {
+  let m = 0; const hit = (k) => { if (isDn(k)) m = Math.max(m, Number(String(k).slice(1))); };
+  Object.entries(p.days || {}).forEach(([k, v]) => { if ((v || "").trim()) hit(k); });
+  for (const f of ["dlinks", "dphotos"]) Object.entries(p[f] || {}).forEach(([k, v]) => { if (v && v.length) hit(k); });
+  (p.pins || []).forEach((x) => hit(x.day));
+  return m;
+}
+// 日の並び：期間の日数ぶん。それより先まで予定が書いてあれば、消さずにその日まで出す（その日は、日付なしで出す）
+function dayList(p) {
+  const n = Math.min(60, Math.max(rangeLen(p), byCount(p) ? Number(p.nDays) || 0 : 0, lastUsed(p)));
+  return Array.from({ length: n }, (_, i) => "d" + (i + 1));
+}
+// その日の日付（期間の外にはみ出した日・未定のときは、空）
+const dateOf = (p, k) => { const i = Number(String(k).slice(1)) - 1; return i >= 0 && i < rangeLen(p) ? addDays(p.from, i) : ""; };
+// 予約・支払いが、その日のものか（予約は、本当の日付で持っている。未定のときだけ d1, d2, …）
+const onDay = (p, x, k) => !!x.date && (x.date === k || x.date === dateOf(p, k));
+const fmtDay = (s) => { if (!s || isDn(s)) return ""; const d = D(s); return `${d.getMonth() + 1}/${d.getDate()}（${WD[d.getDay()]}）`; };
+const nights = (p) => { const n = rangeLen(p); return n ? (n > 1 ? `${n - 1}泊${n}日` : "日帰り") : ""; };
 const titleOf = (p) => (p.place || "").trim() || (p.countries || []).map((v) => (cinfo(v) || {}).jp).filter(Boolean).join("・") || "行き先未定";
 // 期間から「旅行前・旅行中・旅行済み」を決める
 function status(p) {
-  const ds = dayList(p), t = today();
-  if (byCount(p) || !ds.length) return { k: "pre", l: "旅行前", s: "日程未定" };
-  if (t < p.from) return { k: "pre", l: "旅行前", s: `あと${Math.round((D(p.from) - D(t)) / 864e5)}日` };
-  if (t <= p.to) return { k: "mid", l: "旅行中", s: `DAY ${ds.indexOf(t) + 1}` };
+  const t = today();
+  if (!rangeLen(p)) return { k: "pre", l: "旅行前", s: "日程未定" };
+  if (t < p.from) return { k: "pre", l: "旅行前", s: `あと${diffDays(p.from, t)}日` };
+  if (t <= p.to) return { k: "mid", l: "旅行中", s: `DAY ${diffDays(t, p.from) + 1}` };
   return { k: "done", l: "旅行済み", s: "" };
 }
 
@@ -201,6 +218,7 @@ function loadLocal(uid) {
     filesOf(p).forEach((f) => { if (!f.url) f.path = fpath(p, f); });
     p.updatedAt = Date.now(); if (!DB.dirty.includes(p.id)) DB.dirty.push(p.id); fixed = true;
   });
+  Object.values(DB.plans).forEach((p) => { if (norm(p)) { if (!DB.dirty.includes(p.id)) DB.dirty.push(p.id); fixed = true; } });
   if (fixed) { try { localStorage.setItem(LS(uid), JSON.stringify(DB)); } catch (e) {} }
 }
 const saveLocal = () => { try { localStorage.setItem(LS(C.me), JSON.stringify(DB)); } catch (e) {} };
@@ -223,10 +241,11 @@ function softDraw() {
 // サーバーの中身を、この端末の計画に重ねる。この端末の見た目が変わったら true
 function applyServer(id, s) {
   const l = DB.plans[id], b = DB.base[id];
-  if (!l) { DB.plans[id] = { ...clone(s), id }; DB.base[id] = clone(s); return true; }
+  if (!l) { DB.plans[id] = { ...clone(s), id }; DB.base[id] = clone(s); if (norm(DB.plans[id]) && !DB.dirty.includes(id)) DB.dirty.push(id); return true; }
   if (b && eq(b, s)) return false;
   const m = merge3(b || s, clone(l), s), changed = !eq(l, m);
   adopt(l, m); DB.base[id] = clone(s);
+  if (norm(l)) { if (!DB.dirty.includes(id)) DB.dirty.push(id); return true; }
   if (eqPlan(m, s)) DB.dirty = DB.dirty.filter((x) => x !== id); else if (!DB.dirty.includes(id)) DB.dirty.push(id);
   return changed;
 }
@@ -237,28 +256,43 @@ function rekey(p, map) {
   (p.items || []).forEach((x) => { if (map[x.date]) x.date = map[x.date]; });   // 予定の DAY に並ぶ予約も、同じ日に付いたままにする
 }
 const UNDATED_DAYS = 5;   // 未定にしたとき、予定に最初から用意しておく日数（あとから足したり消したりできる）
-// i 番めの日を消す。うしろの日の予定は1つずつ前につめ、旅の長さを1日短くする（日付があるときは、帰国日が1日早まる）
+// i 番めの日を消す。うしろの日の予定は1つずつ前につめる。期間の中の日なら、帰国日も1日早める
 function dropDay(p, i) {
-  const ds = dayList(p), k = ds[i], map = {}; for (let j = i + 1; j < ds.length; j++) map[ds[j]] = ds[j - 1];
+  const ds = dayList(p), k = ds[i], inRange = i < rangeLen(p), map = {}; for (let j = i + 1; j < ds.length; j++) map[ds[j]] = ds[j - 1];
   for (const f of ["days", "dlinks", "dphotos"]) if (p[f]) delete p[f][k];
   p.pins = (p.pins || []).filter((x) => x.day !== k);
   rekey(p, map);
-  if (byCount(p)) p.nDays = Math.max(1, ds.length - 1); else p.to = addDays(p.to, -1);
+  if (byCount(p)) p.nDays = Math.max(1, ds.length - 1); else if (inRange && rangeLen(p) > 1) p.to = addDays(p.to, -1);
 }
-// 日程を「未定」にする／日付を入れる方に戻す
+// 日程を「未定」にする／日付を入れる方に戻す。予定は DAY の番号に付いているので、そのまま残る
 function setUndated(p, on) {
   if (on) {
-    const ds = dayList(p), map = {}; ds.forEach((d, i) => { map[d] = "d" + (i + 1); });
-    rekey(p, map); p.undated = true; p.nDays = ds.length || p.nDays || UNDATED_DAYS; p.from = ""; p.to = "";
-  } else p.undated = false;
+    const n = dayList(p).length, map = {}; for (let i = 0; i < rangeLen(p); i++) map[addDays(p.from, i)] = "d" + (i + 1);
+    (p.items || []).forEach((x) => { if (map[x.date]) x.date = map[x.date]; });   // 予定の DAY に並ぶ予約も、同じ日に付けたままにする
+    p.undated = true; p.nDays = n || UNDATED_DAYS; p.from = ""; p.to = "";
+  } else { p.nDays = dayList(p).length || p.nDays || null; p.undated = false; }
 }
-// 日付が入ったら、日数だけで書いていた予定（d1, d2, …）を、その日付に付け替える
+// 出発日が入ったら、帰国日が空なら日数から入れ、日数で付けていた予約を日付に戻す
 function settleDays(p) {
   if (p.undated || !p.from) return;
-  if (!p.to && p.nDays) p.to = addDays(p.from, p.nDays - 1);
-  const keys = new Set([...Object.keys(p.days || {}), ...Object.keys(p.dlinks || {}), ...Object.keys(p.dphotos || {}), ...(p.pins || []).map((x) => x.day), ...(p.items || []).map((x) => x.date)].filter(isDn));
-  if (keys.size) { const map = {}; keys.forEach((k) => { map[k] = addDays(p.from, Number(k.slice(1)) - 1); }); rekey(p, map); }
+  const n = Math.max(Number(p.nDays) || 0, lastUsed(p));
+  if (!p.to && n) p.to = addDays(p.from, n - 1);
+  (p.items || []).forEach((x) => { if (isDn(x.date)) x.date = addDays(p.from, Number(x.date.slice(1)) - 1); });
   if (p.to) p.nDays = null;
+}
+// 前の版は、予定を日付に付けて持っていた。「何日目か」に付け直す。直したら true
+function norm(p) {
+  const stray = new Set();
+  for (const f of ["days", "dlinks", "dphotos"]) Object.keys(p[f] || {}).forEach((k) => { if (isDate(k)) stray.add(k); });
+  (p.pins || []).forEach((x) => { if (isDate(x.day)) stray.add(x.day); });
+  if (!stray.size) return false;
+  const map = {}, used = new Set([...Object.keys(p.days || {}), ...Object.keys(p.dlinks || {}), ...Object.keys(p.dphotos || {})].filter(isDn)), rest = [];
+  [...stray].sort().forEach((k) => { const i = p.from ? diffDays(k, p.from) : -1; if (i >= 0 && i < 60 && !used.has("d" + (i + 1))) { map[k] = "d" + (i + 1); used.add(map[k]); } else rest.push(k); });
+  let nx = Math.max(rangeLen(p), ...[...used].map((k) => Number(k.slice(1))), 0);
+  rest.forEach((k) => { map[k] = "d" + (++nx); });   // 期間の外の日付に付いていた分は、うしろに並べて残す
+  const items = (p.items || []).map((x) => x.date);
+  rekey(p, map); (p.items || []).forEach((x, i) => { x.date = items[i]; });   // 予約の日付は、そのまま
+  return true;
 }
 // 作っただけで、まだ何も入れていない計画
 const isBlank = (p) => !DB.base[p.id] && !(p.countries || []).length && !p.place && !p.from && !p.to && !p.undated && p.budget == null && (p.members || []).length <= 1
@@ -285,7 +319,7 @@ async function syncOne(id) {
       const snap = await tx.get(pdoc(id)), s = snap.exists() ? snap.data() : null;
       sent = clone(DB.plans[id] || p); gone = !s;
       if (gone) return;
-      out = merge3(DB.base[id], sent, s);
+      out = merge3(DB.base[id], sent, s); norm(out);
       out.id = id; out.updatedAt = Date.now();
       tx.set(pdoc(id), out);
     });
@@ -463,7 +497,7 @@ function prefillOf(p) {
     places: dayList(p).map((d) => (p.pins || []).filter((x) => x.kind !== "stay" && x.day === d).map((x) => ({ name: x.name, lat: x.lat, lng: x.lng, cc: x.cc || "" }))) };
 }
 function dayMemos(p) {
-  return dayList(p).map((d) => [((p.days || {})[d] || "").trim(), ...p.items.filter((i) => i.date === d && i.type !== "doc").map((i) => `・${typeL(i.type)} ${i.name}`)].filter(Boolean).join("\n"));
+  return dayList(p).map((d) => [((p.days || {})[d] || "").trim(), ...p.items.filter((i) => onDay(p, i, d) && i.type !== "doc").map((i) => `・${typeL(i.type)} ${i.name}`)].filter(Boolean).join("\n"));
 }
 function startPost(p) {
   try { sessionStorage.setItem("tbs-plan-prefill", JSON.stringify(prefillOf(p))); } catch (e) {}
@@ -609,7 +643,7 @@ function tKihon(p) {
     <div class="pf"><label class="qlb">期間</label>${p.undated
       ? '<p class="plndt">未定</p>'
       : `<div class="pdt"><input type="date" data-k="from" value="${esc(p.from || "")}"><span>〜</span><input type="date" data-k="to" value="${esc(p.to || "")}"></div>`}
-      ${!p.undated && p.from && p.to && !dayList(p).length ? '<p class="qhint">帰国日が出発日より前になっています</p>' : ""}
+      ${!p.undated && p.from && p.to && !rangeLen(p) ? '<p class="qhint">帰国日が出発日より前になっています</p>' : ""}
       <button class="pldl plud" data-a="undated">${p.undated ? "日付を入れる" : "未定にする"}</button></div>
     <div class="pf"><label class="qlb">予算の目安<span class="po">1人あたり・円</span></label><input class="pfi" type="number" inputmode="numeric" min="0" step="1000" data-k="budget" value="${p.budget == null ? "" : esc(p.budget)}" placeholder="例：50000"></div>
   </div>
@@ -664,8 +698,8 @@ function tMemo(p) {
 function tYotei(p) {
   const ds = dayList(p), t = today();
   if (!ds.length) return '<p class="fol-empty">「基本」で出発日と帰国日を入れると、日ごとの欄が出ます。<br>日程がまだ決まっていないときは、期間を「未定」にすると、日付なしで書けます。</p>';
-  return `<div class="plsec">${ds.map((d, i) => `<div class="pday pld"><div class="pdh"><b class="num">DAY ${i + 1}</b><small>${fmtDay(d)}${d === t ? " ・ 今日" : ""}</small>${ds.length > 1 ? `<button class="pldx" data-a="delday" data-v="${i}" aria-label="DAY ${i + 1}を消す">✕</button>` : ""}</div>
-    ${p.items.filter((x) => x.date === d).map((x) => `<button class="pldi" data-item="${esc(x.id)}">${esc(typeL(x.type))} ・ ${esc(x.name)}</button>`).join("")}
+  return `<div class="plsec">${ds.map((d, i) => `<div class="pday pld"><div class="pdh"><b class="num">DAY ${i + 1}</b><small>${fmtDay(dateOf(p, d))}${dateOf(p, d) === t ? " ・ 今日" : ""}</small>${ds.length > 1 ? `<button class="pldx" data-a="delday" data-v="${i}" aria-label="DAY ${i + 1}を消す">✕</button>` : ""}</div>
+    ${p.items.filter((x) => onDay(p, x, d)).map((x) => `<button class="pldi" data-item="${esc(x.id)}">${esc(typeL(x.type))} ・ ${esc(x.name)}</button>`).join("")}
     <textarea class="pfi" rows="1" data-day="${d}" placeholder="${i === 0 ? "行きたい場所、やりたいことなど" : ""}">${esc((p.days || {})[d] || "")}</textarea>
     ${((p.dlinks || {})[d] || []).map((l) => `<div class="plnl"><a href="${esc(l.url)}" target="_blank" rel="noopener"><span>${esc(l.name || linkLabel(l.url))}</span><svg class="plar" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a><button data-dlink="${d}" data-v="${esc(l.id)}" aria-label="リンクを直す">⋯</button></div>`).join("")}
     ${((p.dphotos || {})[d] || []).length ? `<div class="pldp">${p.dphotos[d].map((f) => `<button data-dphoto="${d}" data-v="${esc(f.id)}" aria-label="${esc(f.name)}"><img data-fid="${esc(f.id)}" alt=""></button>`).join("")}</div>` : ""}
@@ -683,7 +717,7 @@ const PIN_DAY = "#1f6f5b", PIN_STAY = "#e2683b";   // 宿だけオレンジ（�
 const pinGroup = (x, ds) => (x.kind === "stay" ? "stay" : ds.includes(x.day) ? x.day : "");
 function tMap(p) {
   const ds = dayList(p), pins = p.pins || [], off = !navigator.onLine;
-  const groups = [...ds.map((d, i) => ({ k: d, l: `DAY ${i + 1}`, s: fmtDay(d) })), { k: "stay", l: "宿", s: "" }, { k: "", l: "そのほか", s: "" }]
+  const groups = [...ds.map((d, i) => ({ k: d, l: `DAY ${i + 1}`, s: fmtDay(dateOf(p, d)) })), { k: "stay", l: "宿", s: "" }, { k: "", l: "そのほか", s: "" }]
     .map((g) => ({ ...g, list: pins.filter((x) => pinGroup(x, ds) === g.k) })).filter((g) => g.list.length);
   if (PIN_F && !groups.some((g) => g.k === PIN_F)) PIN_F = "";
   return `${off ? '<p class="plwarn">圏外のため、地図は出せません。場所の一覧だけ出しています。</p>' : '<div class="plmap" id="plMap"></div>'}
@@ -754,7 +788,7 @@ const setPinMsg = (t) => { PIN_MSG = t; const m = root && root.querySelector("#p
 async function findPins() {
   if (PIN_BUSY || !P) return;
   const p = P, ds = dayList(p);
-  const jobs = ds.map((d) => ({ day: d, kind: "day", text: [((p.days || {})[d] || "").trim(), ...p.items.filter((i) => i.date === d && !["doc", "flight", "stay"].includes(i.type)).map((i) => i.name)].filter(Boolean).join("\n") })).filter((j) => j.text);
+  const jobs = ds.map((d) => ({ day: d, kind: "day", text: [((p.days || {})[d] || "").trim(), ...p.items.filter((i) => onDay(p, i, d) && !["doc", "flight", "stay"].includes(i.type)).map((i) => i.name)].filter(Boolean).join("\n") })).filter((j) => j.text);
   const stays = p.items.filter((i) => i.type === "stay" && i.name).map((i) => i.name);
   if (stays.length) jobs.push({ day: "", kind: "stay", text: "泊まる場所：\n" + stays.join("\n") });
   if (!jobs.length) { setPinMsg("「予定」のメモか、宿の予約を先に入れてください。"); return; }
@@ -889,11 +923,12 @@ function onClick(e) {
   }
   else if (k === "delnote") { const n = (P.notes || []).find((x) => x.id === a.dataset.v); if (n && (n.text || "").trim() && !confirm("このメモを消しますか？")) return; P.notes = (P.notes || []).filter((x) => x.id !== a.dataset.v); touch(P); draw(); }
   else if (k === "undated") { setUndated(P, !P.undated); touch(P); draw(); }
-  else if (k === "addday") { const n = dayList(P).length; if (!n || n >= 60) return; if (byCount(P)) P.nDays = n + 1; else P.to = addDays(P.to, 1); touch(P); draw(); }
+  else if (k === "addday") { const n = dayList(P).length; if (!n || n >= 60) return; if (byCount(P)) P.nDays = n + 1; else if (rangeLen(P)) P.to = addDays(P.to, 1); else return; touch(P); draw(); }
   else if (k === "delday") {
     const i = Number(a.dataset.v), d = dayList(P)[i], ph = ((P.dphotos || {})[d] || []); if (!d) return;
     const has = ((P.days || {})[d] || "").trim() || ((P.dlinks || {})[d] || []).length || ph.length;
-    if ((has || !byCount(P)) && !confirm(`DAY ${i + 1} を消しますか？${has ? "\n書いた予定・リンク・写真も消えます。" : ""}${byCount(P) ? "" : "\nうしろの日の予定は1日ずつ前につまり、帰国日が1日早まります。"}`)) return;
+    const cut = !byCount(P) && i < rangeLen(P) && rangeLen(P) > 1;   // 期間の中の日を消すと、帰国日が1日早まる
+    if ((has || cut) && !confirm(`DAY ${i + 1} を消しますか？${has ? "\n書いた予定・リンク・写真も消えます。" : ""}${cut ? "\nうしろの日の予定は1日ずつ前につまり、帰国日が1日早まります。" : ""}`)) return;
     ph.forEach((f) => { cacheDel(f.id); if (f.url) deleteObject(ref(storage, f.path)).catch(() => {}); });
     dropDay(P, i); touch(P); draw();
   }
