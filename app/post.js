@@ -268,7 +268,7 @@ async function openPost(el, arg, ctx) {
     collab.me = ctx.me;
     loadCollabFrom(a, { isAdmin: S.isAdmin });
     // 旅の計画から書き始めた記事なら、計画のときのメモをDAYカードにまた出す
-    if (S.kind === "trip") { try { const M = await import("./plan.js?v=202612071135"); const pm = M.memosFor(ctx.me, editId); if (pm) { F.planId = pm.planId; F.days.forEach((d, i) => { if (pm.days[i]) d.memo = pm.days[i]; }); } } catch (e) {} }
+    if (S.kind === "trip") { try { const M = await import("./plan.js?v=202612071200"); const pm = M.memosFor(ctx.me, editId); if (pm) { F.planId = pm.planId; F.days.forEach((d, i) => { if (pm.days[i]) d.memo = pm.days[i]; }); } } catch (e) {} }
   } else {
     collab.me = ctx.me; collab.ownerId = ctx.me;
     // 旅の計画の「投稿する」から来たとき：国・期間・費用（自分の分）を入れ、DAYカードに計画のメモを出す
@@ -325,6 +325,7 @@ function shell() {
   root.querySelector("[data-back]").addEventListener("click", () => { if (S.dirty) { autosave(); if (!S.paused) C.toast("入力内容はこの端末に残しました"); } }, true);
   root.addEventListener("input", onInput);
   root.addEventListener("change", onChange);
+  linkDates(root);
   root.addEventListener("click", onClick);
   drawStep();
 }
@@ -474,6 +475,21 @@ function dayHtml(d, i) {
 // ---------- 入力 ----------
 // 1行の入力欄を、書いた長さに合わせてのばす
 function fitAuto(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
+// 「帰り」の日付の欄：空のまま開いたときは、「行き」の日付の年・月から始まるようにする（毎回、今月から探さなくてよいように）。
+// 開く直前に「行き」の日付を仮に入れておき、選ばずに閉じたら空に戻す
+function linkDates(box) {
+  const first = (t) => {
+    if (!t || t.tagName !== "INPUT" || t.type !== "date" || t.value) return null;
+    const w = t.closest(".pdt"), ins = w ? w.querySelectorAll('input[type="date"]') : [];
+    return ins.length === 2 && ins[1] === t && ins[0].value ? ins[0] : null;
+  };
+  const open = (e) => { const t = e.target, a = first(t); if (a) { t.value = a.value; t.dataset.pre = a.value; } };
+  box.addEventListener("pointerdown", open, true);
+  box.addEventListener("focusin", open, true);
+  box.addEventListener("input", (e) => { if (e.target.dataset) delete e.target.dataset.pre; }, true);
+  box.addEventListener("focusout", (e) => { const t = e.target; if (t.dataset && t.dataset.pre !== undefined) { if (t.value === t.dataset.pre) t.value = ""; delete t.dataset.pre; } }, true);
+}
+
 function onInput(e) {
   if (e.target.classList && e.target.classList.contains("pfauto")) fitAuto(e.target);   // 書いた分だけ縦にのびる
   const t = e.target;
@@ -943,7 +959,7 @@ async function submit(mode) {
     ov.remove(); S.saving = false;
     C.haptic();
     C.onSaved(r.id);
-    if (F.planId && S.kind === "trip") import("./plan.js?v=202612071135").then((M) => M.linkArticle(S.uid, F.planId, r.id)).catch(() => {});
+    if (F.planId && S.kind === "trip") import("./plan.js?v=202612071200").then((M) => M.linkArticle(S.uid, F.planId, r.id)).catch(() => {});
     { const tb = root.querySelector(".bar2 b"); if (tb) tb.textContent = r.status === "draft" ? "下書きを編集" : "投稿を編集"; }
     if (mode === "draft") { C.toast("下書きを保存しました"); drawStep(); return; }
     // 旅程の投稿画面から開いたトランジットは、保存したら旅程の画面に戻り、その旅程に紐付け済みにする

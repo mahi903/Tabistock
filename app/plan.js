@@ -317,7 +317,7 @@ function watch(id) {
 async function myProfile() {
   let n = C.name, ph = C.photo || "";
   try { const x = await getDoc(doc(db, "publicProfiles", C.me)); if (x.exists()) { n = x.data().nickname || n; ph = x.data().photoURL || ph; } } catch (e) {}
-  return { n, ph };
+  return { n: n === "自分" ? "旅人" : n, ph };   // 名前が取れなかったときに、ほかの人の画面で「自分」と出ないように
 }
 // 自分が招待されている計画（まだ参加していないもの）
 let INVITES = [];
@@ -496,6 +496,20 @@ export async function renderPlanList(box, ctx) {
 }
 
 // ---------- 計画のページ ----------
+// 「帰り」の日付の欄：空のまま開いたときは、「行き」の日付の年・月から始まるようにする（毎回、今月から探さなくてよいように）。
+// 開く直前に「行き」の日付を仮に入れておき、選ばずに閉じたら空に戻す
+function linkDates(box) {
+  const first = (t) => {
+    if (!t || t.tagName !== "INPUT" || t.type !== "date" || t.value) return null;
+    const w = t.closest(".pdt"), ins = w ? w.querySelectorAll('input[type="date"]') : [];
+    return ins.length === 2 && ins[1] === t && ins[0].value ? ins[0] : null;
+  };
+  const open = (e) => { const t = e.target, a = first(t); if (a) { t.value = a.value; t.dataset.pre = a.value; } };
+  box.addEventListener("pointerdown", open, true);
+  box.addEventListener("focusin", open, true);
+  box.addEventListener("input", (e) => { if (e.target.dataset) delete e.target.dataset.pre; }, true);
+  box.addEventListener("focusout", (e) => { const t = e.target; if (t.dataset && t.dataset.pre !== undefined) { if (t.value === t.dataset.pre) t.value = ""; delete t.dataset.pre; } }, true);
+}
 export async function pagePlan(el, id, ctx) {
   C = ctx; root = el; loadLocal(ctx.me);
   if (!ctx.me) { el.innerHTML = C.bar("旅の計画") + '<div class="ps under2"><p class="fol-empty"><a href="#x-login">ログイン</a>すると使えます。</p></div>'; return; }
@@ -516,6 +530,7 @@ export async function pagePlan(el, id, ctx) {
   el.addEventListener("click", onClick);
   el.addEventListener("change", onChange);
   el.addEventListener("input", onInput);
+  linkDates(el);
   el.addEventListener("focusout", () => setTimeout(() => { if (NEED_DRAW) softDraw(); }, 200));
   const unwatch = watch(id);
   RATE_OPEN = false;   // 為替レートは、開いたときは閉じておく
@@ -928,11 +943,12 @@ function inviteSheet() {
 }
 // 招待された計画に参加する：名前だけで入っている同行者のうち、どれが自分かを選ぶ（割り勘の記録をそのまま引きつぐ）
 function joinSheet(inv, done) {
-  const free = (inv.members || []).filter((m, i) => i > 0 && !m.uid);
+  const free = (inv.members || []).filter((m) => !m.uid);
+  if (!free.length) { done(null); return; }   // 名前が先に入っていなければ、選ぶものが無いので、そのまま参加する
   C.sheet(`<div class="shs mmenu"><h3 style="font-size:15px">あなたはどれですか？</h3>
-    <p class="qhint" style="margin:0 0 6px">「${esc(titleOf(inv))}」に、名前で入っている人です。選ぶと、その人の支払いの記録をそのまま引きつぎます。</p>
+    <p class="qhint" style="margin:0 0 6px">既に登録されている名前の中から、該当するものを選択してください。支払記録が引き継がれます。</p>
     ${free.map((m) => `<button class="srow" data-j="${esc(m.id)}">${esc(m.name)}</button>`).join("")}
-    <button class="srow" data-j="">${free.length ? "どれでもない（新しく入る）" : "参加する"}</button></div>`, (bs) => {
+    <button class="srow" data-j="">どれでもない（新しく入る）</button></div>`, (bs) => {
     bs.querySelectorAll("[data-j]").forEach((b) => (b.onclick = () => { C.closeSheet(); done(b.dataset.j || null); }));
   });
 }
