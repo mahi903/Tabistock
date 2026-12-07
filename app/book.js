@@ -1,7 +1,7 @@
 // 本モード（試作・管理者だけ）：旅程を「本の見開き」で読む。記事を開いたままスマホを横にすると出て、縦に戻すと閉じる（app.js の bookSync）。
 // 1つのDAYが1ページ。横画面は左に写真・右に文章、縦画面は上に写真・下に文章。横スワイプでめくる。
 export function openBook(d, C) {
-  const esc = C.esc, days = d.days || [], n = days.length + 2;
+  const esc = C.esc, days = d.days || [], n = days.length + 1;
   const hero = (d.heroUrls && d.heroUrls[0]) || C.thumb || "";
   const ft = (k) => `<div class="bkft"><span>${esc(C.title)}</span><span>${k} / ${n}</span></div>`;
   let h = `<section class="bksp"><div class="bkL bkone">${hero ? `<img src="${esc(hero)}" alt="">` : ""}</div><div class="bkR bktx bkcv"><div class="bkey">${esc(C.place || "")}</div><h1>${esc(C.title)}</h1>${d.lead ? `<p class="bkld">${esc(d.lead)}</p>` : ""}<p class="bkby">${esc(C.author || "")}${C.period ? "<br>" + esc(C.period) : ""}・${days.length}日間</p></div></section>`;
@@ -13,9 +13,6 @@ export function openBook(d, C) {
     if (!ph.length) { h += `<section class="bksp bkwide">${text("bkW")}</section>`; return; }
     h += `<section class="bksp"><div class="bkL"><div class="bkphs">${ph.map((u) => `<img src="${esc(u)}" alt="" loading="lazy" decoding="async">`).join("")}</div>${cap ? `<div class="bkcap">${esc(cap)}</div>` : ""}${ph.length > 1 ? `<div class="bkcnt">1 / ${ph.length}</div>` : ""}</div>${text("bkR")}</section>`;
   });
-  // 最後は旅程の一覧（見開き全体）
-  h += `<section class="bksp bkwide"><div class="bkW bktx bkap"><h2>旅程</h2><div class="bkrule"></div><div class="bkbody"><ol>${days.map((x, i) => `<li><b>DAY ${i + 1}</b>${esc(x.summary || "")}</li>`).join("")}</ol></div>${ft(n)}</div></section>`;
-
   const root = document.createElement("div");
   root.id = "book";
   root.innerHTML = `<main class="bkrd">${h}</main>`;

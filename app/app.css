@@ -2067,7 +2067,6 @@ button.pliv small{color:var(--green);font-weight:700}
 @media (orientation:portrait){#book .bksp{grid-template-columns:1fr;grid-template-rows:42% minmax(0,1fr)}#book .bkR::before{display:none}}
 #book .bksp.bkwide{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr)}
 @media (orientation:landscape){#book .bkW.bktx{padding-left:calc(40px + env(safe-area-inset-left));padding-right:calc(40px + env(safe-area-inset-right))}
-#book .bkap ol{column-count:2;column-gap:36px}#book .bkap ol li{break-inside:avoid}}
 #book .bkphs{height:100%;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
 #book .bkphs img{display:block;flex:0 0 100%;width:100%;height:100%;object-fit:cover;scroll-snap-align:start;scroll-snap-stop:always}
 #book .bkone img{display:block;width:100%;height:100%;object-fit:cover}
@@ -2092,7 +2091,3 @@ button.pliv small{color:var(--green);font-weight:700}
 #book .bkcv h1{font-family:'Shippori Mincho','Noto Serif JP','Hiragino Mincho ProN',serif;font-size:20px;line-height:1.45;margin:10px 0 12px}
 #book .bkld{font-family:'Shippori Mincho','Noto Serif JP','Hiragino Mincho ProN',serif;font-size:13px;line-height:1.9}
 #book .bkby{margin-top:18px;font-size:11.5px;color:#8a8f98;line-height:1.8}
-#book .bkap ol{list-style:none;font-family:'Noto Sans JP',sans-serif;font-size:12.5px;line-height:1.7}
-#book .bkap ol li{display:flex;gap:10px;padding:5px 0;border-bottom:1px solid #d3ccbd}#book .bkap ol li b{flex:none;width:48px;color:var(--green);font-size:11px;padding-top:2px}
-#book .bkap .bkbody p{text-indent:0}
-#book .bkap .bkbody{padding-top:14px}
