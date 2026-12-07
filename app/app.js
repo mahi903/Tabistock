@@ -1137,6 +1137,21 @@ function route() {
   if (idx >= 0) { while (STACK.length > idx + 1) popPage(); return; }
   pushPage(h);
 }
+// 本モード：いちばん上が（管理者の開いた）記事のときだけ横向きを許し、横になったら本を開く。縦に戻す・記事を閉じると本も閉じる
+let BOOK = null;   // 開いている本 { el, close }。読み込み中は { el }
+const bookMq = matchMedia("(orientation:landscape) and (max-height:520px)");
+function bookSync() {
+  const top = STACK[STACK.length - 1], arm = top && top.el._book && !$("bs").classList.contains("show") && !document.querySelector(".md-menu,.md-ov") ? top.el : null;
+  if (NTAB()) try { window.webkit.messageHandlers.tabbar.postMessage({ landscape: !!arm }); } catch (e) {}
+  if (BOOK && (BOOK.el !== arm || !bookMq.matches)) { const b = BOOK; BOOK = null; if (b.close) b.close(); }
+  if (!BOOK && arm && bookMq.matches) {
+    const b = (BOOK = { el: arm });
+    import("./book.js?v=202612071605").then((M) => { if (BOOK !== b) return; b.close = M.openBook(arm._book.d, arm._book.C); }).catch((e) => { console.error(e); if (BOOK === b) BOOK = null; });
+  }
+}
+bookMq.addEventListener ? bookMq.addEventListener("change", bookSync) : bookMq.addListener(bookSync);
+new MutationObserver(bookSync).observe($("bs"), { attributes: true, attributeFilter: ["class"] });
+new MutationObserver(bookSync).observe(document.body, { childList: true });
 window.addEventListener("hashchange", route);
 function pushPage(h) {
   const el = document.createElement("section");
@@ -1146,7 +1161,7 @@ function pushPage(h) {
   // パスポートは緑の円が広がって開く。下タブは、円におおわれてから隠す（先に消えると不自然なので）
   const viaCircle = h === "#pass" && STACK.length === 1;
   if (viaCircle) ppTabHold = 1; else $("tab").classList.add("hide");
-  $("aiCmp").hidden = true; syncNativeTab();
+  $("aiCmp").hidden = true; syncNativeTab(); bookSync();
   swipeBack(el);
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("open")));
   const m = h.match(/^#(a|ge|g|c|u|dm|w|fare|pass|f|x|n|p|t)-?(.*)$/);
@@ -1225,7 +1240,7 @@ function popPage() {
   } else { top.el.classList.remove("open"); setTimeout(() => top.el.remove(), 380); showTab(); }
   // 旅ひろばの投稿から戻ったら、一覧を描き直す（回答した・いいねした・解決済みにした数をすぐ反映）
   if (!STACK.length && curTab === "sodan" && SDM) SDM.renderSodan();
-  syncNativeTab();
+  syncNativeTab(); bookSync();
 }
 const back = () => (history.length > 1 ? history.back() : (location.hash = ""));
 function swipeBack(el) {
@@ -1310,7 +1325,7 @@ async function pageArticle(el, id, opt = {}) {
         ${d.flightWhen ? `<div class="r2"><small>予約時期</small><div>${esc(d.flightWhen)}</div></div>` : ""}${d.flightSite ? `<div class="r2"><small>予約サイト</small><div>${esc(d.flightSite)}</div></div>` : ""}</div>` : ""}
       ${services.length ? `<div class="dh"><h2>利用サービス</h2></div><div class="rows2">${services.map((x) => `<div class="r2"><small>${esc(x.label || "")}</small><div>${(x.items || []).map(esc).join("<br>")}</div></div>`).join("")}</div>` : ""}
       ${hasRoute ? `<div class="dh"><h2>ルートマップ</h2></div><div class="rtabs" id="rtabs"></div><div id="rmap"></div>` : ""}
-      ${days.length ? `<div class="dh"><h2>旅の記録</h2><button class="bkopen" id="bkOpen" hidden>本で読む</button><small style="color:var(--muted);font-size:12px">${days.length}日間</small></div>
+      ${days.length ? `<div class="dh"><h2>旅の記録</h2><small style="color:var(--muted);font-size:12px">${days.length}日間</small></div>
       ${(() => { const emp = days.map((x) => !(x.photoUrls || []).length); return `<div class="days${emp.every(Boolean) ? " alln" : emp[0] ? " f0" : ""}">${days.map((x, i) => {
         const ph = x.photoUrls || [];
         const has = String(x.text || "").trim() || ph.length;
@@ -1347,8 +1362,8 @@ async function pageArticle(el, id, opt = {}) {
   { const rest = () => gal.querySelectorAll("[data-bg]").forEach((x) => { x.style.backgroundImage = `url('${x.dataset.bg}')`; x.removeAttribute("data-bg"); });
     const im = new Image(); im.onload = im.onerror = () => setTimeout(rest, 150); im.src = imgs[0] || ""; if (!imgs[0]) rest(); gal.addEventListener("scroll", rest, { once: true, passive: true }); }
   el.querySelectorAll("[data-day]").forEach((b) => (b.onclick = () => { b.parentNode.classList.toggle("open"); haptic(); }));
-  { const bb = el.querySelector("#bkOpen");   // 本モード（試作）：管理者だけに出す
-    if (bb && me) isAdminMe().then((ok) => { if (!ok) return; bb.hidden = false; bb.onclick = () => { haptic(); import("./book.js?v=202612071550").then((M) => M.openBook(d, { esc, yen, title: titleOf(d), place: placeJp(d), author: authors.map((u) => (PROF[u] || {}).nickname || (u === d.authorId ? authorName(d) : "旅人")).join("・"), period: fmtPeriod(d.dateStart, d.dateEnd), thumb: thumbOf(d), costs: crow, total, cols: COL })).catch((e) => { console.error(e); toast("開けませんでした"); }); }; }).catch(() => {}); }
+  // 本モード（試作・管理者だけ）：この記事を開いている間だけ、スマホを横にすると「本」になる
+  if (!opt.preview && me && d.type !== "transit" && days.length) isAdminMe().then((ok) => { if (!ok) return; el._book = { d, C: { esc, yen, title: titleOf(d), place: placeJp(d), author: authors.map((u) => (PROF[u] || {}).nickname || (u === d.authorId ? authorName(d) : "旅人")).join("・"), period: fmtPeriod(d.dateStart, d.dateEnd), thumb: thumbOf(d), costs: crow, total, cols: COL } }; bookSync(); }).catch(() => {});
   attachTripReal(d.id, el);   // この記事に「本物の地形の立体地図」が付いていれば、そのDAYの下に出す（real-trips.js）
   el.querySelectorAll("[data-pl]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); goPlace(el, b.dataset.pl); }));
   el.querySelectorAll("[data-dv]").forEach((im) => (im.onclick = () => openViewer(days[+im.dataset.dv].photoUrls, +im.dataset.k)));

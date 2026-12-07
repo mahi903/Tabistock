@@ -1,4 +1,4 @@
-// 本モード（試作・管理者だけ）：旅程を「本の見開き」で読む。
+// 本モード（試作・管理者だけ）：旅程を「本の見開き」で読む。記事を開いたままスマホを横にすると出て、縦に戻すと閉じる（app.js の bookSync）。
 // 1つのDAYが1ページ。横画面は左に写真・右に文章、縦画面は上に写真・下に文章。横スワイプでめくる。
 export function openBook(d, C) {
   const esc = C.esc, days = d.days || [], n = days.length + 2;
@@ -27,31 +27,28 @@ export function openBook(d, C) {
 
   const root = document.createElement("div");
   root.id = "book";
-  root.innerHTML = `<main class="bkrd">${h}</main><div class="bkbar"><button data-bk="close">✕ 閉じる</button><button data-bk="next">次へ →</button></div>`;
+  root.innerHTML = `<main class="bkrd">${h}</main>`;
   document.body.appendChild(root);
-  const rd = root.querySelector(".bkrd"), bar = root.querySelector(".bkbar");
-  let cur = 0, ht = 0;
-  const flash = () => { bar.classList.add("on"); clearTimeout(ht); ht = setTimeout(() => bar.classList.remove("on"), 2200); };
+  const rd = root.querySelector(".bkrd");
+  let cur = 0;
   const go = (dir) => rd.scrollBy({ left: dir * rd.clientWidth, behavior: "smooth" });
   const onKey = (e) => { if (e.key === "ArrowRight") go(1); else if (e.key === "ArrowLeft") go(-1); else if (e.key === "Escape") close(); };
   const onSize = () => { const k = cur; requestAnimationFrame(() => { rd.scrollLeft = k * rd.clientWidth; }); };
   function close() {
-    clearTimeout(ht); removeEventListener("keydown", onKey); removeEventListener("resize", onSize);
+    removeEventListener("keydown", onKey); removeEventListener("resize", onSize);
     root.classList.remove("on"); setTimeout(() => root.remove(), 420);
   }
   rd.addEventListener("scroll", () => { cur = Math.round(rd.scrollLeft / rd.clientWidth); }, { passive: true });
   root.querySelectorAll(".bkphs").forEach((p) => p.addEventListener("scroll", () => { const c = p.parentNode.querySelector(".bkcnt"); if (c) c.textContent = `${Math.round(p.scrollLeft / p.clientWidth) + 1} / ${p.children.length}`; }, { passive: true }));
   root.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-bk]");
-    if (b) { const a = b.dataset.bk; if (a === "close") close(); else if (a === "next") { go(1); flash(); } return; }
     const ps = e.target.closest(".bkphs");
     if (ps && ps.children.length > 1) {   // 写真の右側タップで次、左側タップで前
       const r = ps.getBoundingClientRect(), k = Math.round(ps.scrollLeft / ps.clientWidth) + (e.clientX > r.left + r.width / 2 ? 1 : -1);
       if (k >= 0 && k < ps.children.length) ps.scrollTo({ left: k * ps.clientWidth, behavior: "smooth" });
       return; }
-    if (e.clientX / innerWidth > 0.88) go(1); else flash();
+    if (e.clientX / innerWidth > 0.88) go(1);
   });
   addEventListener("keydown", onKey); addEventListener("resize", onSize);
-  requestAnimationFrame(() => requestAnimationFrame(() => { root.classList.add("on"); flash(); }));
+  requestAnimationFrame(() => requestAnimationFrame(() => { root.classList.add("on"); }));
   return close;
 }
