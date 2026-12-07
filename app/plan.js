@@ -225,7 +225,7 @@ function applyServer(id, s) {
 }
 // 作っただけで、まだ何も入れていない計画
 const isBlank = (p) => !DB.base[p.id] && !(p.countries || []).length && !p.place && !p.from && !p.to && p.budget == null && (p.members || []).length <= 1
-  && !(p.inviteIds || []).length && !(p.items || []).length && !(p.refs || []).length && !(p.pins || []).length
+  && !(p.inviteIds || []).length && !(p.notes || []).some((n) => (n.text || "").trim()) && !(p.items || []).length && !(p.refs || []).length && !(p.pins || []).length
   && !Object.values(p.days || {}).some((v) => v) && !Object.values(p.dlinks || {}).some((a) => a && a.length) && !Object.values(p.dphotos || {}).some((a) => a && a.length);
 function dropBlank(id) {
   const p = DB.plans[id]; if (!p || !isBlank(p)) return false;
@@ -551,13 +551,13 @@ function draw() {
   const top = sc.scrollTop, p = P, st = status(p), r = settle(p);
   const tb = root.querySelector(".bar2 b"); if (tb) tb.textContent = titleOf(p);
   // マップ（場所の自動さがしにAIを使う）は、使い方が決まるまで管理者にだけ出す
-  const tabs = [["kihon", "基本"], ["yoyaku", "予約・支払い"], ["yotei", "予定"], ...(C.admin ? [["map", "マップ"]] : [])];
+  const tabs = [["kihon", "基本"], ["yoyaku", "予約・支払い"], ["yotei", "予定"], ["memo", "メモ"], ...(C.admin ? [["map", "マップ"]] : [])];
   if (TAB === "map" && !C.admin) TAB = "kihon";
   sc.innerHTML = `
     ${SYNC_ERR ? `<p class="plwarn">${navigator.onLine ? `サーバーに保存できていません。内容はこの端末に残してあります。${SYNC_ERR.code ? `（${esc(String(SYNC_ERR.code))}）` : ""}` : "圏外です。内容はこの端末に残し、つながったら送ります。"}</p>` : ""}
     <div class="pltabs">${tabs.map(([k, l]) => `<button class="${TAB === k ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</div>
-    ${TAB === "kihon" ? tKihon(p) : TAB === "yotei" ? tYotei(p) : TAB === "map" ? tMap(p) : tYoyaku(p, r)}`;
-  sc.querySelectorAll("textarea[data-day]").forEach(fit);   // 書いた長さに合わせて、入力欄の高さを決める（空白を残さない）
+    ${TAB === "kihon" ? tKihon(p) : TAB === "yotei" ? tYotei(p) : TAB === "memo" ? tMemo(p) : TAB === "map" ? tMap(p) : tYoyaku(p, r)}`;
+  sc.querySelectorAll("textarea[data-day],textarea[data-note]").forEach(fit);   // 書いた長さに合わせて、入力欄の高さを決める（空白を残さない）
   sc.scrollTop = top;
   if (TAB === "map") mountMap();
   if (TAB === "yotei") fillThumbs();
@@ -568,7 +568,7 @@ function tKihon(p) {
   const cs = (p.countries || []).map((v) => (cinfo(v) || {}).jp).filter(Boolean).join("、");
   return `<div class="plsec">
     <div class="pf"><label class="qlb">国</label><button class="ppk" data-a="country"><span class="${cs ? "" : "ph"}">${esc(cs || "行き先の国を選ぶ")}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg></button></div>
-    <div class="pf"><label class="qlb">都市・呼び名<span class="po">任意</span></label><input class="pfi" data-k="place" value="${esc(p.place || "")}" placeholder="例：ソウル3泊4日"></div>
+    <div class="pf"><label class="qlb">タイトル<span class="po">任意</span></label><input class="pfi" data-k="place" value="${esc(p.place || "")}" placeholder="例：ソウル3泊4日"></div>
     <div class="pf"><label class="qlb">期間</label><div class="pdt"><input type="date" data-k="from" value="${esc(p.from || "")}"><span>〜</span><input type="date" data-k="to" value="${esc(p.to || "")}"></div>
       ${p.from && p.to && !dayList(p).length ? '<p class="qhint">帰国日が出発日より前になっています</p>' : ""}</div>
     <div class="pf"><label class="qlb">予算の目安<span class="po">1人あたり・円</span></label><input class="pfi" type="number" inputmode="numeric" min="0" step="1000" data-k="budget" value="${p.budget == null ? "" : esc(p.budget)}" placeholder="例：50000"></div>
@@ -611,12 +611,22 @@ function tRefs(p) {
     ${arts.length ? `<div class="ogrid plog">${arts.map(C.card).join("")}</div>` : '<p class="qhint">保存した旅から選んで、ここに貼っておけます。</p>'}
     <button class="plcb sm" data-a="refs">${arts.length ? "選び直す" : "＋ 保存した旅から選ぶ"}</button></div>`;
 }
+// メモ：日にちに関係なく、思いついたことを書いておく場所（行きたい店、持ち物、決めることなど）。
+// 1件ずつ分けて持つので、何人かが同時に書いても消えない
+function tMemo(p) {
+  const ns = p.notes || [], multi = p.members.length > 1;
+  return `<div class="plsec plmemo">${ns.map((n) => `<div class="plnt">
+      <textarea class="pfi" rows="1" data-note="${esc(n.id)}" placeholder="メモ">${esc(n.text || "")}</textarea>
+      <div class="plnf">${multi && n.by ? `<small>${esc(nameOf(p, n.by))}</small>` : "<small></small>"}<button data-a="delnote" data-v="${esc(n.id)}" aria-label="このメモを消す">✕</button></div></div>`).join("")}
+    <button class="pldl" data-a="addnote"><span>＋</span>メモを追加</button>
+    ${ns.length ? "" : '<p class="qhint">行きたい店、持ち物、決めることなど、日にちに関係なく書いておけます。</p>'}</div>`;
+}
 function tYotei(p) {
   const ds = dayList(p), t = today();
-  if (!ds.length) return '<p class="fol-empty">「基本」で出発日と帰国日を入れると、日ごとの欄が出ます。</p>';
+  if (!ds.length) return '<p class="fol-empty">「基本」で出発日と帰国日を入れると、日ごとの欄が出ます。<br>日程がまだ決まっていないときは、「メモ」に書いておけます。</p>';
   return `<div class="plsec">${ds.map((d, i) => `<div class="pday pld"><div class="pdh"><b class="num">DAY ${i + 1}</b><small>${fmtDay(d)}${d === t ? " ・ 今日" : ""}</small></div>
     ${p.items.filter((x) => x.date === d).map((x) => `<button class="pldi" data-item="${esc(x.id)}">${esc(typeL(x.type))} ・ ${esc(x.name)}</button>`).join("")}
-    <textarea class="pfi" rows="1" data-day="${d}" placeholder="行きたい場所、やりたいことなど（自由に）">${esc((p.days || {})[d] || "")}</textarea>
+    <textarea class="pfi" rows="1" data-day="${d}" placeholder="${i === 0 ? "行きたい場所、やりたいことなど" : ""}">${esc((p.days || {})[d] || "")}</textarea>
     ${((p.dlinks || {})[d] || []).map((l) => `<div class="plnl"><a href="${esc(l.url)}" target="_blank" rel="noopener"><span>${esc(l.name || linkLabel(l.url))}</span><svg class="plar" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a><button data-dlink="${d}" data-v="${esc(l.id)}" aria-label="リンクを直す">⋯</button></div>`).join("")}
     ${((p.dphotos || {})[d] || []).length ? `<div class="pldp">${p.dphotos[d].map((f) => `<button data-dphoto="${d}" data-v="${esc(f.id)}" aria-label="${esc(f.name)}"><img data-fid="${esc(f.id)}" alt=""></button>`).join("")}</div>` : ""}
     <div class="pldb"><button class="pldl" data-dlink="${d}"><span>＋</span>リンク</button><label class="pldl"><span>＋</span>写真<input type="file" accept="image/*" multiple hidden data-dfile="${d}"></label></div></div>`).join("")}</div>`;
@@ -831,6 +841,12 @@ function onClick(e) {
   else if (k === "addpin") addPin();
   else if (k === "country") countrySheet();
   else if (k === "refs") refsSheet();
+  else if (k === "addnote") {
+    P.notes = (P.notes || []).filter((n) => (n.text || "").trim());   // 空のまま残っているメモは片づける
+    const id = "n" + Date.now().toString(36); P.notes.push({ id, text: "", by: myMember(P).id });
+    draw(); const ta = root.querySelector(`textarea[data-note="${id}"]`); if (ta) ta.focus();
+  }
+  else if (k === "delnote") { const n = (P.notes || []).find((x) => x.id === a.dataset.v); if (n && (n.text || "").trim() && !confirm("このメモを消しますか？")) return; P.notes = (P.notes || []).filter((x) => x.id !== a.dataset.v); touch(P); draw(); }
   else if (k === "invite") inviteSheet();
   else if (k === "uninv") { P.inviteIds = (P.inviteIds || []).filter((u) => u !== a.dataset.v); touch(P); draw(); }
   else if (k === "addm") {
@@ -870,6 +886,7 @@ function onInput(e) {
   if (!P) return;
   const t = e.target;
   if (t.dataset.day) { P.days = P.days || {}; P.days[t.dataset.day] = t.value; touch(P); fit(t); }
+  else if (t.dataset.note) { const n = (P.notes || []).find((x) => x.id === t.dataset.note); if (n) { n.text = t.value; touch(P); fit(t); } }
   else if (t.dataset.k === "place") { P.place = t.value; touch(P); }
 }
 
