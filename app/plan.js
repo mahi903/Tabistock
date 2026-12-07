@@ -3,7 +3,7 @@
 // 保存先：Firestore の users/{uid}/plans/{計画ID}（本人だけ）。添付は Storage の plans/{uid}/{計画ID}/。
 // 圏外でも使えるよう、中身はこの端末（localStorage）にも残し、添付はこの端末のキャッシュにも入れる。
 import { db, storage, auth } from "../firebase-config.js";
-import { collection, doc, getDoc, getDocs, deleteDoc, runTransaction, onSnapshot, query, where, orderBy, startAt, endAt, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { collection, doc, getDoc, getDocs, setDoc, deleteDoc, runTransaction, onSnapshot, query, where, orderBy, startAt, endAt, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
 import { COUNTRIES, COST_ITEMS, COUNTRY_LL, esc, yen, cinfo, fmtPeriod } from "../tabistock-render.js";
 import { COUNTRY_CL, resizeImage } from "../post-core.js";
@@ -223,18 +223,32 @@ function applyServer(id, s) {
   if (eqPlan(m, s)) DB.dirty = DB.dirty.filter((x) => x !== id); else if (!DB.dirty.includes(id)) DB.dirty.push(id);
   return changed;
 }
+// 作っただけで、まだ何も入れていない計画
+const isBlank = (p) => !DB.base[p.id] && !(p.countries || []).length && !p.place && !p.from && !p.to && p.budget == null && (p.members || []).length <= 1
+  && !(p.inviteIds || []).length && !(p.items || []).length && !(p.refs || []).length && !(p.pins || []).length
+  && !Object.values(p.days || {}).some((v) => v) && !Object.values(p.dlinks || {}).some((a) => a && a.length) && !Object.values(p.dphotos || {}).some((a) => a && a.length);
+function dropBlank(id) {
+  const p = DB.plans[id]; if (!p || !isBlank(p)) return false;
+  delete DB.plans[id]; DB.dirty = DB.dirty.filter((x) => x !== id); saveLocal(); return true;
+}
+let LIST_PAINT = null;   // 計画の一覧を描き直す（計画のページから戻ったとき、直した中身をすぐ映すため）
 const SYNCING = new Set();
 let syncT = null;
 async function syncOne(id) {
-  const p = DB.plans[id]; if (!p || SYNCING.has(id)) return;
+  const p = DB.plans[id]; if (!p || SYNCING.has(id) || isBlank(p)) return;
   SYNCING.add(id);
   const uid = C.me; let sent = null, out = null, gone = false;
   try {
-    await runTransaction(db, async (tx) => {
+    if (!DB.base[id]) {
+      // まだサーバーに無い計画（作ったばかり・前の形から直したもの）は、そのまま作る。
+      // 先に読もうとすると、「まだ無い計画」はルールで読めず、保存が止まってしまうため
+      sent = clone(p); out = { ...sent, id, updatedAt: Date.now() };
+      await setDoc(pdoc(id), out);
+    } else await runTransaction(db, async (tx) => {
       const snap = await tx.get(pdoc(id)), s = snap.exists() ? snap.data() : null;
-      sent = clone(DB.plans[id] || p); gone = !s && !!DB.base[id];
+      sent = clone(DB.plans[id] || p); gone = !s;
       if (gone) return;
-      out = s ? merge3(DB.base[id], sent, s) : sent;
+      out = merge3(DB.base[id], sent, s);
       out.id = id; out.updatedAt = Date.now();
       tx.set(pdoc(id), out);
     });
@@ -355,7 +369,7 @@ async function leavePlan(p) {
 function newPlan(name) {
   const id = "pl" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const p = { id, ownerId: C.me, memberIds: [C.me], inviteIds: [], people: { [C.me]: { n: C.name, ph: C.photo || "" } }, countries: [], place: "", from: "", to: "", budget: null, members: [{ id: "m1", name: name || "自分", uid: C.me }], items: [], days: {}, rates: {}, refs: [], pins: [], articleId: null, createdAt: Date.now(), updatedAt: Date.now() };
-  DB.plans[id] = p; touch(p);
+  DB.plans[id] = p; saveLocal();   // 何か入れるまでは、サーバーへ送らない（空のまま戻ったら、なかったことにする）
   return p;
 }
 
@@ -473,6 +487,9 @@ export async function renderPlanList(box, ctx) {
     box.querySelectorAll("[data-deny]").forEach((b) => (b.onclick = () => { const v = INVITES.find((x) => x.id === b.dataset.deny); if (v && confirm("この招待を断りますか？")) answerInvite(v, false).then(paint); }));
         box.querySelectorAll("[data-plmenu]").forEach((b) => (b.onclick = () => { const p = DB.plans[b.dataset.plmenu]; if (p) planMenu(p, paint); }));
   };
+  // 前に開いたまま閉じた、空の計画が残っていたら片づける（今開いている計画は別）
+  Object.keys(DB.plans).forEach((id) => { if (!P || P.id !== id) dropBlank(id); });
+  LIST_PAINT = () => { if (box.isConnected) paint(); };
   paint();
   await Promise.all([pull(), loadInvites()]);
   if (box.isConnected) paint();
@@ -506,7 +523,7 @@ export async function pagePlan(el, id, ctx) {
   draw();
   loadFx().then(() => { if (!P || root !== el || !el.isConnected || !applyFx(P)) return; touch(P); if (!el.contains(document.activeElement) || document.activeElement === document.body) draw(); });
   retryUploads(P);
-  return () => { unwatch(); flush(); if (MAP) { try { MAP.remove(); } catch (e) {} MAP = null; MAP_MS = {}; } if (root === el) { root = null; P = null; } };
+  return () => { unwatch(); if (!dropBlank(id)) flush(); if (LIST_PAINT) LIST_PAINT(); if (MAP) { try { MAP.remove(); } catch (e) {} MAP = null; MAP_MS = {}; } if (root === el) { root = null; P = null; } };
 }
 
 function draw() {
@@ -522,7 +539,7 @@ function draw() {
   const tabs = [["kihon", "基本"], ["yoyaku", "予約・支払い"], ["yotei", "予定"], ...(C.admin ? [["map", "マップ"]] : [])];
   if (TAB === "map" && !C.admin) TAB = "kihon";
   sc.innerHTML = `
-    ${SYNC_ERR ? `<p class="plwarn">${navigator.onLine ? "サーバーに保存できていません。内容はこの端末に残してあります。" : "圏外です。内容はこの端末に残し、つながったら送ります。"}</p>` : ""}
+    ${SYNC_ERR ? `<p class="plwarn">${navigator.onLine ? `サーバーに保存できていません。内容はこの端末に残してあります。${SYNC_ERR.code ? `（${esc(String(SYNC_ERR.code))}）` : ""}` : "圏外です。内容はこの端末に残し、つながったら送ります。"}</p>` : ""}
     <div class="pltabs">${tabs.map(([k, l]) => `<button class="${TAB === k ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</div>
     ${TAB === "kihon" ? tKihon(p) : TAB === "yotei" ? tYotei(p) : TAB === "map" ? tMap(p) : tYoyaku(p, r)}`;
   sc.querySelectorAll("textarea[data-day]").forEach(fit);   // 書いた長さに合わせて、入力欄の高さを決める（空白を残さない）
@@ -542,7 +559,7 @@ function tKihon(p) {
     <div class="pf"><label class="qlb">予算の目安<span class="po">1人あたり・円</span></label><input class="pfi" type="number" inputmode="numeric" min="0" step="1000" data-k="budget" value="${p.budget == null ? "" : esc(p.budget)}" placeholder="例：50000"></div>
   </div>
   <div class="plsec"><h3 class="plh">同行者</h3>
-    <div class="plms">${p.members.map((m) => `<span class="plmc${m.uid ? " on" : ""}">${m.uid ? av(p, m.uid) : ""}${esc(m.name)}${m.uid === C.me ? "<small>自分</small>" : m.uid ? `<small>${m.uid === p.ownerId ? "作った人" : "参加中"}</small>` : ""}${isOwner(p) && m.uid !== C.me ? `<button data-a="delm" data-v="${esc(m.id)}" aria-label="${esc(m.name)}を外す">✕</button>` : ""}</span>`).join("")}</div>
+    <div class="plms">${p.members.filter((m) => m.uid !== C.me).map((m) => `<span class="plmc${m.uid ? " on" : ""}">${m.uid ? av(p, m.uid) : ""}${esc(m.name)}${m.uid ? `<small>${m.uid === p.ownerId ? "作った人" : "参加中"}</small>` : ""}${isOwner(p) ? `<button data-a="delm" data-v="${esc(m.id)}" aria-label="${esc(m.name)}を外す">✕</button>` : ""}</span>`).join("")}</div>
     ${(p.inviteIds || []).length ? `<div class="plivs">${p.inviteIds.map((u) => `<div class="pliv">${av(p, u)}<b>${esc(((p.people || {})[u] || {}).n || "旅人")}</b><small>招待中</small>${isOwner(p) ? `<button data-a="uninv" data-v="${esc(u)}">取り消す</button>` : ""}</div>`).join("")}</div>` : ""}
     <div class="pladd"><input class="pfi" id="plNewM" placeholder="友達の名前" maxlength="20"><button data-a="addm">追加</button></div>
     ${isOwner(p) ? '<button class="pldl plinvb" data-a="invite"><span>＋</span>アカウントを招待</button>' : ""}
