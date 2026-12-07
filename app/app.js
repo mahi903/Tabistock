@@ -1147,7 +1147,7 @@ function bookSync() {
   // 本は、記事を開いた時点で見えない状態で先に作っておく。横にしたときの出し入れはCSSがやる（回るのと同時に切り替わり、がたつかない）
   if (!BOOK && art) {
     const b = (BOOK = { el: art });
-    import("./book.js?v=202612072020").then((M) => { if (BOOK !== b) return; b.close = M.openBook(art._book.d, art._book.C); }).catch((e) => { console.error(e); if (BOOK === b) BOOK = null; });
+    import("./book.js?v=202612072035").then((M) => { if (BOOK !== b) return; b.close = M.openBook(art._book.d, art._book.C); }).catch((e) => { console.error(e); if (BOOK === b) BOOK = null; });
   }
 }
 new MutationObserver(bookSync).observe($("bs"), { attributes: true, attributeFilter: ["class"] });
