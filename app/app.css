@@ -2059,22 +2059,23 @@ button.pliv small{color:var(--green);font-weight:700}
 .bkopen{font-size:12.5px;font-weight:700;padding:6px 12px;border:1.5px solid var(--ink);border-radius:var(--r);background:#fff;margin-left:auto;margin-right:10px}
 #book{position:fixed;inset:0;z-index:9000;background:#fbf9f4;color:#1b2330;opacity:0;transition:opacity var(--slow) var(--ease)}
 #book.on{opacity:1}
-#book .bkrd{position:absolute;inset:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#book .bkrd{position:absolute;inset:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;padding:env(safe-area-inset-top) 0 0}
 #book .bkrd::-webkit-scrollbar,#book .bkphs::-webkit-scrollbar{display:none}
 #book .bksp{flex:0 0 100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr);overflow:hidden;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 #book .bkL,#book .bkR{position:relative;height:100%;overflow:hidden;min-width:0}
 #book .bkR::before{content:"";position:absolute;left:0;top:0;bottom:0;width:20px;background:linear-gradient(90deg,rgba(27,35,48,.10),transparent);z-index:2;pointer-events:none}
 @media (orientation:portrait){#book .bksp{grid-template-columns:1fr;grid-template-rows:42% minmax(0,1fr)}#book .bkR::before{display:none}}
-#book .bkphs{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior-y:contain}
-#book .bkphs img{display:block;width:100%;height:100%;object-fit:cover;scroll-snap-align:start}
+#book .bkphs{height:100%;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}
+#book .bkphs img{display:block;flex:0 0 100%;width:100%;height:100%;object-fit:cover;scroll-snap-align:start;scroll-snap-stop:always}
 #book .bkone img{display:block;width:100%;height:100%;object-fit:cover}
 #book .bkcap{position:absolute;left:14px;bottom:12px;color:#fff;font-size:11px;text-shadow:0 1px 6px rgba(0,0,0,.55);max-width:65%;pointer-events:none}
-#book .bkcnt,#book .bktip{position:absolute;right:10px;color:#fff;font-size:10.5px;background:rgba(27,35,48,.55);padding:2px 7px;border-radius:var(--r);pointer-events:none}
-#book .bkcnt{bottom:10px}#book .bktip{top:10px}
+#book .bkcnt{position:absolute;right:10px;color:#fff;font-size:10.5px;background:rgba(27,35,48,.55);padding:2px 7px;border-radius:var(--r);pointer-events:none}
+#book .bkcnt{bottom:10px}
+@media (orientation:landscape){#book .bkcap{bottom:calc(12px + env(safe-area-inset-bottom))}#book .bkcnt{bottom:calc(10px + env(safe-area-inset-bottom))}}
 #book .bknop{display:grid;place-items:center;background:#fff}
 #book .bknop b{font-family:'Shippori Mincho','Noto Serif JP','Hiragino Mincho ProN',serif;font-size:72px;line-height:1;color:var(--green)}
-#book .bktx{display:flex;flex-direction:column;padding:20px 26px 0 32px}
-@media (orientation:portrait){#book .bktx{padding:16px 22px 0}}
+#book .bktx{display:flex;flex-direction:column;padding:20px 26px env(safe-area-inset-bottom) 32px}
+@media (orientation:portrait){#book .bktx{padding:16px 22px env(safe-area-inset-bottom)}#book .bkL.bktx{padding-bottom:0}}
 #book .bklab{flex:none;font-weight:800;font-size:11px;letter-spacing:.12em;color:var(--green)}
 #book .bklab span{color:#8a8f98;font-weight:500;letter-spacing:.04em;margin-left:8px}
 #book .bktx h2{flex:none;font-family:'Shippori Mincho','Noto Serif JP','Hiragino Mincho ProN',serif;font-weight:700;font-size:18px;line-height:1.45;margin:5px 0 9px}
