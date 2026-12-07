@@ -48,8 +48,11 @@ const today = () => iso(new Date());
 // 日にちの並び。日程が未定で日数だけ決めた計画は、日付の代わりに d1, d2, … を使う（あとで日付を入れたら、付け替える）
 const isDn = (k) => /^d\d+$/.test(String(k));
 const addDays = (s, n) => { const d = D(s); d.setDate(d.getDate() + n); return iso(d); };
+// 日付ではなく、日数で日を数える計画か：「未定」にしてある、または「日付を入れる」を押したがまだ出発日を入れていない
+//（あとの方は、書いた予定が途中で見えなくならないように、出発日が入るまで DAY 1, 2, … のまま出しておく）
+const byCount = (p) => !!p.undated || (!p.from && Number(p.nDays) > 0);
 function dayList(p) {
-  if (p.undated) return Array.from({ length: Math.min(60, Math.max(0, Number(p.nDays) || 0)) }, (_, i) => "d" + (i + 1));
+  if (byCount(p)) return Array.from({ length: Math.min(60, Math.max(0, Number(p.nDays) || 0)) }, (_, i) => "d" + (i + 1));
   if (!p.from || !p.to) return [];
   const a = D(p.from), b = D(p.to), o = [];
   if (isNaN(a) || isNaN(b) || b < a) return [];
@@ -57,12 +60,12 @@ function dayList(p) {
   return o;
 }
 const fmtDay = (s) => { if (isDn(s)) return ""; const d = D(s); return `${d.getMonth() + 1}/${d.getDate()}（${WD[d.getDay()]}）`; };
-const nights = (p) => { if (p.undated) return ""; const n = dayList(p).length; return n ? (n > 1 ? `${n - 1}泊${n}日` : "日帰り") : ""; };
+const nights = (p) => { if (byCount(p)) return ""; const n = dayList(p).length; return n ? (n > 1 ? `${n - 1}泊${n}日` : "日帰り") : ""; };
 const titleOf = (p) => (p.place || "").trim() || (p.countries || []).map((v) => (cinfo(v) || {}).jp).filter(Boolean).join("・") || "行き先未定";
 // 期間から「旅行前・旅行中・旅行済み」を決める
 function status(p) {
   const ds = dayList(p), t = today();
-  if (p.undated || !ds.length) return { k: "pre", l: "旅行前", s: "日程未定" };
+  if (byCount(p) || !ds.length) return { k: "pre", l: "旅行前", s: "日程未定" };
   if (t < p.from) return { k: "pre", l: "旅行前", s: `あと${Math.round((D(p.from) - D(t)) / 864e5)}日` };
   if (t <= p.to) return { k: "mid", l: "旅行中", s: `DAY ${ds.indexOf(t) + 1}` };
   return { k: "done", l: "旅行済み", s: "" };
@@ -231,6 +234,7 @@ function applyServer(id, s) {
 function rekey(p, map) {
   for (const f of ["days", "dlinks", "dphotos"]) { const o = p[f]; if (!o) continue; const n = {}; Object.keys(o).forEach((k) => { n[map[k] || k] = o[k]; }); p[f] = n; }
   (p.pins || []).forEach((x) => { if (map[x.day]) x.day = map[x.day]; });
+  (p.items || []).forEach((x) => { if (map[x.date]) x.date = map[x.date]; });   // 予定の DAY に並ぶ予約も、同じ日に付いたままにする
 }
 const UNDATED_DAYS = 5;   // 未定にしたとき、予定に最初から用意しておく日数（あとから足したり消したりできる）
 // i 番めの日を消す。うしろの日の予定は1つずつ前につめ、旅の長さを1日短くする（日付があるときは、帰国日が1日早まる）
@@ -239,7 +243,7 @@ function dropDay(p, i) {
   for (const f of ["days", "dlinks", "dphotos"]) if (p[f]) delete p[f][k];
   p.pins = (p.pins || []).filter((x) => x.day !== k);
   rekey(p, map);
-  if (p.undated) p.nDays = Math.max(1, ds.length - 1); else p.to = addDays(p.to, -1);
+  if (byCount(p)) p.nDays = Math.max(1, ds.length - 1); else p.to = addDays(p.to, -1);
 }
 // 日程を「未定」にする／日付を入れる方に戻す
 function setUndated(p, on) {
@@ -252,7 +256,7 @@ function setUndated(p, on) {
 function settleDays(p) {
   if (p.undated || !p.from) return;
   if (!p.to && p.nDays) p.to = addDays(p.from, p.nDays - 1);
-  const keys = new Set([...Object.keys(p.days || {}), ...Object.keys(p.dlinks || {}), ...Object.keys(p.dphotos || {}), ...(p.pins || []).map((x) => x.day)].filter(isDn));
+  const keys = new Set([...Object.keys(p.days || {}), ...Object.keys(p.dlinks || {}), ...Object.keys(p.dphotos || {}), ...(p.pins || []).map((x) => x.day), ...(p.items || []).map((x) => x.date)].filter(isDn));
   if (keys.size) { const map = {}; keys.forEach((k) => { map[k] = addDays(p.from, Number(k.slice(1)) - 1); }); rekey(p, map); }
   if (p.to) p.nDays = null;
 }
@@ -885,11 +889,11 @@ function onClick(e) {
   }
   else if (k === "delnote") { const n = (P.notes || []).find((x) => x.id === a.dataset.v); if (n && (n.text || "").trim() && !confirm("このメモを消しますか？")) return; P.notes = (P.notes || []).filter((x) => x.id !== a.dataset.v); touch(P); draw(); }
   else if (k === "undated") { setUndated(P, !P.undated); touch(P); draw(); }
-  else if (k === "addday") { const n = dayList(P).length; if (!n || n >= 60) return; if (P.undated) P.nDays = n + 1; else P.to = addDays(P.to, 1); touch(P); draw(); }
+  else if (k === "addday") { const n = dayList(P).length; if (!n || n >= 60) return; if (byCount(P)) P.nDays = n + 1; else P.to = addDays(P.to, 1); touch(P); draw(); }
   else if (k === "delday") {
     const i = Number(a.dataset.v), d = dayList(P)[i], ph = ((P.dphotos || {})[d] || []); if (!d) return;
     const has = ((P.days || {})[d] || "").trim() || ((P.dlinks || {})[d] || []).length || ph.length;
-    if ((has || !P.undated) && !confirm(`DAY ${i + 1} を消しますか？${has ? "\n書いた予定・リンク・写真も消えます。" : ""}${P.undated ? "" : "\nうしろの日の予定は1日ずつ前につまり、帰国日が1日早まります。"}`)) return;
+    if ((has || !byCount(P)) && !confirm(`DAY ${i + 1} を消しますか？${has ? "\n書いた予定・リンク・写真も消えます。" : ""}${byCount(P) ? "" : "\nうしろの日の予定は1日ずつ前につまり、帰国日が1日早まります。"}`)) return;
     ph.forEach((f) => { cacheDel(f.id); if (f.url) deleteObject(ref(storage, f.path)).catch(() => {}); });
     dropDay(P, i); touch(P); draw();
   }
@@ -1097,7 +1101,7 @@ function itemSheet(id) {
       const jpy = null;   // 円での上書きはやめた（あとで通貨を円にして、数字を打ち直せばよい）
       const needRate = amount && cur !== "JPY" && !jpy && !Number((p.rates || {})[cur]) && !(FX && FX.r && Number(FX.r[cur]));   // 自動で入る通貨なら、案内は出さない
       const rm = d._rm || []; delete d._rm;
-      Object.assign(d, { name, amount: amount || 0, cur: amount ? cur : "JPY", jpy, date: g("plDt").value || "", link: g("plLk").value.trim(), payer: multi ? d.payer : myMember(p).id, for: amount ? (multi ? d.for : [myMember(p).id]) : [] });
+      Object.assign(d, { name, amount: amount || 0, cur: amount ? cur : "JPY", jpy, date: g("plDt").value || (isDn(d.date) ? d.date : ""), link: g("plLk").value.trim(), payer: multi ? d.payer : myMember(p).id, for: amount ? (multi ? d.for : [myMember(p).id]) : [] });
       const k = p.items.findIndex((i) => i.id === d.id);
       if (k >= 0) p.items[k] = d; else p.items.push(d);
       for (const x of newFiles) await cachePut(x.meta.id, x.blob);
