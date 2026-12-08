@@ -10,7 +10,7 @@ import {
   cinfo, esc, para, yen, isDomestic, prefLabel, derivePrefs, pubSec, costTotalOf, fmtPeriod,
   STYLES, COST_ITEMS, DAYS_OPT, REGION_JP, REGION_EN, COUNTRY_LL, COUNTRY_ISO, COUNTRIES, PREF_GROUPS
 } from "../tabistock-render.js";
-import { campOn, campSlide, campBand, campState, pageCamp } from "./camp.js?v=202612090000";
+import { campOn, campSlide, campBand, campState, pageCamp } from "./camp.js?v=202612090100";
 import { ILL, BOARD_CATS, BOARD_GROUPS, groupOf, BOARD_SEED, JIKEN, normBoard } from "./board.js?v=202611291050";
 import { modelHtml, wireModels } from "./models.js?v=202611291050";
 import { attachTripReal } from "./real3d.js?v=202611291050";
@@ -425,13 +425,15 @@ function renderHome() {
   const trips = ALL.filter((d) => d.type !== "transit" && !isDomestic(d));
   const jp = ALL.filter((d) => d.type !== "transit" && isDomestic(d));
   const tr = ALL.filter((d) => d.type === "transit");
-  // ピックアップ：中欧ヨーロッパ・中央アジア・イタリア（8泊9日）の3本を自動でスライド。見つからない分は写真のある海外の旅で補う
+  // ピックアップ：パタゴニア（世界一周中）・中欧ヨーロッパ・中央アジアの3本を自動でスライド。見つからない分は写真のある海外の旅で補う
+  // PICK_IMG … ピックアップのときだけ、記事の表紙の代わりに出す写真
   const pool = trips.filter((d) => thumbOf(d));
   const has = (d, cs) => (d.countries || []).some((c) => cs.includes(c));
+  const PICK_IMG = { PLDvIQiLvkNbd4QiIdK0: "./img/pick-patagonia.webp" };
   const finders = [
+    (d) => d.id === "PLDvIQiLvkNbd4QiIdK0" || (/パタゴニア/.test(titleOf(d)) && /世界一周/.test(titleOf(d))),
     (d) => /中欧/.test(titleOf(d)) || (has(d, ["czech", "austria", "hungary", "slovakia", "poland"]) && !has(d, ["italy"])),
     (d) => /中央アジア/.test(titleOf(d)) || has(d, ["kazakhstan", "kyrgyzstan", "uzbekistan", "tajikistan", "turkmenistan"]),
-    (d) => (/イタリア/.test(titleOf(d)) && /8泊9日/.test(titleOf(d))) || ((d.countries || []).includes("italy") && d.dateStart && d.dateEnd && Math.round((new Date(d.dateEnd) - new Date(d.dateStart)) / 864e5) + 1 === 9),
   ];
   const picks = [];
   finders.forEach((f) => { const d = pool.find((x) => !picks.includes(x) && f(x)); if (d) picks.push(d); });
@@ -439,7 +441,7 @@ function renderHome() {
   const pick = picks[0];
   if (picks.length) {
     const camp = campOn() ? 1 : 0;
-    $("feat").innerHTML = `<div class="fcar" id="fcar">${camp ? campSlide() : ""}${picks.map((p) => `<a class="feat" href="#a-${esc(p.id)}" style="background-image:url('${esc(thumbOf(p))}')"><span class="tag">PICK UP</span>
+    $("feat").innerHTML = `<div class="fcar" id="fcar">${camp ? campSlide() : ""}${picks.map((p) => `<a class="feat" href="#a-${esc(p.id)}" style="background-image:url('${esc(PICK_IMG[p.id] || thumbOf(p))}')"><span class="tag">PICK UP</span>
       <div class="in"><div class="pl">${PIN} ${esc(placeJp(p))}</div><div class="tt">${esc(titleOf(p))}</div>
       <div class="row"><div class="au"><img src="${esc(avatarOf(p.authorId))}" alt="">${esc(authorName(p))}${p.dateStart ? "・" + esc(p.dateStart.slice(0, 4) + "年" + Number(p.dateStart.slice(5, 7)) + "月") : ""}</div></div></div></a>`).join("")}</div>`
       + (picks.length + camp > 1 ? `<div class="fdots" id="fdots">${"<i><b></b></i>".repeat(picks.length + camp)}</div>` : "");
