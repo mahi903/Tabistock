@@ -10,6 +10,7 @@ import {
   cinfo, esc, para, yen, isDomestic, prefLabel, derivePrefs, pubSec, costTotalOf, fmtPeriod,
   STYLES, COST_ITEMS, DAYS_OPT, REGION_JP, REGION_EN, COUNTRY_LL, COUNTRY_ISO, COUNTRIES, PREF_GROUPS
 } from "../tabistock-render.js";
+import { campOn, campSlide, campBand, campState, pageCamp } from "./camp.js?v=202612090000";
 import { ILL, BOARD_CATS, BOARD_GROUPS, groupOf, BOARD_SEED, JIKEN, normBoard } from "./board.js?v=202611291050";
 import { modelHtml, wireModels } from "./models.js?v=202611291050";
 import { attachTripReal } from "./real3d.js?v=202611291050";
@@ -414,7 +415,11 @@ function photoMosaic(arts) {
   }
   return `<div class="mos">${items.map((p, i) => `<a class="mt ${cls[i] || ""}" href="#a-${esc(p.d.id)}"><img src="${esc(p.u)}" alt="" loading="lazy" decoding="async"></a>`).join("")}</div>`;
 }
+// キャンペーン（年末 旅くじ）：今の枚数と、投稿タブの帯
+const campNow = () => campState(ALL, me, pubSec, OFFICIAL);
+function renderCampBand() { const b = $("campBand"); if (b) b.innerHTML = campBand(campNow()); }
 function renderHome() {
+  renderCampBand();
   // 画面に見えている記事のトップ写真を、手が空いたときに先に読み込んでおく（開いた瞬間に出るように）
   setTimeout(() => { const ids = [...document.querySelectorAll('#home a[href^="#a-"]')].filter((a) => { const r = a.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; }).map((a) => a.getAttribute("href").slice(3)); ids.slice(0, 6).forEach(prefetchHero); }, 2500);
   const trips = ALL.filter((d) => d.type !== "transit" && !isDomestic(d));
@@ -433,11 +438,12 @@ function renderHome() {
   for (const d of pool) { if (picks.length >= 3) break; if (!picks.includes(d)) picks.push(d); }
   const pick = picks[0];
   if (picks.length) {
-    $("feat").innerHTML = `<div class="fcar" id="fcar">${picks.map((p) => `<a class="feat" href="#a-${esc(p.id)}" style="background-image:url('${esc(thumbOf(p))}')"><span class="tag">PICK UP</span>
+    const camp = campOn() ? 1 : 0;
+    $("feat").innerHTML = `<div class="fcar" id="fcar">${camp ? campSlide() : ""}${picks.map((p) => `<a class="feat" href="#a-${esc(p.id)}" style="background-image:url('${esc(thumbOf(p))}')"><span class="tag">PICK UP</span>
       <div class="in"><div class="pl">${PIN} ${esc(placeJp(p))}</div><div class="tt">${esc(titleOf(p))}</div>
       <div class="row"><div class="au"><img src="${esc(avatarOf(p.authorId))}" alt="">${esc(authorName(p))}${p.dateStart ? "・" + esc(p.dateStart.slice(0, 4) + "年" + Number(p.dateStart.slice(5, 7)) + "月") : ""}</div></div></div></a>`).join("")}</div>`
-      + (picks.length > 1 ? `<div class="fdots" id="fdots">${picks.map(() => "<i><b></b></i>").join("")}</div>` : "");
-    startCarousel(picks.length);
+      + (picks.length + camp > 1 ? `<div class="fdots" id="fdots">${"<i><b></b></i>".repeat(picks.length + camp)}</div>` : "");
+    startCarousel(picks.length + camp);
   }
   $("newList").innerHTML = trips.filter((d) => !picks.includes(d)).slice(0, 10).map(cardH).join("") || '<p class="loading">まだ記事がありません</p>';
   $("jpSec").hidden = !jp.length; $("jpList").innerHTML = jp.slice(0, 10).map(cardH).join("");
@@ -1177,6 +1183,7 @@ function pushPage(h) {
   else if (kind === "f") pageFollows(el, arg);
   else if (kind === "pass") { const entry = STACK[STACK.length - 1]; el.classList.add("ppg"); ppCircle(true, () => { el.classList.add("shown"); if (STACK.includes(entry)) $("tab").classList.add("hide"); }, { edge: () => { if (ppTabHold > 0) { ppTabHold = 0; syncNativeTab(); } } }); import("./passport.js?v=202612040045").then((M) => new Promise((ok) => raf2(() => ok(M)))).then((M) => { const pf = PASS_FOCUS; PASS_FOCUS = null; const c = M.pagePassport(el, { focus: pf, me, esc, bar, haptic, cinfo, fmtPeriod, profile: PROF[me] || {}, arts: [...MY.trips, ...MY.transit].filter((d) => d.authorId === me || d._collab), loadSig: async () => ((await getDoc(doc(db, "users", me))).data() || {}).ppSig || "", saveSig: (d) => setDoc(doc(db, "users", me), { ppSig: d }, { merge: true }), created: (auth.currentUser && auth.currentUser.metadata && auth.currentUser.metadata.creationTime) ? new Date(auth.currentUser.metadata.creationTime).toISOString().slice(0, 10) : "" }); if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("Tabistock パスポート") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
   else if (kind === "t") { const entry = STACK[STACK.length - 1]; (me ? isAdminMe().catch(() => false) : Promise.resolve(false)).then(() => { if (!me) { el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty"><a href="#x-login" style="color:var(--green);font-weight:700">ログイン</a>すると使えます</p></div>'; return null; } return import("./plan.js?v=202612081630").then((M) => M.pagePlan(el, arg, planCtx())); }).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
+  else if (kind === "x" && arg === "camp") { pageCamp(el, { bar, state: campNow }); countView("x-camp"); }
   else if (kind === "x" && arg === "mailhelp") pageMailHelp(el);
   else if (kind === "x" && arg === "profile") pageProfileEdit(el);
   else if (kind === "x" && arg === "login") pageLogin(el);
@@ -2886,6 +2893,7 @@ onAuthStateChanged(auth, async (u) => {
   if (!$("boardPane").hidden) renderBoard();
   renderDrafts();   // 下書きは、投稿タブを開く前に用意しておく（開いてから遅れて出てくるのを防ぐ）
   renderPlans();    // 旅の計画の切り替えも、先に用意しておく
+  renderCampBand(); // キャンペーンの帯（自分の旅くじの枚数）も、ログインに合わせて出し直す
   if (me) setTimeout(setupNativePush, 2500);   // iPhoneアプリ：通知の許可と宛先の登録（起動のロゴのあとに）
   if (!me) watchDmBadge();
   saved = new Set();
