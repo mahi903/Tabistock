@@ -1,7 +1,7 @@
 // 旅の計画をPDFにする（試作）。
 // ページを画像（A4・200dpi）としてキャンバスに描き、それをPDFに包む。日本語のフォントをPDFに埋めこまなくてよいので、アプリの中だけで作れる。
-// 写真は、その日の予定の下に小さく並べる（1行に3枚）。文字は画像になる（コピー・検索はできない）。リンクだけは、PDFの上に「押せる場所」を重ねてあるので開ける。
-// data = { title, period, members, days:[{label,date,items:[],text,links:[{name,url}], photos:[Blob]}], items:[{type,name,sub,amount,sub2}], total, split:[{from,to,amount}], notes:[] }
+// 写真は切りぬかずに入れる：その日の写真は予定の下に、予約に付けた写真はその予約の下に。文字は画像になる（コピー・検索はできない）。リンクだけは、PDFの上に「押せる場所」を重ねてあるので開ける。
+// data = { title, period, members, days:[{label,date,items:[],text,links:[{name,url}], photos:[Blob]}], items:[{type,name,sub,amount,sub2,photos:[Blob]}], total, split:[{from,to,amount}], notes:[] }
 const PW = 595.28, PH = 841.89, S = 1654 / PW;   // A4（pt）と、キャンバスへの倍率
 const MX = 44, TOP = 46, BOT = PH - 52, CW = PW - MX * 2;
 const G = "#1f6f5b", INK = "#1b2330", MUT = "#7b818b", LINE = "#d3ccbd", OR = "#e2683b";
@@ -13,15 +13,16 @@ const NO_TAIL = "（「『【〔〈《([{";                               // 行
 const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
 const toJpeg = (cv) => new Promise((res) => cv.toBlob((b) => (b ? b.arrayBuffer().then((a) => res(new Uint8Array(a))) : res(null)), "image/jpeg", 0.9));
 
-// 写真を、わくに合わせて切りぬいて描く（読めなかった写真は、うすい色のわくだけにする）
-async function drawPhoto(ctx, blob, x, y, w, h) {
+// 写真は切りぬかず、全体が見える形で描く。先に大きさ（たて・よこ）を調べておき、読めない写真は外す
+async function sizeOf(blob) {
+  try { const bm = await createImageBitmap(blob); const r = { blob, w: bm.width, h: bm.height }; if (bm.close) bm.close(); return r.w && r.h ? r : null; } catch (e) {}
+  const url = URL.createObjectURL(blob), im = await loadImg(url); URL.revokeObjectURL(url);
+  return im && im.naturalWidth ? { blob, w: im.naturalWidth, h: im.naturalHeight } : null;
+}
+async function drawPhoto(ctx, ph, x, y, w, h) {
   let bm = null, url = "";
-  try { bm = await createImageBitmap(blob); } catch (e) { url = URL.createObjectURL(blob); bm = await loadImg(url); }
-  if (bm && bm.width) {
-    const r = Math.max(w / bm.width, h / bm.height), sw = w / r, sh = h / r;
-    ctx.drawImage(bm, (bm.width - sw) / 2, (bm.height - sh) / 2, sw, sh, x, y, w, h);
-    if (bm.close) bm.close();
-  } else { ctx.fillStyle = "#eef0ee"; ctx.fillRect(x, y, w, h); }
+  try { bm = await createImageBitmap(ph.blob); } catch (e) { url = URL.createObjectURL(ph.blob); bm = await loadImg(url); }
+  if (bm && bm.width) { ctx.drawImage(bm, x, y, w, h); if (bm.close) bm.close(); } else { ctx.fillStyle = "#eef0ee"; ctx.fillRect(x, y, w, h); }
   if (url) URL.revokeObjectURL(url);
 }
 
@@ -76,6 +77,22 @@ async function layout(d, logo, dry, total, onPage) {
     ctx.font = f; const ls = wrap(ctx, s, w);
     for (const l of ls) { await need(lh); T(l, x, y + size, f, col); y += lh; }
   };
+  // 写真を並べる。rowH＝行の高さ。perRow を入れると「1行に何枚」で幅を決め、高さは写真の形に合わせる（maxH まで）
+  const photos = async (list, x0, w0, rowH, perRow, maxH) => {
+    const gap = 6; let i = 0;
+    while (i < list.length) {
+      const row = []; let x = x0, h = rowH;
+      if (perRow) {
+        const cw = (w0 - gap * (perRow - 1)) / perRow; h = 0;
+        for (let k = 0; k < perRow && i < list.length; k++, i++) { const p = list[i]; let w = cw, hh = cw * p.h / p.w; if (hh > maxH) { hh = maxH; w = hh * p.w / p.h; } row.push({ p, x: x0 + k * (cw + gap), w, h: hh }); h = Math.max(h, hh); }
+      } else {
+        while (i < list.length) { const p = list[i]; let w = rowH * p.w / p.h, hh = rowH; if (w > w0) { w = w0; hh = w * p.h / p.w; } if (row.length && x + w > x0 + w0 + 0.5) break; row.push({ p, x, w, h: hh }); x += w + gap; i++; }
+      }
+      await need(h + gap + 4); y += 4;
+      if (!dry) for (const r of row) await drawPhoto(ctx, r.p, r.x, y, r.w, r.h);
+      y += h + 2;
+    }
+  };
   const section = async (name) => {
     await need(64); y += 16;
     if (!dry) { ctx.fillStyle = G; ctx.fillRect(MX, y, 3, 13); }
@@ -108,13 +125,8 @@ async function layout(d, logo, dry, total, onPage) {
         ctx.font = font(400, 8.5); const ls = wrap(ctx, `${l.name ? l.name + "  " : ""}${l.url}`, CW - 12);
         for (const s of ls) { await need(14); T("↗", MX, y + 9, font(700, 8.5), G); T(s, MX + 12, y + 9, font(400, 8.5), G); links.push({ x: MX, y, w: CW, h: 14, url: l.url }); y += 14; }
       }
-      // 写真：1行に3枚、4:3に切りぬいて並べる
-      const ph = day.photos || [], gap = 6, pw = (CW - gap * 2) / 3, phh = pw * 0.75;
-      for (let i = 0; i < ph.length; i += 3) {
-        await need(phh + gap + 2); y += 4;
-        for (let k = 0; k < 3 && i + k < ph.length; k++) if (!dry) await drawPhoto(ctx, ph[i + k], MX + k * (pw + gap), y, pw, phh);
-        y += phh + 2;
-      }
+      // その日の写真：高さをそろえて、たて・よこの形のまま左から並べる（入らなくなったら次の行へ）
+      await photos(day.photos || [], MX, CW, 118, 0);
       y += 5; rule(y); y += 9;
     }
   }
@@ -125,7 +137,7 @@ async function layout(d, logo, dry, total, onPage) {
     for (const it of d.items) {
       const aw = it.amount ? W(it.amount, font(700, 10)) + 14 : 0, tw = 46;
       ctx.font = font(500, 10); const ls = wrap(ctx, it.name, CW - tw - aw);
-      const h = ls.length * 15 + (it.sub ? 13 : 0) + 9;
+      const h = ls.length * 15 + (it.sub ? 13 : 0) + 9 + ((it.photos || []).length ? 60 : 0);
       await need(h);
       T(it.type, MX, y + 10, font(700, 8), G);
       ls.forEach((l, i) => T(l, MX + tw, y + 10 + i * 15, font(500, 10), INK));
@@ -133,7 +145,10 @@ async function layout(d, logo, dry, total, onPage) {
       if (it.sub2) T(it.sub2, PW - MX, y + 22, font(400, 7.5), MUT, "right");
       let yy = y + ls.length * 15;
       if (it.sub) { T(it.sub, MX + tw, yy + 8, font(400, 8), MUT); yy += 13; }
-      y = yy + 4; rule(y); y += 5;
+      y = yy;
+      // 予約に付けた写真（チケットの画面など）：字が読めるように大きめに、1行に2枚
+      if ((it.photos || []).length) { await photos(it.photos, MX + tw, CW - tw, 0, 2, 260); y += 2; }
+      y += 4; rule(y); y += 5;
     }
     if (d.total) { await need(24); y += 4; T("合計", MX, y + 11, font(700, 10.5), INK); T(d.total, PW - MX, y + 11, font(800, 12.5), INK, "right"); y += 20; }
   }
@@ -185,6 +200,7 @@ export async function planPdf(d) {
   const all = JSON.stringify(d) + "旅の計画予定予約・支払い割り勘メモ合計｜Tabistock0123456789/→↗";
   try { await Promise.race([Promise.all([400, 500, 700, 800, 900].map((w) => document.fonts.load(font(w, 12), all))), new Promise((r) => setTimeout(r, 5000))]); } catch (e) {}
   const logo = await loadImg("/images/wordmark.png");
+  for (const x of [...d.days, ...d.items]) x.photos = (await Promise.all((x.photos || []).map(sizeOf))).filter(Boolean);
   const total = await layout(d, null, true, 0, async () => {});
   const pages = [];
   await layout(d, logo, false, total, async (cv, links) => {

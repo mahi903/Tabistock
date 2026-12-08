@@ -1006,7 +1006,8 @@ function planMenu(p, after) {
     }));
   });
 }
-// 計画をPDFにする（試作・管理者だけ）：予定（その日の写真つき）・予約と支払い・割り勘・メモを、A4のPDFにまとめる。予約の添付は入れない
+// 計画をPDFにする（試作・管理者だけ）：予定（その日の写真つき）・予約と支払い・割り勘・メモを、A4のPDFにまとめる。予約の添付は、画像だけ入れる
+const pdfIsImg = (f) => /^image\//.test(f.type || "") || /\.(jpe?g|png|webp|gif|heic)$/i.test(f.name || "");
 function pdfData(p) {
   const n = p.members.length, ds = dayList(p), len = rangeLen(p);
   const y = (s) => `${D(s).getFullYear()}年${fmtDay(s)}`;
@@ -1016,10 +1017,10 @@ function pdfData(p) {
     links: ((p.dlinks || {})[k] || []).filter((l) => l && l.url).map((l) => ({ name: l.name || "", url: l.url })) }));
   let total = 0;
   const items = p.items.map((x) => {
-    const j = toJPY(x, p), f = x.for || []; total += j || 0;
+    const j = toJPY(x, p), f = x.for || [], other = (x.files || []).filter((v) => !pdfIsImg(v)); total += j || 0;
     const when = x.date ? (isDn(x.date) ? `DAY ${String(x.date).slice(1)}` : fmtDay(x.date)) : "";
     return { type: typeL(x.type), name: x.name || "",
-      sub: [when, j && n > 1 ? `${nameOf(p, x.payer)}が払った` : "", j && n > 1 ? (f.length === n ? "全員分" : f.map((id) => nameOf(p, id)).join("・") + "の分") : ""].filter(Boolean).join(" ・ "),
+      sub: [when, j && n > 1 ? `${nameOf(p, x.payer)}が払った` : "", j && n > 1 ? (f.length === n ? "全員分" : f.map((id) => nameOf(p, id)).join("・") + "の分") : "", other.length ? "添付：" + other.map((f) => f.name).join("、") : ""].filter(Boolean).join(" ・ "),
       amount: j ? yen(Math.round(j)) : x.amount ? `${Number(x.amount).toLocaleString("ja-JP")} ${x.cur || ""}` : "",
       sub2: j && x.cur !== "JPY" ? `${Number(x.amount).toLocaleString("ja-JP")} ${x.cur}` : "" };
   });
@@ -1036,25 +1037,20 @@ async function makePdf(p) {
   if (PDF_BUSY) return; PDF_BUSY = true;
   C.toast("PDFを作っています…");
   try {
-    const M = await import("./plan-pdf.js?v=202612081500");
+    const M = await import("./plan-pdf.js?v=202612081630");
     const data = pdfData(p), ds = dayList(p);
-    // その日の写真：この端末にあればそれを、なければサーバーから取る。取れなかった写真は飛ばす
-    for (let i = 0; i < ds.length; i++) {
-      const got = [];
-      for (const f of ((p.dphotos || {})[ds[i]] || [])) {
-        let b = await cacheGet(f.id);
-        if (!b && f.url && navigator.onLine) try { const res = await fetch(f.url); if (res.ok) b = await res.blob(); } catch (e) {}
-        if (b) got.push(b);
-      }
-      if (data.days[i]) data.days[i].photos = got;
-    }
+    // 写真：この端末にあればそれを、なければサーバーから取る。取れなかった写真は飛ばす
+    const blobOf = async (f) => { let b = await cacheGet(f.id); if (!b && f.url && navigator.onLine) try { const res = await fetch(f.url); if (res.ok) b = await res.blob(); } catch (e) {} return b; };
+    for (let i = 0; i < ds.length; i++) if (data.days[i]) data.days[i].photos = (await Promise.all(((p.dphotos || {})[ds[i]] || []).map(blobOf))).filter(Boolean);
+    // 予約・支払いに付けた添付：画像はPDFに入れる。画像でないもの（PDFなど）は名前だけ書く
+    for (let i = 0; i < p.items.length; i++) data.items[i].photos = (await Promise.all((p.items[i].files || []).filter(pdfIsImg).map(blobOf))).filter(Boolean);
     const r = await M.planPdf(data);
     const name = (titleOf(p).replace(/[\\/:*?"<>|\n]/g, " ").trim().slice(0, 40) || "旅の計画") + ".pdf";
     const file = new File([r.blob], name, { type: "application/pdf" }), url = URL.createObjectURL(r.blob);
     const can = !!(navigator.canShare && navigator.canShare({ files: [file] }));
     // できあがってから、押してもらって共有する（作っている間に待つと、iPhoneは共有の画面を出してくれないことがある）
     C.sheet(`<div class="shs mmenu"><h3 style="font-size:15px">PDFができました</h3><p class="qhint" style="margin:0 0 10px">${esc(name)}（${r.pages}ページ・${(r.blob.size / 1048576).toFixed(1)}MB）</p>
-      ${can ? '<button class="srow" data-m="share">共有・保存する</button>' : ""}<a class="srow" href="${url}" download="${esc(name)}" ${can ? "" : 'data-m="dl"'}>${can ? "この端末に保存する" : "保存する"}</a></div>`, (bs) => {
+      ${can ? '<button class="srow" data-m="share">共有・保存する</button><p class="qhint" style="margin:8px 0 0">共有の画面で「“ファイル”に保存」を選ぶと、この端末に残せます。</p>' : `<a class="srow" href="${url}" download="${esc(name)}">保存する</a>`}</div>`, (bs) => {
       const b = bs.querySelector('[data-m="share"]');
       if (b) b.onclick = async () => { try { await navigator.share({ files: [file] }); C.closeSheet(); } catch (e) { if (e && e.name !== "AbortError") C.toast("共有できませんでした"); } };
     });
