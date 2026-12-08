@@ -10,7 +10,7 @@ import {
   cinfo, esc, para, yen, isDomestic, prefLabel, derivePrefs, pubSec, costTotalOf, fmtPeriod,
   STYLES, COST_ITEMS, DAYS_OPT, REGION_JP, REGION_EN, COUNTRY_LL, COUNTRY_ISO, COUNTRIES, PREF_GROUPS
 } from "../tabistock-render.js";
-import { campOn, campSlide, campBand, campState, pageCamp } from "./camp.js?v=202612090100";
+import { campOn, campSlide, campBand, campState, pageCamp } from "./camp.js?v=202612090110";
 import { ILL, BOARD_CATS, BOARD_GROUPS, groupOf, BOARD_SEED, JIKEN, normBoard } from "./board.js?v=202611291050";
 import { modelHtml, wireModels } from "./models.js?v=202611291050";
 import { attachTripReal } from "./real3d.js?v=202611291050";
@@ -429,7 +429,7 @@ function renderHome() {
   // PICK_IMG … ピックアップのときだけ、記事の表紙の代わりに出す写真
   const pool = trips.filter((d) => thumbOf(d));
   const has = (d, cs) => (d.countries || []).some((c) => cs.includes(c));
-  const PICK_IMG = { PLDvIQiLvkNbd4QiIdK0: "./img/pick-patagonia.webp" };
+  const PICK_IMG = { PLDvIQiLvkNbd4QiIdK0: "./img/pick-patagonia.webp" };   // ここにある記事は「海外旅行」の一覧にも載せる
   const finders = [
     (d) => d.id === "PLDvIQiLvkNbd4QiIdK0" || (/パタゴニア/.test(titleOf(d)) && /世界一周/.test(titleOf(d))),
     (d) => /中欧/.test(titleOf(d)) || (has(d, ["czech", "austria", "hungary", "slovakia", "poland"]) && !has(d, ["italy"])),
@@ -447,7 +447,7 @@ function renderHome() {
       + (picks.length + camp > 1 ? `<div class="fdots" id="fdots">${"<i><b></b></i>".repeat(picks.length + camp)}</div>` : "");
     startCarousel(picks.length + camp);
   }
-  $("newList").innerHTML = trips.filter((d) => !picks.includes(d)).slice(0, 10).map(cardH).join("") || '<p class="loading">まだ記事がありません</p>';
+  $("newList").innerHTML = trips.filter((d) => !picks.includes(d) || PICK_IMG[d.id]).slice(0, 10).map(cardH).join("") || '<p class="loading">まだ記事がありません</p>';
   $("jpSec").hidden = !jp.length; $("jpList").innerHTML = jp.slice(0, 10).map(cardH).join("");
   $("trSec").hidden = !tr.length; $("trList").innerHTML = tr.slice(0, 10).map(cardH).join("");
 }
