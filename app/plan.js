@@ -987,11 +987,13 @@ function planMenu(p, after) {
   const own = isOwner(p);
   C.sheet(`<div class="shs mmenu"><h3 style="font-size:15px">${esc(titleOf(p))}</h3>
     ${p.articleId ? `<a class="srow" href="#p-${esc(p.articleId)}" data-m="open">この計画から書いた記事を開く</a><button class="srow" data-m="unlink">記事との紐づけを外す</button>` : '<button class="srow" data-m="post">この計画から投稿に進む</button>'}
+    ${C.admin ? '<button class="srow" data-m="pdf">PDFにする</button>' : ""}
     <button class="srow red" data-m="${own ? "del" : "leave"}">${own ? "この計画を消す" : "この計画から抜ける"}</button></div>`, (bs) => {
     bs.querySelectorAll("[data-m]").forEach((b) => (b.onclick = async () => {
       const k = b.dataset.m;
       if (k === "open") { C.closeSheet(); return; }
       if (k === "post") { C.closeSheet(); startPost(p); return; }
+      if (k === "pdf") { C.closeSheet(); makePdf(p); return; }
       if (k === "unlink") { p.articleId = null; touch(p); C.closeSheet(); after("unlink"); return; }
       if (k === "leave") {
         if (!confirm("この計画から抜けますか？\n名前と支払いの記録は、計画に残ります。")) return;
@@ -1003,6 +1005,62 @@ function planMenu(p, after) {
       C.closeSheet(); C.toast("計画を消しました"); after("del");
     }));
   });
+}
+// 計画をPDFにする（試作・管理者だけ）：予定（その日の写真つき）・予約と支払い・割り勘・メモを、A4のPDFにまとめる。予約の添付は入れない
+function pdfData(p) {
+  const n = p.members.length, ds = dayList(p), len = rangeLen(p);
+  const y = (s) => `${D(s).getFullYear()}年${fmtDay(s)}`;
+  const days = ds.map((k, i) => ({ label: `DAY ${i + 1}`, date: fmtDay(dateOf(p, k)),
+    items: p.items.filter((x) => onDay(p, x, k)).map((x) => `${typeL(x.type)}・${x.name}`),
+    text: String((p.days || {})[k] || "").trim(),
+    links: ((p.dlinks || {})[k] || []).filter((l) => l && l.url).map((l) => ({ name: l.name || "", url: l.url })) }));
+  let total = 0;
+  const items = p.items.map((x) => {
+    const j = toJPY(x, p), f = x.for || []; total += j || 0;
+    const when = x.date ? (isDn(x.date) ? `DAY ${String(x.date).slice(1)}` : fmtDay(x.date)) : "";
+    return { type: typeL(x.type), name: x.name || "",
+      sub: [when, j && n > 1 ? `${nameOf(p, x.payer)}が払った` : "", j && n > 1 ? (f.length === n ? "全員分" : f.map((id) => nameOf(p, id)).join("・") + "の分") : ""].filter(Boolean).join(" ・ "),
+      amount: j ? yen(Math.round(j)) : x.amount ? `${Number(x.amount).toLocaleString("ja-JP")} ${x.cur || ""}` : "",
+      sub2: j && x.cur !== "JPY" ? `${Number(x.amount).toLocaleString("ja-JP")} ${x.cur}` : "" };
+  });
+  return { title: titleOf(p),
+    period: len ? `${y(p.from)} – ${fmtDay(p.to)}（${len}日間）` : ds.length ? `日程は未定（${ds.length}日分）` : "",
+    members: n > 1 ? "メンバー：" + p.members.map((m) => m.name).join("・") : "",
+    days: days.some((d, i) => d.items.length || d.text || d.links.length || ((p.dphotos || {})[ds[i]] || []).length) ? days : [],
+    items, total: total ? yen(Math.round(total)) : "",
+    split: n > 1 ? settle(p).tr.map((t) => ({ from: nameOf(p, t.from), to: nameOf(p, t.to), amount: yen(t.v) })) : [],
+    notes: (p.notes || []).map((x) => String(x.text || "").trim()).filter(Boolean) };
+}
+let PDF_BUSY = false;
+async function makePdf(p) {
+  if (PDF_BUSY) return; PDF_BUSY = true;
+  C.toast("PDFを作っています…");
+  try {
+    const M = await import("./plan-pdf.js?v=202612081500");
+    const data = pdfData(p), ds = dayList(p);
+    // その日の写真：この端末にあればそれを、なければサーバーから取る。取れなかった写真は飛ばす
+    for (let i = 0; i < ds.length; i++) {
+      const got = [];
+      for (const f of ((p.dphotos || {})[ds[i]] || [])) {
+        let b = await cacheGet(f.id);
+        if (!b && f.url && navigator.onLine) try { const res = await fetch(f.url); if (res.ok) b = await res.blob(); } catch (e) {}
+        if (b) got.push(b);
+      }
+      if (data.days[i]) data.days[i].photos = got;
+    }
+    const r = await M.planPdf(data);
+    const name = (titleOf(p).replace(/[\\/:*?"<>|\n]/g, " ").trim().slice(0, 40) || "旅の計画") + ".pdf";
+    const file = new File([r.blob], name, { type: "application/pdf" }), url = URL.createObjectURL(r.blob);
+    const can = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+    // できあがってから、押してもらって共有する（作っている間に待つと、iPhoneは共有の画面を出してくれないことがある）
+    C.sheet(`<div class="shs mmenu"><h3 style="font-size:15px">PDFができました</h3><p class="qhint" style="margin:0 0 10px">${esc(name)}（${r.pages}ページ・${(r.blob.size / 1048576).toFixed(1)}MB）</p>
+      ${can ? '<button class="srow" data-m="share">共有・保存する</button>' : ""}<a class="srow" href="${url}" download="${esc(name)}" ${can ? "" : 'data-m="dl"'}>${can ? "この端末に保存する" : "保存する"}</a></div>`, (bs) => {
+      const b = bs.querySelector('[data-m="share"]');
+      if (b) b.onclick = async () => { try { await navigator.share({ files: [file] }); C.closeSheet(); } catch (e) { if (e && e.name !== "AbortError") C.toast("共有できませんでした"); } };
+    });
+    setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
+  } catch (e) { console.error(e); C.toast("PDFを作れませんでした"); }
+  PDF_BUSY = false;
 }
 function menu() { planMenu(P, (k) => { if (k === "del") C.back(); else if (k !== "leave") draw(); }); }
 
