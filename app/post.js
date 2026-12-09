@@ -81,19 +81,19 @@ function checks() {
   const legs = F.legs.filter(legFilled);
   const filled = F.days.filter((d) => d.summary.trim()).length;
   return [
-    { s: 0, l: "国", ok: F.countries.length > 0 },
-    ...(dom ? [{ s: 0, l: "都道府県", ok: F.prefectures.length > 0 }] : []),
-    { s: 0, l: "旅行時期", ok: !!(F.dateStart && F.dateEnd && daysVOf(F.dateStart, F.dateEnd)) },
-    { s: 0, l: "旅スタイル", ok: F.styles.length > 0 },
-    { s: 0, l: "トップ写真", ok: F.hero.length > 0 },
-    { s: 0, l: "タイトル", ok: !!F.title.trim() },
-    { s: 0, l: "リード文", ok: !!F.lead.trim() },
-    ...(!dom ? [{ s: 0, l: "治安", ok: !!F.safety }] : []),
-    { s: 1, l: "費用", ok: total() > 0 },
-    { s: 2, l: move ? "移動（1区間以上）" : "航空券（1航路以上）", ok: legs.length > 0 },
-    ...(!move ? [{ s: 2, l: "予約時期", ok: !!F.flightWhen.trim() }, { s: 2, l: "予約サイト", ok: !!F.flightSite.trim() }] : []),
-    { s: 4, l: `日程の一言（${filled}/${F.days.length}日）`, ok: F.days.length > 0 && filled === F.days.length },
-    { s: 5, l: "投稿者コメント", ok: !!F.comment.trim() }
+    { s: 0, k: "where", l: "国", ok: F.countries.length > 0 },
+    ...(dom ? [{ s: 0, k: "where", l: "都道府県", ok: F.prefectures.length > 0 }] : []),
+    { s: 0, k: "where", l: "旅行時期", ok: !!(F.dateStart && F.dateEnd && daysVOf(F.dateStart, F.dateEnd)) },
+    { s: 0, k: "where", l: "旅スタイル", ok: F.styles.length > 0 },
+    { s: 0, k: "hero", l: "トップ写真", ok: F.hero.length > 0 },
+    { s: 0, k: "title", l: "タイトル", ok: !!F.title.trim() },
+    { s: 0, k: "lead", l: "リード文", ok: !!F.lead.trim() },
+    ...(!dom ? [{ s: 0, k: "facts", l: "治安", ok: !!F.safety }] : []),
+    { s: 1, k: "cost", l: "費用", ok: total() > 0 },
+    { s: 2, k: "move", l: move ? "移動（1区間以上）" : "航空券（1航路以上）", ok: legs.length > 0 },
+    ...(!move ? [{ s: 2, k: "move", l: "予約時期", ok: !!F.flightWhen.trim() }, { s: 2, k: "move", l: "予約サイト", ok: !!F.flightSite.trim() }] : []),
+    { s: 4, k: "days", l: `日程の一言（${filled}/${F.days.length}日）`, ok: F.days.length > 0 && filled === F.days.length },
+    { s: 5, k: "comment", l: "投稿者コメント", ok: !!F.comment.trim() }
   ];
 }
 const stepOk = (i) => checks().filter((c) => c.s === i).every((c) => c.ok);
@@ -301,7 +301,7 @@ async function openPost(el, arg, ctx) {
   S.base = sig();
   shell();
   if (S.kind === "transit") loadMyTrips(ctx.me).then((l) => { S.trips = l; if (STEPS[S.step].k === "t_finish") drawStep(); }).catch(() => {});
-  else loadMyTransits(ctx.me).then((l) => { S.transits = l; if (F.transitSel === null) F.transitSel = l.filter((t) => editId && t.parentId === editId).map((t) => t.id); S.base = sig(); if (STEPS[S.step].k === "finish") drawStep(); }).catch(() => {});
+  else loadMyTransits(ctx.me).then((l) => { S.transits = l; if (F.transitSel === null) F.transitSel = l.filter((t) => editId && t.parentId === editId).map((t) => t.id); S.base = sig(); if (S.live) drawTransits(); else if (STEPS[S.step].k === "finish") drawStep(); }).catch(() => {});
   // 前回の入力が残っていれば
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(S.asKey) || "null"); } catch (e) {}
@@ -312,26 +312,47 @@ async function openPost(el, arg, ctx) {
 function shell() {
   const editing = !!S.edit;
   const title = editing ? (S.edit.status === "draft" ? "下書きを編集" : "投稿を編集") : S.kind === "transit" ? "トランジットを投稿" : "旅程を投稿";
-  root.innerHTML = C.bar(title, '<button class="ppvw" id="pPv">プレビュー</button><button class="pstn" id="pStepBtn"></button>')
+  // 記事の見た目のまま編集する画面（試作）：管理者の、旅程の投稿・編集だけ。右上のボタンで今までのステップ式と切り替えられる
+  const canLive = S.kind === "trip" && S.isAdmin;
+  S.live = canLive && liveWanted();
+  S.panel = null;
+  const modeBtn = canLive ? `<button class="ppvw lvmode" id="pMode">${S.live ? "ステップ式" : "記事で編集"}</button>` : "";
+  if (S.live) root.innerHTML = C.bar(title, '<button class="ppvw" id="pPv">プレビュー</button>' + modeBtn)
+    + '<div class="ps pform plive" id="pScroll"><div id="pBan"></div><div class="pbd" id="pBody"></div></div>'
+    + '<div class="pfoot"><button class="pdr" id="pDraft">下書き保存</button><button class="pnx" id="pNext"></button></div>';
+  else root.innerHTML = C.bar(title, '<button class="ppvw" id="pPv">プレビュー</button>' + modeBtn + '<button class="pstn" id="pStepBtn"></button>')
     + `<div class="pprog" id="pProg">${STEPS.map(() => "<i></i>").join("")}</div>`
     + '<div class="ps pform" id="pScroll"><div id="pBan"></div><div id="pAnim"><div class="phd" id="pHead"></div><div class="pbd" id="pBody"></div></div></div>'
     + `<div class="pfoot"><button class="pbk" id="pPrev" aria-label="前のステップへ"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>戻る</button><button class="pdr" id="pDraft">下書き保存</button><button class="pnx" id="pNext"></button></div>`;
-  root.querySelector("#pStepBtn").onclick = stepSheet;
+  if (!S.live) root.querySelector("#pStepBtn").onclick = stepSheet;
   root.querySelector("#pPv").onclick = () => C.preview(previewData());
   root.querySelector("#pDraft").onclick = () => submit("draft");
-  root.querySelector("#pPrev").onclick = () => goStep(S.step - 1);
-  root.querySelector("#pNext").onclick = () => { if (S.step < STEPS.length - 1) goStep(S.step + 1); else submit("publish"); };
+  if (!S.live) root.querySelector("#pPrev").onclick = () => goStep(S.step - 1);
+  root.querySelector("#pNext").onclick = () => { if (!S.live && S.step < STEPS.length - 1) goStep(S.step + 1); else submit("publish"); };
+  if (canLive) root.querySelector("#pMode").onclick = () => {
+    // 「前回の入力が残っています」が出ている間は切り替えない（画面を作り直すと、その案内が消えてしまうため）
+    if (S.paused) { C.toast("先に「続きから」か「消す」を選んでください"); return; }
+    try { localStorage.setItem(LIVE_KEY, S.live ? "0" : "1"); } catch (e) {}
+    C.haptic(); shell();
+  };
   // 戻るボタン：この端末に保存してから閉じる
   root.querySelector("[data-back]").addEventListener("click", () => { if (S.dirty) { autosave(); if (!S.paused) C.toast("入力内容はこの端末に残しました"); } }, true);
-  root.addEventListener("input", onInput);
-  root.addEventListener("change", onChange);
-  linkDates(root);
-  root.addEventListener("click", onClick);
+  // 画面を作り直しても（ステップ式 ⇄ 記事で編集）、入力の受け取りは1回だけ付ける
+  if (!root._pw) {
+    root._pw = true;
+    root.addEventListener("input", onInput);
+    root.addEventListener("change", onChange);
+    linkDates(root);
+    root.addEventListener("click", onClick);
+    // タイトルやDAYの一言は1行だけ：改行のキーは「入力おわり」にする（日本語の変換中は何もしない）
+    root.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.target.classList && e.target.classList.contains("lv1")) { e.preventDefault(); e.target.blur(); } });
+  }
   drawStep();
 }
 // ステップの切り替え：今の画面を進む方向へ流しながら消し、次の画面を反対側からゆっくり出す
 let stepAnim = null;
 function goStep(i) {
+  if (S.live) { const c = checks().find((x) => x.s === i && !x.ok); liveGo(c ? c.k : ["title", "cost", "move", "svc", "days", "comment"][i] || "title"); return; }
   i = Math.max(0, Math.min(STEPS.length - 1, i));
   if (i === S.step) return;
   const dir = i > S.step ? 1 : -1;
@@ -351,11 +372,13 @@ function goStep(i) {
   };
 }
 function drawProg() {
+  if (S && S.live) return liveProg();
   const p = root && root.querySelector("#pProg"); if (!p) return;
   [...p.children].forEach((x, i) => { x.className = (i === S.step ? "cur " : "") + (stepOk(i) ? "ok" : ""); });
   const b = root.querySelector("#pStepBtn"); if (b) b.innerHTML = `<span class="num">${S.step + 1}</span>/${STEPS.length}`;
 }
 function drawStep() {
+  if (S.live) { drawLive(); if (S.panel) drawPanel(); return; }
   const st = STEPS[S.step];
   root.querySelector("#pHead").innerHTML = `<small class="num">STEP ${S.step + 1}</small><h2>${esc(st.t())}</h2><p>${esc(st.h())}</p>`;
   root.querySelector("#pBody").innerHTML = BODY[st.k]();
@@ -411,7 +434,10 @@ const BODY = {
     return fld("トップ写真", `<div class="pph" data-ph="hero"></div><p class="qhint">1枚目が表紙（サムネ）になります。タップで並べ替え・削除。</p>`)
       + fld("タイトル", `<input class="pfi" data-f="title" value="${esc(F.title)}" placeholder="${esc(ex("title"))}">`)
       + fld("リード文", `<textarea class="pfi pfauto" data-f="lead" rows="1" placeholder="${esc(ex("lead"))}">${esc(F.lead)}</textarea>`, "短い一言")
-      + (!isDom() ? fld("治安", `<div class="prad">${SAFETY.map((v) => `<button class="frow ${F.safety === v ? "on" : ""}" data-safety="${esc(v)}"><span class="bx rd"></span><span class="nm">${v}</span></button>`).join("")}</div>`) : "")
+      + BODY.facts();
+  },
+  facts() {
+    return (!isDom() ? fld("治安", `<div class="prad">${SAFETY.map((v) => `<button class="frow ${F.safety === v ? "on" : ""}" data-safety="${esc(v)}"><span class="bx rd"></span><span class="nm">${v}</span></button>`).join("")}</div>`) : "")
       + fld("旅の難易度", `<div class="pstar">${[1, 2, 3, 4, 5].map((v) => `<button data-star="${v}" class="${v <= F.difficulty ? "on" : ""}" aria-label="${v}">★</button>`).join("")}<small>${["", "かんたん", "やや易しい", "ふつう", "やや難しい", "難しい"][F.difficulty]}</small></div>`);
   },
   cost() {
@@ -472,6 +498,148 @@ function dayHtml(d, i) {
     </div></div>`;
 }
 
+// ---------- 記事の見た目のまま編集（試作・管理者だけ） ----------
+// 公開後の記事と同じ並び・同じ見た目の画面を出し、タップしたところをそのまま埋めていく。
+// タイトル・リード文・DAYの一言・コメントはその場で書く。国や費用などの細かい入力は、下から出る画面（中身はステップ式と同じ）で入れる。
+// 保存される中身（F）も、保存の処理もステップ式と同じ。
+const LIVE_KEY = "tbs-post-live";
+const liveWanted = () => { try { return localStorage.getItem(LIVE_KEY) !== "0"; } catch (e) { return true; } };
+const LCOL = ["#1f6f5b", "#e2683b", "#5aa88c", "#f3a07c", "#9cc9b6", "#c9a46b", "#7a8fa6", "#d9cbb2"];
+const fullUrl = (it) => it.url || (it.file ? (it._full = it._full || URL.createObjectURL(it.file)) : "");
+function livePeriod() {
+  if (!F.dateStart || !F.dateEnd) return "";
+  const a = F.dateStart.split("-"), b = F.dateEnd.split("-");
+  return `${a[0]}.${a[1]}.${a[2]} – ${a[0] === b[0] ? "" : b[0] + "."}${b[1]}.${b[2]}`;
+}
+const lvAdd = (key, label, need) => `<div class="lvadd" data-lopen="${key}"><span>＋</span><b>${label}</b><small>${need ? "必須" : "任意"}</small></div>`;
+const lvHead = (t, key, sub = "") => `<div class="dh"><h2>${t}</h2>${key ? `<small class="lved" data-lopen="${key}">編集</small>` : sub ? `<small class="lvsub">${sub}</small>` : ""}</div>`;
+
+function liveHtml() {
+  const d = toData(), dom = isDom(), mv = isMove(), t = total();
+  const n = nightsOf(F.dateStart, F.dateEnd);
+  const tags = [F.countries.map((v) => cinfo(v).jp).join("・"), dom ? F.prefectures.join("・") : "", n === 1 ? "日帰り" : n > 1 ? `${n - 1}泊${n}日` : "",
+    ...F.styles.map((v) => { const x = STYLES.find((y) => y.v === v) || {}; return x.tag || x.l || ""; })].filter(Boolean);
+  const hero = F.hero.length
+    ? `<div class="lvhero" data-lopen="hero"><div class="lvhimg" style="background-image:url('${esc(fullUrl(F.hero[0]))}')"></div><span class="lvhc">写真${F.hero.length}枚・編集</span></div>`
+    : `<label class="lvhero lvh0"><input type="file" accept="image/jpeg,image/png" multiple hidden data-phin="hero"><span>＋</span><b>表紙の写真を追加</b><small>1枚目が表紙になります</small></label>`;
+  const stars = "★".repeat(F.difficulty) + "☆".repeat(5 - F.difficulty);
+  const facts = dom ? [["旅行時期", livePeriod()], ["難易度", stars]]
+    : [["通貨", F.countries.length ? currencyOf(F.countries) : ""], ["言語", F.countries.length ? languageOf(F.countries) : ""], ["治安", F.safety || "?"], ["難易度", stars]];
+  const lab = (it) => (mv && it.k === "flight" ? "移動" : mv && it.k === "transit" ? "現地の交通" : it.l);
+  const crow = COST_ITEMS.map((it) => [lab(it), Number(F.costs[it.k]) || 0]).filter((c) => c[1] > 0).sort((a, b) => b[1] - a[1]);
+  const mvName = mv ? "移動" : "航空券";
+  const emp = F.days.map((x) => !x.photos.length);
+  return `<div class="lv">${hero}
+    <div class="sheet">
+      ${tags.length ? `<div class="meta lvtap" data-lopen="where">${tags.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : lvAdd("where", "国・時期・旅スタイルを選ぶ", true)}
+      <textarea class="lvin lvh1 lv1 pfauto" data-f="title" data-lk="title" rows="1" placeholder="タイトルを書く">${esc(F.title)}</textarea>
+      <textarea class="lvin lvlead pfauto" data-f="lead" data-lk="lead" rows="1" placeholder="リード文（この旅を短い一言で）">${esc(F.lead)}</textarea>
+      <div class="sau"><b>${esc(S.nickname || "")}</b><span>${esc(dom ? "" : livePeriod())}</span></div>
+      <div class="facts lvtap" data-lopen="facts" style="grid-template-columns:repeat(${facts.length},1fr)">${facts.map((f) => `<div><small>${f[0]}</small>${f[1] === "?" ? '<em class="lvph">選ぶ</em>' : esc(f[1] || "—")}</div>`).join("")}</div>
+      ${t > 0 ? `<div class="cost lvtap" data-lopen="cost"><div class="h"><span>この旅にかかった費用</span><b>${yen(t)}</b></div>
+        <div class="bar">${crow.map((c, i) => `<span style="flex:${c[1]};background:${LCOL[i % LCOL.length]}"></span>`).join("")}</div>
+        <div class="lg">${crow.map((c, i) => `<button tabindex="-1"><i style="background:${LCOL[i % LCOL.length]}"></i>${esc(c[0])}<b>${yen(c[1])}</b></button>`).join("")}</div></div>`
+        : `<div class="lvgap"></div>${lvAdd("cost", "かかった費用を入れる", true)}`}
+      ${d.flights.length ? `${lvHead(mvName, "move")}<div class="rows2 lvtap" data-lopen="move">${d.flights.map((f, i) => `<div class="r2"><small>${mv ? "区間" : "航路"}${i + 1}</small><div>${esc(f.route || "")}<span>${esc(f.airline || "")}</span></div>${f.price ? `<b>${yen(f.price)}</b>` : ""}</div>`).join("")}
+        ${d.flightWhen ? `<div class="r2"><small>予約時期</small><div>${esc(d.flightWhen)}</div></div>` : ""}${d.flightSite ? `<div class="r2"><small>予約サイト</small><div>${esc(d.flightSite)}</div></div>` : ""}</div>`
+        : `${lvHead(mvName)}${lvAdd("move", mv ? "移動の手段と値段を入れる" : "航空券を入れる", true)}`}
+      ${d.services.length ? `${lvHead("利用サービス", "svc")}<div class="rows2 lvtap" data-lopen="svc">${d.services.map((x) => `<div class="r2"><small>${esc(x.label || "")}</small><div>${(x.items || []).map(esc).join("<br>")}</div></div>`).join("")}</div>`
+        : `${lvHead("利用サービス")}${lvAdd("svc", "使ったサービスを選ぶ", false)}`}
+      ${lvHead("旅の記録", "", `${F.days.length}日間`)}
+      <div class="days lvdays${emp.every(Boolean) ? " alln" : emp[0] ? " f0" : ""}">${F.days.map((x, i) => liveDay(x, i, emp)).join("")}</div>
+      <div class="lvdadd"><button data-dayadd>＋ 日を追加</button>${n > F.days.length && n <= 60 ? `<button data-daysync>旅行時期に合わせて${n}日分にする</button>` : ""}</div>
+      <div class="pauto lvauto"><button class="btn-g" id="pAuto">本文から場所を自動検出</button><p class="qhint">各日の文章をAIが読んで観光地を推定し、地図にピンを置きます。</p><p class="qhint" id="pAutoMsg" style="white-space:pre-line"></p></div>
+      ${lvHead("投稿者のコメント")}
+      <textarea class="lvin lvcm pfauto" data-f="comment" data-lk="comment" rows="3" placeholder="${esc(ex("comment"))}">${esc(F.comment)}</textarea>
+      <p class="qhint">安く抑えた工夫・こうしておけばよかった点・持ち物・現地のリアルな本音を。</p>
+      ${lvHead("公開の設定")}
+      <div class="pf"><label class="qlb">トランジット記事を紐付け<span class="po">任意</span></label><div id="pTr"></div><a class="qhint lk" href="#p-transit${S.edit ? "~" + esc(S.edit.id) : ""}">＋ トランジット記事を新しく投稿する</a></div>
+      <div class="pf pcol" id="pCollab"></div>
+    </div></div>`;
+}
+function liveDay(x, i, emp) {
+  const text = x.text.trim();
+  const bits = [text ? "文章" : "", x.photos.length ? `写真${x.photos.length}枚` : "", x.places.length ? `場所${x.places.length}か所` : ""].filter(Boolean);
+  const mark = x.photos.length
+    ? `<div class="th" data-lvth="${i}" ${x.photos[0].url ? `style="background-image:url('${esc(x.photos[0].url)}')"` : ""}></div>`
+    : `<div class="tl${i && emp[i - 1] ? " up" : ""}${i < F.days.length - 1 && emp[i + 1] ? " dn" : ""}"><i></i></div>`;
+  return `<div class="day lvd${x.photos.length ? "" : " nd"}" data-day="${i}">
+    <div class="lvdr">${mark}<div class="lvdc"><small>DAY ${i + 1}${dayDate(i) ? "　" + dayDate(i) : ""}</small>
+      <textarea class="lvin lvsum lv1 pfauto" data-df="summary" rows="1" placeholder="${i === 0 ? esc(ex("sum")) : "この日を一言で"}">${esc(x.summary)}</textarea></div>
+      <button class="pdm" data-daymenu="${i}" aria-label="並べ替え・追加・削除">⋯</button></div>
+    <div class="lvdb">${x.memo ? `<div class="pdmemo"><small>計画のときのメモ</small>${esc(x.memo)}</div>` : ""}${text ? `<p class="lvtx" data-lopen="day:${i}">${esc(text)}</p>` : ""}
+      <div class="lvdx" data-lopen="day:${i}">${bits.length ? esc(bits.join("・")) + "を編集" : "＋ 文章・写真・場所を追加"}</div></div></div>`;
+}
+function drawLive() {
+  const body = root.querySelector("#pBody"); if (!body) return;
+  body.innerHTML = liveHtml();
+  body.querySelectorAll(".pfauto").forEach(fitAuto);
+  requestAnimationFrame(() => body.querySelectorAll(".pfauto").forEach(fitAuto));
+  // まだアップロードしていない写真（端末の中のファイル）は、小さくしたものをあとから当てはめる
+  body.querySelectorAll("[data-lvth]").forEach(async (el) => { const it = F.days[+el.dataset.lvth].photos[0]; if (it && it.file) { const u = await preview(it.file); el.style.backgroundImage = `url('${u}')`; } });
+  mountFinish();
+  root.querySelector("#pDraft").hidden = !!(S.edit && ["published", "hidden"].includes(S.edit.status));
+  liveProg();
+}
+// 下のボタン：足りない項目があれば「投稿まであと◯項目」（押すと一覧）、そろえば「投稿する」
+function liveProg() {
+  const nx = root && root.querySelector("#pNext"); if (!nx) return;
+  const miss = checks().filter((c) => !c.ok).length;
+  nx.textContent = miss ? `投稿まであと${miss}項目` : !S.edit ? "投稿する" : ["published", "hidden"].includes(S.edit.status) ? "この内容で更新する" : "更新して申請する";
+  nx.classList.toggle("go", !miss);
+}
+// 足りない項目の場所へ：その場で書く項目は入力欄へ、ほかは入力画面を開く
+function liveGo(k) {
+  const sc = root.querySelector("#pScroll");
+  const focus = (el) => { if (!el) return; el.scrollIntoView({ block: "center", behavior: "smooth" }); setTimeout(() => el.focus({ preventScroll: true }), 350); };
+  if (k === "title" || k === "lead" || k === "comment") return focus(root.querySelector(`[data-lk="${k}"]`));
+  if (k === "days") { const i = F.days.findIndex((x) => !x.summary.trim()); return focus(root.querySelector(`.lvd[data-day="${Math.max(i, 0)}"] .lvsum`)); }
+  if (k === "hero" && !F.hero.length) { sc.scrollTo({ top: 0, behavior: "smooth" }); const h = root.querySelector(".lvh0"); if (h) { h.classList.remove("lvflash"); void h.offsetWidth; h.classList.add("lvflash"); } return; }
+  livePanel(k);
+}
+// 下から出る入力画面（中身はステップ式の各ステップと同じもの）
+const PANEL_T = { where: "国・時期・旅スタイル", facts: "治安・難易度", hero: "トップ写真", cost: "費用", move: () => (isMove() ? "移動" : "航空券"), svc: "利用サービス" };
+function panelBody(key) {
+  if (key.startsWith("day:")) {
+    const i = +key.slice(4), x = F.days[i]; if (!x) return "";
+    const pins = x.places.length ? x.places.map((p) => esc(p.name || "名前なしのピン")).join("、") : "";
+    return `<div data-day="${i}">${x.memo ? `<div class="pdmemo"><small>計画のときのメモ</small>${esc(x.memo)}</div>` : ""}
+      ${fld("その日の文章", `<textarea class="pfi" data-df="text" rows="6" placeholder="観光地を挙げるだけでもOK">${esc(x.text)}</textarea>`, "任意")}
+      ${fld("写真", `<div class="pph" data-ph="d${i}"></div>`, "任意")}
+      ${fld("場所", `<button class="ppk" data-daymap="${i}"><span class="${pins ? "" : "ph"}">${pins || "地図でピンを置く"}</span><b>${x.places.length ? x.places.length + "か所" : ""}</b></button>`, "任意")}</div>`;
+  }
+  if (key === "hero") return fld("トップ写真", '<div class="pph" data-ph="hero"></div><p class="qhint">1枚目が表紙（サムネ）になります。タップで並べ替え・削除。</p>');
+  return BODY[key] ? BODY[key]() : "";
+}
+function livePanel(key) {
+  if (S.panel) return;
+  if (key.startsWith("day:") && !F.days[+key.slice(4)]) return;
+  S.panel = key;
+  const title = key.startsWith("day:") ? `DAY ${+key.slice(4) + 1}` : typeof PANEL_T[key] === "function" ? PANEL_T[key]() : PANEL_T[key] || "";
+  const ov = document.createElement("div");
+  ov.className = "pmap lvp";
+  ov.innerHTML = `<div class="bar2"><b>${esc(title)}</b><button class="mo" id="lvDone" style="font-size:15px;font-weight:700;color:var(--green)">完了</button></div><div class="lvpb pform"><div class="pbd" id="lvBody"></div></div>`;
+  root.appendChild(ov);
+  drawPanel();
+  requestAnimationFrame(() => ov.classList.add("open"));
+  C.haptic();
+  ov.querySelector("#lvDone").onclick = () => {
+    if (document.activeElement && ov.contains(document.activeElement)) document.activeElement.blur();
+    S.panel = null;
+    ov.classList.remove("open"); setTimeout(() => ov.remove(), 300);
+    drawLive();
+  };
+}
+function drawPanel() {
+  const body = root.querySelector("#lvBody"); if (!body || !S.panel) return;
+  const sc = body.parentNode, top = sc.scrollTop;
+  body.innerHTML = panelBody(S.panel);
+  body.querySelectorAll("[data-ph]").forEach(drawPhotos);
+  body.querySelectorAll(".pfauto").forEach(fitAuto);
+  sc.scrollTop = top;
+}
+
+
 // ---------- 入力 ----------
 // 1行の入力欄を、書いた長さに合わせてのばす
 function fitAuto(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
@@ -491,8 +659,9 @@ function linkDates(box) {
 }
 
 function onInput(e) {
-  if (e.target.classList && e.target.classList.contains("pfauto")) fitAuto(e.target);   // 書いた分だけ縦にのびる
   const t = e.target;
+  if (t.classList && t.classList.contains("lv1") && /[\r\n]/.test(t.value)) t.value = t.value.replace(/[\r\n]+/g, " ");   // 貼り付けた文の改行は空白に
+  if (t.classList && t.classList.contains("pfauto")) fitAuto(t);   // 書いた分だけ縦にのびる
   if (t.dataset.f) { F[t.dataset.f] = t.type === "checkbox" ? t.checked : t.value; dirty(); return; }
   if (t.dataset.cost) {
     F.costs[t.dataset.cost] = t.value;
@@ -533,8 +702,11 @@ function syncDays() {
   dirty();
 }
 function onClick(e) {
+  // 記事で編集：タップした部分の入力画面を開く（⋯ などのボタンはそのまま下の処理へ）
+  if (S.live) { const lo = e.target.closest("[data-lopen]"); if (lo && !e.target.closest("[data-daymenu]")) { livePanel(lo.dataset.lopen); return; } }
   const t = e.target.closest("button,a"); if (!t) return;
   const d = t.dataset;
+  if (d.daysync !== undefined) { syncDays(); drawStep(); return; }
   if (t.id === "pkCountry") return countrySheet(S.kind === "transit");
   if (t.id === "pkPref") return prefSheet();
   if (t.id === "pkStyle") return styleSheet();
@@ -602,6 +774,7 @@ function addFiles(key, files) {
   phArr(key).push(...ok.map((file) => ({ file })));
   const box = root.querySelector(`[data-ph="${key}"]`); if (box) drawPhotos(box);
   dirty();
+  if (S.live && !S.panel) drawLive();   // 記事で編集：表紙の枠から直接えらんだとき
 }
 function photoMenu(key, i) {
   const arr = phArr(key);
@@ -928,12 +1101,12 @@ function showSurvey(onDone) {
 async function submit(mode) {
   if (S.saving) return;
   if (S.kind === "transit" && mode === "draft" && !F.countries.length) { C.toast("下書きでも経由した国は必要です"); goStep(0); return; }
-  if (S.kind !== "transit" && mode === "draft" && !F.title.trim()) { C.toast("下書きでもタイトルは必要です"); goStep(0); return; }
+  if (S.kind !== "transit" && mode === "draft" && !F.title.trim()) { C.toast("下書きでもタイトルは必要です"); if (S.live) liveGo("title"); else goStep(0); return; }
   if (mode === "publish") {
     const miss = checks().filter((c) => !c.ok);
     if (miss.length) {
       C.sheet(`<div class="shs mmenu"><h3 style="font-size:15px">あと${miss.length}項目で投稿できます</h3>${miss.map((c) => `<button class="srow" data-j="${c.s}">${esc(c.l)}<small style="margin-left:auto;color:var(--muted)">${esc(STEPS[c.s].t())} ›</small></button>`).join("")}</div>`,
-        (bs) => bs.querySelectorAll("[data-j]").forEach((b) => (b.onclick = () => { C.closeSheet(); goStep(+b.dataset.j); })));
+        (bs) => bs.querySelectorAll("[data-j]").forEach((b, n) => (b.onclick = () => { C.closeSheet(); if (S.live) liveGo(miss[n].k); else goStep(+b.dataset.j); })));
       return;
     }
   }
@@ -971,7 +1144,7 @@ async function submit(mode) {
         loadMyTransits(S.uid).then((l) => {
           S.transits = l; F.transitSel = F.transitSel || [];
           if (!F.transitSel.includes(newId)) F.transitSel.push(newId);
-          dirty(); if (STEPS[S.step].k === "finish") drawStep();
+          dirty(); if (S.live) drawTransits(); else if (STEPS[S.step].k === "finish") drawStep();
         }).catch(() => {});
       }, 450);
     } : () => C.done(r.id);
