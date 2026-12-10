@@ -575,14 +575,14 @@ function liveDay(x, i, emp) {
     : `<div class="tl${i && emp[i - 1] ? " up" : ""}${i < F.days.length - 1 && emp[i + 1] ? " dn" : ""}"><i></i></div>`;
   const ph = x.photos.length
     ? `<div class="dpw"><div class="dphotos">${x.photos.map((it) => `<img src="${esc(fullUrl(it))}" alt="">`).join("")}</div>${x.photos.length > 1 ? `<span class="dpc">1/${x.photos.length}</span>` : ""}<button class="lvgadd" data-lopen="day:${i}" aria-label="写真を追加・編集">＋</button></div>`
-    : `<label class="lvdph0"><input type="file" accept="image/jpeg,image/png" multiple hidden data-phin="d${i}"><span>＋</span>写真を追加</label>`;
+    : `<label class="lvdph0"><input type="file" accept="image/jpeg,image/png" multiple hidden data-phin="d${i}"><span>＋</span>写真を追加<small>（任意）</small></label>`;
   const pins = x.places.map((p) => p.name || "名前なしのピン").join("、");
   return `<div class="day lvd${x.photos.length ? "" : " nd"}${x.open ? " open" : ""}" data-day="${i}">
     <div class="lvdr">${mark}<div class="lvdc"><small>DAY ${i + 1}${dayDate(i) ? "　" + dayDate(i) : ""}</small>
       <textarea class="lvin lvsum lv1 pfauto" data-df="summary" rows="1" placeholder="${i === 0 ? esc(ex("sum")) : "この日を一言で"}">${esc(x.summary)}</textarea></div>
       <button class="pm" data-lvopen="${i}" aria-label="開く・閉じる">＋</button></div>
     <div class="body"><div class="bin">${x.memo ? `<div class="pdmemo"><small>計画のときのメモ</small>${esc(x.memo)}</div>` : ""}${ph}
-      <textarea class="lvin lvtxt pfauto" data-df="text" rows="2" placeholder="この日のことを書く（観光地を挙げるだけでもOK）">${esc(x.text)}</textarea>
+      <textarea class="lvin lvtxt pfauto" data-df="text" rows="2" placeholder="この日の文章（任意）">${esc(x.text)}</textarea>
       <div class="lvdft"><button class="lvpl" data-daymap="${i}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 21s-6.5-5.8-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.2 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.2"/></svg><span>${pins ? esc(pins) : "場所を追加"}</span></button><button class="lvdmn" data-daymenu="${i}">並べ替え・削除</button></div>
     </div></div></div>`;
 }
