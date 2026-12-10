@@ -315,10 +315,13 @@ async function openPost(el, arg, ctx) {
 function shell() {
   const editing = !!S.edit;
   const title = editing ? (S.edit.status === "draft" ? "下書きを編集" : "投稿を編集") : S.kind === "transit" ? "トランジットを投稿" : "旅程を投稿";
-  // 記事の見た目のまま編集する画面（試作）：管理者の、旅程の投稿・編集だけ。右上のボタンで今までのステップ式と切り替えられる
-  const canLive = S.kind === "trip" && S.isAdmin;
+  // 記事の見た目のまま編集する画面：旅程の投稿・編集は、みんなこの画面から始まる（2026-12-10 に管理者だけの試作から全員へ）。
+  // 右上のボタンで、今までのステップ式にいつでも戻せる（選んだ方は端末が覚える）。トランジット記事はステップ式のまま
+  const canLive = S.kind === "trip";
   S.live = canLive && liveWanted();
   S.panel = null;
+  // 一番上の一言（「公開される記事と同じ形です…」）は、この端末ではじめて開いた1回だけ出す
+  if (S.live && S.note === undefined) { try { S.note = !localStorage.getItem("tbs-post-note"); localStorage.setItem("tbs-post-note", "1"); } catch (e) { S.note = false; } }
   const modeBtn = canLive ? `<button class="ppvw lvmode" id="pMode">${S.live ? "ステップ式" : "記事で編集"}</button>` : "";
   if (S.live) root.innerHTML = C.bar(title, '<button class="ppvw" id="pPv">プレビュー</button>' + modeBtn)
     + '<div class="ps pform plive" id="pScroll"><div id="pBan"></div><div class="pbd" id="pBody"></div></div>'
@@ -535,7 +538,7 @@ function liveHtml() {
   const crow = COST_ITEMS.map((it) => [lab(it), Number(F.costs[it.k]) || 0]).filter((c) => c[1] > 0).sort((a, b) => b[1] - a[1]);
   const mvName = mv ? "移動" : "航空券";
   const emp = F.days.map((x) => !x.photos.length);
-  return `<div class="lv">${hero}
+  return `<div class="lv">${S.note && !F.title.trim() && !F.hero.length ? '<p class="lvnote">公開される記事と同じ形です。タップしたところを、そのまま書いていけます。</p>' : ""}${hero}
     <div class="sheet">
       ${tags.length ? `<div class="meta lvtap" data-lopen="where">${tags.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : lvAdd("where", "国・時期・旅スタイルを選ぶ", true)}
       <textarea class="lvin lvh1 lv1 pfauto" data-f="title" data-lk="title" rows="1" placeholder="タイトルを書く">${esc(F.title)}</textarea>
@@ -908,7 +911,7 @@ async function photoPlaces(day, files) {
   const got = await Promise.all(files.map(exifGps));
   // 何枚目の写真か（その日の写真の並びで）を一緒に覚えておく
   const pts = got.map((g, k) => g && { ...g, ph: day.photos.findIndex((it) => it.file === files[k]) + 1 }).filter(Boolean);
-  if (!pts.length) { C.toast("写真に位置情報がありませんでした"); return; }
+  if (!pts.length) { if (S.isAdmin) C.toast("写真に位置情報がありませんでした"); return; }   // 位置情報のない写真はふつうにあるので、知らせるのは管理者（動作の確認用）だけ
   // 近い写真（約300m以内）は1か所にまとめる。もう地図にある場所・もう候補にある場所は足さない
   const have = [...day.places, ...(day.sug || [])], add = [];
   for (const p of pts) if (![...have, ...add].some((q) => kmBetween(p, q) < 0.3)) add.push(p);

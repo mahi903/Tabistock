@@ -2286,3 +2286,5 @@ button.pliv small{color:var(--green);font-weight:700}
 .pmed button.del{color:#d4493f}
 .pmed button[hidden]{display:none}
 .pmr button.num{width:22px;padding:6px 0;font-size:13px;color:var(--terra);text-align:left}
+/* 記事で編集：この端末ではじめて開いた1回だけ出す一言（タイトルか表紙を入れると消える） */
+.lvnote{padding:10px 20px;font-size:12.5px;line-height:1.6;color:var(--green);background:var(--green-t);border-bottom:1px solid var(--line)}
