@@ -533,7 +533,7 @@ function liveHtml() {
     : `<label class="lvhero lvh0"><input type="file" accept="image/jpeg,image/png" multiple hidden data-phin="hero"><span>＋</span><b>表紙の写真を追加</b><small>1枚目が表紙になります</small></label>`;
   const stars = "★".repeat(F.difficulty) + "☆".repeat(5 - F.difficulty);
   const facts = dom ? [["旅行時期", livePeriod()], ["難易度", stars]]
-    : [["通貨", F.countries.length ? currencyOf(F.countries) : ""], ["言語", F.countries.length ? languageOf(F.countries) : ""], ["治安", F.safety || "?"], ["難易度", stars]];
+    : [["通貨", F.countries.length ? currencyOf(F.countries) : ""], ["言語", F.countries.length ? languageOf(F.countries) : ""], ["治安", F.safety], ["難易度", stars]];
   const lab = (it) => (mv && it.k === "flight" ? "移動" : mv && it.k === "transit" ? "現地の交通" : it.l);
   const crow = COST_ITEMS.map((it) => [lab(it), Number(F.costs[it.k]) || 0]).filter((c) => c[1] > 0).sort((a, b) => b[1] - a[1]);
   const mvName = mv ? "移動" : "航空券";
@@ -544,7 +544,7 @@ function liveHtml() {
       <textarea class="lvin lvh1 lv1 pfauto" data-f="title" data-lk="title" rows="1" placeholder="タイトルを書く">${esc(F.title)}</textarea>
       <textarea class="lvin lvlead pfauto" data-f="lead" data-lk="lead" rows="1" placeholder="リード文（この旅を短い一言で）">${esc(F.lead)}</textarea>
       <div class="sau"><b>${esc(S.nickname || "")}</b><span>${esc(dom ? "" : livePeriod())}</span></div>
-      <div class="facts lvtap" data-lopen="facts" style="grid-template-columns:repeat(${facts.length},1fr)">${facts.map((f) => `<div><small>${f[0]}</small>${f[1] === "?" ? '<em class="lvph">選ぶ</em>' : esc(f[1] || "—")}</div>`).join("")}</div>
+      <div class="facts" style="grid-template-columns:repeat(${facts.length},1fr)">${facts.map((f) => `<div><small>${f[0]}</small>${esc(f[1] || "—")}</div>`).join("")}</div>
       ${t > 0 ? `<div class="cost lvtap" data-lopen="cost"><div class="h"><span>この旅にかかった費用</span><b>${yen(t)}</b></div>
         <div class="bar">${crow.map((c, i) => `<span style="flex:${c[1]};background:${LCOL[i % LCOL.length]}"></span>`).join("")}</div>
         <div class="lg">${crow.map((c, i) => `<button tabindex="-1"><i style="background:${LCOL[i % LCOL.length]}"></i>${esc(c[0])}<b>${yen(c[1])}</b></button>`).join("")}</div></div>`
@@ -620,10 +620,11 @@ function liveGo(k) {
   if (k === "title" || k === "lead" || k === "comment") return focus(root.querySelector(`[data-lk="${k}"]`));
   if (k === "days") { const i = F.days.findIndex((x) => !x.summary.trim()); return focus(root.querySelector(`.lvd[data-day="${Math.max(i, 0)}"] .lvsum`)); }
   if (k === "hero" && !F.hero.length) { sc.scrollTo({ top: 0, behavior: "smooth" }); const h = root.querySelector(".lvh0"); if (h) { h.classList.remove("lvflash"); void h.offsetWidth; h.classList.add("lvflash"); } return; }
+  if (k === "facts") { livePanel("where"); setTimeout(() => { const el = root.querySelector(".lvp [data-safety], .lvp [data-star]"); if (el) el.scrollIntoView({ block: "center", behavior: "smooth" }); }, 380); return; }
   livePanel(k);
 }
 // 下から出る入力画面（中身はステップ式の各ステップと同じもの）
-const PANEL_T = { people: "タグ付け", transit: "トランジット記事", where: "基本情報", facts: "治安・難易度", hero: "トップ写真", cost: "費用", move: () => (isMove() ? "移動" : "航空券"), svc: "利用サービス" };
+const PANEL_T = { people: "タグ付け", transit: "トランジット記事", where: "基本情報", hero: "トップ写真", cost: "費用", move: () => (isMove() ? "移動" : "航空券"), svc: "利用サービス" };
 function panelBody(key) {
   if (key.startsWith("day:")) {
     const i = +key.slice(4); if (!F.days[i]) return "";
