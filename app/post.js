@@ -583,6 +583,7 @@ function liveDay(x, i, emp) {
       <button class="pm" data-lvopen="${i}" aria-label="開く・閉じる">＋</button></div>
     <div class="body"><div class="bin">${x.memo ? `<div class="pdmemo"><small>計画のときのメモ</small>${esc(x.memo)}</div>` : ""}${ph}
       <textarea class="lvin lvtxt pfauto" data-df="text" rows="2" placeholder="この日の文章（任意）">${esc(x.text)}</textarea>
+      ${sugOk(x).length ? `<div class="lvsug"><p>写真の位置情報から、場所が${sugOk(x).length}か所見つかりました。<small>${esc(sugOk(x).map((p) => p.name).filter(Boolean).join("、"))}</small></p><div><button class="go" data-sugadd="${i}">地図に追加</button><button data-sugno="${i}">入れない</button></div></div>` : ""}
       <div class="lvdft"><button class="lvpl" data-daymap="${i}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 21s-6.5-5.8-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.2 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.2"/></svg><span>${pins ? esc(pins) : "場所を追加"}</span></button><button class="lvdmn" data-daymenu="${i}">並べ替え・削除</button></div>
     </div></div></div>`;
 }
@@ -728,6 +729,8 @@ function onClick(e) {
   const t = e.target.closest("button,a"); if (!t) return;
   const d = t.dataset;
   if (d.daysync !== undefined) { syncDays(); drawStep(); return; }
+  if (d.sugadd !== undefined) { sugAdd(+d.sugadd); return; }
+  if (d.sugno !== undefined) { F.days[+d.sugno].sug = []; drawStep(); return; }
   if (d.lvopen !== undefined) { const x = F.days[+d.lvopen], el = t.closest(".lvd"); x.open = !x.open; el.classList.toggle("open", x.open); el.querySelectorAll(".pfauto").forEach(fitAuto); C.haptic(); return; }
   if (d.pm) { S.pm = d.pm; const w = t.closest(".lvpp"); w.dataset.m = d.pm; w.querySelector(".seg").classList.toggle("rt", d.pm === "co"); w.querySelectorAll("[data-pm]").forEach((b) => b.classList.toggle("on", b === t)); C.haptic(); return; }
   if (t.id === "pkCountry") return countrySheet(S.kind === "transit");
@@ -861,6 +864,82 @@ function addFiles(key, files) {
   const box = root.querySelector(`[data-ph="${key}"]`); if (box) drawPhotos(box);
   dirty();
   if (S.live && !S.panel) drawLive();   // 記事で編集：表紙の枠から直接えらんだとき
+  if (S.live && /^d\d+$/.test(key)) photoPlaces(F.days[+key.slice(1)], ok);
+}
+
+// ---------- 写真の位置情報から、その日の場所の候補を作る（試作・記事で編集だけ） ----------
+// 写真ファイルに入っている撮影場所（EXIFのGPS）を読む。読むのはこの端末の中だけで、写真を外へ送ることはしない。
+// アップロードする写真は小さく作り直すので、位置情報そのものは公開される写真には残らない。地図に出るのは、本人が「追加」を押した場所だけ。
+async function exifGps(file) {
+  try {
+    if (!/jpe?g$/i.test(file.type) && !/\.jpe?g$/i.test(file.name)) return null;
+    const v = new DataView(await file.slice(0, 262144).arrayBuffer());
+    if (v.getUint16(0) !== 0xffd8) return null;
+    let o = 2;
+    while (o + 4 < v.byteLength) {
+      const mk = v.getUint16(o), len = v.getUint16(o + 2);
+      if ((mk & 0xff00) !== 0xff00 || mk === 0xffda) return null;
+      if (mk === 0xffe1 && v.getUint32(o + 4) === 0x45786966) {
+        const t = o + 10, le = v.getUint16(t) === 0x4949;
+        const u16 = (a) => v.getUint16(a, le), u32 = (a) => v.getUint32(a, le);
+        const find = (ifd, tag) => { const n = u16(ifd); for (let k = 0; k < n; k++) { const e = ifd + 2 + k * 12; if (u16(e) === tag) return e; } return 0; };
+        const g = find(t + u32(t + 4), 0x8825); if (!g) return null;
+        const gps = t + u32(g + 8);
+        const dms = (tag) => { const e = find(gps, tag); if (!e) return NaN; const a = t + u32(e + 8); let x = 0; for (let k = 0; k < 3; k++) { const den = u32(a + k * 8 + 4); x += (den ? u32(a + k * 8) / den : 0) / [1, 60, 3600][k]; } return x; };
+        const ref = (tag) => { const e = find(gps, tag); return e ? String.fromCharCode(v.getUint8(e + 8)) : ""; };
+        let lat = dms(2), lng = dms(4);
+        if (!isFinite(lat) || !isFinite(lng)) return null;
+        if (ref(1) === "S") lat = -lat;
+        if (ref(3) === "W") lng = -lng;
+        if (Math.abs(lat) > 90 || Math.abs(lng) > 180 || (!lat && !lng)) return null;
+        return { lat: +lat.toFixed(5), lng: +lng.toFixed(5) };
+      }
+      o += 2 + len;
+    }
+  } catch (e) {}
+  return null;
+}
+const kmBetween = (a, b) => { const R = 6371, r = Math.PI / 180, dy = (b.lat - a.lat) * r, dx = (b.lng - a.lng) * r, h = Math.sin(dy / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dx / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+async function photoPlaces(day, files) {
+  if (!day || !files.length) return;
+  const pts = (await Promise.all(files.map(exifGps))).filter(Boolean);
+  if (!pts.length) { C.toast("写真に位置情報がありませんでした"); return; }
+  // 近い写真（約300m以内）は1か所にまとめる。もう地図にある場所・もう候補にある場所は足さない
+  const have = [...day.places, ...(day.sug || [])], add = [];
+  for (const p of pts) if (![...have, ...add].some((q) => kmBetween(p, q) < 0.3)) add.push(p);
+  if (!add.length) return;
+  // 先に、それぞれがどの国（国内旅なら、どの都道府県）かと、場所の名前を調べておく。調べる先には1秒に1回までしか聞けないので、順番に
+  for (const p of add) { Object.assign(p, await reversePlace(p.lat, p.lng)); await new Promise((r) => setTimeout(r, 1100)); }
+  day.sug = [...(day.sug || []), ...add];
+  day.open = true;
+  if (S.live && !S.panel && !root.querySelector(".lvin:focus")) drawLive();
+}
+// 候補のうち、載せてよいもの：この記事で選んだ国の中（国内旅なら、選んだ都道府県の中）で撮った写真だけ。
+// 家を出るときや空港へ行くまでの写真の場所が、地図に出てしまわないようにするため。国がまだ選ばれていない間は、何も出さない。
+function sugOk(day) {
+  const sug = day.sug || [];
+  if (!sug.length || !F.countries.length) return [];
+  const ccs = F.countries.map((c) => COUNTRY_ISO[c]).filter(Boolean);
+  const dom = isDom(), prefs = F.prefectures || [];
+  return sug.filter((p) => p.cc && ccs.includes(p.cc) && (!dom || !prefs.length || prefs.some((x) => x.replace(/[都府県]$/, "") === (p.pref || "").replace(/[都府県]$/, ""))));
+}
+// 座標から、国・都道府県と、場所の名前を調べる。
+// 名前は、その場所そのものが観光地・自然・公園・史跡のときだけ、その名前を使う。カフェや店は、位置が数十mずれると隣の店の名前になってしまうので使わず、地区や市の名前にする（あとで地図の画面から直せる）
+async function reversePlace(lat, lng) {
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=ja&lat=${lat}&lon=${lng}`, { headers: { Accept: "application/json" } });
+    if (!r.ok) return { name: "", cc: "", pref: "" };
+    const j = (await r.json()) || {}, a = j.address || {};
+    const sight = ["tourism", "natural", "leisure", "historic"].includes(j.category) && !["hotel", "hostel", "guest_house", "motel", "apartment"].includes(j.type) ? j.name || "" : "";
+    return { name: sight || a.neighbourhood || a.quarter || a.suburb || a.village || a.town || a.city || a.county || "", cc: a.country_code || "", pref: a.province || a.state || "" };
+  } catch (e) { return { name: "", cc: "", pref: "" }; }
+}
+function sugAdd(i) {
+  const day = F.days[i], ok = sugOk(day); if (!ok.length) return;
+  day.sug = [];
+  day.places.push(...ok.map((p) => ({ name: p.name || "", lat: p.lat, lng: p.lng, cc: p.cc || "" })));
+  dirty(); drawStep(); C.haptic();
+  C.toast(`場所を${ok.length}か所追加しました`);
 }
 function photoMenu(key, i) {
   const arr = phArr(key);

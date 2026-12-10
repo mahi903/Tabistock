@@ -2259,3 +2259,16 @@ button.pliv small{color:var(--green);font-weight:700}
 .lvdph0 small{font-size:12px;font-weight:500;color:var(--muted);margin-left:-4px}
 /* 記事で編集：「本文から場所を自動検出」は、DAYの文章の枠と同じうすい線に */
 #app .lvauto .btn-g,.lvauto .btn-g{background:#fff;box-shadow:inset 0 0 0 1px #d3ccbd;border-radius:var(--r);padding:10px 14px}
+/* 記事で編集：旅の記録の緑の線を、日と日のあいだでも途切れさせない（行の上下の余白は、線の外ではなく文字の側に付ける） */
+.lvd{padding:0}
+.lvd .lvdr{align-items:stretch;min-height:58px}
+.lvd.nd .lvdr{min-height:58px}
+.lvd .lvdc{align-self:center;padding:10px 0}
+.lvd .lvdr .th{align-self:center;margin:10px 0}
+/* 記事で編集：写真の位置情報から見つけた場所の候補 */
+.lvsug{border:1px solid var(--green);border-radius:var(--r);background:var(--green-t);padding:12px;margin:8px 0 4px}
+.lvsug p{font-size:13px;font-weight:700;line-height:1.6;color:var(--ink)}
+.lvsug p small{display:block;font-size:11.5px;font-weight:400;color:var(--muted)}
+.lvsug div{display:flex;gap:8px;margin-top:10px}
+.lvsug button{flex:1;height:38px;font-size:13px;font-weight:700;border-radius:var(--r);background:#fff;box-shadow:inset 0 0 0 1px #d3ccbd}
+.lvsug button.go{background:var(--green);color:#fff;box-shadow:none}
