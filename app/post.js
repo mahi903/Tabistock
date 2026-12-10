@@ -616,7 +616,7 @@ function liveGo(k) {
   livePanel(k);
 }
 // 下から出る入力画面（中身はステップ式の各ステップと同じもの）
-const PANEL_T = { people: "タグ付け", transit: "トランジット記事", where: "国・時期・旅スタイル", facts: "治安・難易度", hero: "トップ写真", cost: "費用", move: () => (isMove() ? "移動" : "航空券"), svc: "利用サービス" };
+const PANEL_T = { people: "タグ付け", transit: "トランジット記事", where: "基本情報", facts: "治安・難易度", hero: "トップ写真", cost: "費用", move: () => (isMove() ? "移動" : "航空券"), svc: "利用サービス" };
 function panelBody(key) {
   if (key.startsWith("day:")) {
     const i = +key.slice(4); if (!F.days[i]) return "";
@@ -626,6 +626,7 @@ function panelBody(key) {
   if (key === "people") return `<div class="lvpp" data-m="${S.pm}"><div class="seg lvseg${S.pm === "co" ? " rt" : ""}"><i class="knob"></i><button data-pm="tag" class="${S.pm === "tag" ? "on" : ""}">タグ付け</button><button data-pm="co" class="${S.pm === "co" ? "on" : ""}">共同投稿者</button></div><div class="pf pcol" id="pCollab"></div></div>`;
   if (key === "transit") return `<div class="pf"><p class="qhint" style="margin:14px 0 10px">乗り継ぎの過ごし方をまとめた記事を、この旅程につなげられます。</p><div id="pTr"></div><a class="qhint lk" href="#p-transit${S.edit ? "~" + esc(S.edit.id) : ""}">＋ トランジット記事を新しく投稿する</a></div>`;
   if (key === "hero") return fld("トップ写真", '<div class="pph" data-ph="hero"></div><p class="qhint">1枚目が表紙（サムネ）になります。長押しで動かして並べ替え、タップで削除。</p>');
+  if (key === "where") return BODY.where() + BODY.facts();   // 基本情報：国・時期・スタイルに続けて、治安と難易度もここで入れられる
   return BODY[key] ? BODY[key]() : "";
 }
 function livePanel(key) {
