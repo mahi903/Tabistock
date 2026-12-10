@@ -344,6 +344,8 @@ function shell() {
     root.addEventListener("change", onChange);
     linkDates(root);
     root.addEventListener("click", onClick);
+    root.addEventListener("pointerdown", onPhDown);
+    root.addEventListener("contextmenu", (e) => { if (e.target.closest && e.target.closest(".pth")) e.preventDefault(); });
     // タイトルやDAYの一言は1行だけ：改行のキーは「入力おわり」にする（日本語の変換中は何もしない）
     root.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.target.classList && e.target.classList.contains("lv1")) { e.preventDefault(); e.target.blur(); } });
   }
@@ -431,7 +433,7 @@ const BODY = {
       + fld("旅スタイル", pick("pkStyle", F.styles.map((v) => (STYLES.find((s) => s.v === v) || {}).l).filter(Boolean).join("、"), "選ぶ（複数可）"));
   },
   top() {
-    return fld("トップ写真", `<div class="pph" data-ph="hero"></div><p class="qhint">1枚目が表紙（サムネ）になります。タップで並べ替え・削除。</p>`)
+    return fld("トップ写真", `<div class="pph" data-ph="hero"></div><p class="qhint">1枚目が表紙（サムネ）になります。長押しで動かして並べ替え、タップで削除。</p>`)
       + fld("タイトル", `<input class="pfi" data-f="title" value="${esc(F.title)}" placeholder="${esc(ex("title"))}">`)
       + fld("リード文", `<textarea class="pfi pfauto" data-f="lead" rows="1" placeholder="${esc(ex("lead"))}">${esc(F.lead)}</textarea>`, "短い一言")
       + BODY.facts();
@@ -519,8 +521,9 @@ function liveHtml() {
   const n = nightsOf(F.dateStart, F.dateEnd);
   const tags = [F.countries.map((v) => cinfo(v).jp).join("・"), dom ? F.prefectures.join("・") : "", n === 1 ? "日帰り" : n > 1 ? `${n - 1}泊${n}日` : "",
     ...F.styles.map((v) => { const x = STYLES.find((y) => y.v === v) || {}; return x.tag || x.l || ""; })].filter(Boolean);
+  // 表紙：公開後の記事と同じく、横にめくれる写真＋下の真ん中の丸。右の真ん中の「＋」から、写真の追加・並べ替え・削除の画面を開く
   const hero = F.hero.length
-    ? `<div class="lvhero" data-lopen="hero"><div class="lvhimg" style="background-image:url('${esc(fullUrl(F.hero[0]))}')"></div><span class="lvhc">写真${F.hero.length}枚・編集</span></div>`
+    ? `<div class="lvg"><div class="gal">${F.hero.map((it) => `<div style="background-image:url('${esc(fullUrl(it))}')"></div>`).join("")}</div>${F.hero.length > 1 ? `<div class="dots">${F.hero.map((_, k) => `<i class="${k ? "" : "on"}"></i>`).join("")}</div>` : ""}<button class="lvgadd" data-lopen="hero" aria-label="写真を追加・編集">＋</button></div>`
     : `<label class="lvhero lvh0"><input type="file" accept="image/jpeg,image/png" multiple hidden data-phin="hero"><span>＋</span><b>表紙の写真を追加</b><small>1枚目が表紙になります</small></label>`;
   const stars = "★".repeat(F.difficulty) + "☆".repeat(5 - F.difficulty);
   const facts = dom ? [["旅行時期", livePeriod()], ["難易度", stars]]
@@ -552,23 +555,36 @@ function liveHtml() {
       ${lvHead("投稿者のコメント")}
       <textarea class="lvin lvcm pfauto" data-f="comment" data-lk="comment" rows="3" placeholder="${esc(ex("comment"))}">${esc(F.comment)}</textarea>
       <p class="qhint">安く抑えた工夫・こうしておけばよかった点・持ち物・現地のリアルな本音を。</p>
-      ${lvHead("公開の設定")}
-      <div class="pf"><label class="qlb">トランジット記事を紐付け<span class="po">任意</span></label><div id="pTr"></div><a class="qhint lk" href="#p-transit${S.edit ? "~" + esc(S.edit.id) : ""}">＋ トランジット記事を新しく投稿する</a></div>
-      <div class="pf pcol" id="pCollab"></div>
+      ${liveRows()}
     </div></div>`;
 }
+// 記事の下の「タグ付け」「トランジット記事」：使う人が少ないので、ふだんは1行ずつにたたんでおき、タップで入力画面を開く
+function liveRows() {
+  const co = collab.ids.length + collab.invites.length, tg = collab.tags.length, tr = (F.transitSel || []).length;
+  const who = [co ? `共同投稿者${co}人` : "", tg ? `タグ${tg}人` : ""].filter(Boolean).join("・");
+  const ic = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  return `<div class="lvrows">
+    <div class="lvrow" data-lopen="people">${ic('<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M6.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5"/>')}<b>タグ付け</b><span>${esc(who)}</span><i>›</i></div>
+    <div class="lvrow" data-lopen="transit">${ic('<path d="M3 17h18M5 13l4-1 3-7 2 .5-1 6 5-1.2 1.5-2.3 1.5.4-1 4.6-13 3.5z"/>')}<b>トランジット記事</b><span>${tr ? tr + "件を紐付け" : ""}</span><i>›</i></div>
+  </div>`;
+}
+// 旅の記録の1日：公開後の記事と同じ形。右の「＋」で、その場で下に開く（文章はそのまま書ける。写真は記事と同じ横めくり）
 function liveDay(x, i, emp) {
-  const text = x.text.trim();
-  const bits = [text ? "文章" : "", x.photos.length ? `写真${x.photos.length}枚` : "", x.places.length ? `場所${x.places.length}か所` : ""].filter(Boolean);
   const mark = x.photos.length
     ? `<div class="th" data-lvth="${i}" ${x.photos[0].url ? `style="background-image:url('${esc(x.photos[0].url)}')"` : ""}></div>`
     : `<div class="tl${i && emp[i - 1] ? " up" : ""}${i < F.days.length - 1 && emp[i + 1] ? " dn" : ""}"><i></i></div>`;
-  return `<div class="day lvd${x.photos.length ? "" : " nd"}" data-day="${i}">
+  const ph = x.photos.length
+    ? `<div class="dpw"><div class="dphotos">${x.photos.map((it) => `<img src="${esc(fullUrl(it))}" alt="">`).join("")}</div>${x.photos.length > 1 ? `<span class="dpc">1/${x.photos.length}</span>` : ""}<button class="lvgadd" data-lopen="day:${i}" aria-label="写真を追加・編集">＋</button></div>`
+    : `<label class="lvdph0"><input type="file" accept="image/jpeg,image/png" multiple hidden data-phin="d${i}"><span>＋</span>写真を追加</label>`;
+  const pins = x.places.map((p) => p.name || "名前なしのピン").join("、");
+  return `<div class="day lvd${x.photos.length ? "" : " nd"}${x.open ? " open" : ""}" data-day="${i}">
     <div class="lvdr">${mark}<div class="lvdc"><small>DAY ${i + 1}${dayDate(i) ? "　" + dayDate(i) : ""}</small>
       <textarea class="lvin lvsum lv1 pfauto" data-df="summary" rows="1" placeholder="${i === 0 ? esc(ex("sum")) : "この日を一言で"}">${esc(x.summary)}</textarea></div>
-      <button class="pdm" data-daymenu="${i}" aria-label="並べ替え・追加・削除">⋯</button></div>
-    <div class="lvdb">${x.memo ? `<div class="pdmemo"><small>計画のときのメモ</small>${esc(x.memo)}</div>` : ""}${text ? `<p class="lvtx" data-lopen="day:${i}">${esc(text)}</p>` : ""}
-      <div class="lvdx" data-lopen="day:${i}">${bits.length ? esc(bits.join("・")) + "を編集" : "＋ 文章・写真・場所を追加"}</div></div></div>`;
+      <button class="pm" data-lvopen="${i}" aria-label="開く・閉じる">＋</button></div>
+    <div class="body"><div class="bin">${x.memo ? `<div class="pdmemo"><small>計画のときのメモ</small>${esc(x.memo)}</div>` : ""}${ph}
+      <textarea class="lvin lvtxt pfauto" data-df="text" rows="2" placeholder="この日のことを書く（観光地を挙げるだけでもOK）">${esc(x.text)}</textarea>
+      <div class="lvdft"><button class="lvpl" data-daymap="${i}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 21s-6.5-5.8-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.2 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.2"/></svg><span>${pins ? esc(pins) : "場所を追加"}</span></button><button class="lvdmn" data-daymenu="${i}">並べ替え・削除</button></div>
+    </div></div></div>`;
 }
 function drawLive() {
   const body = root.querySelector("#pBody"); if (!body) return;
@@ -576,8 +592,10 @@ function drawLive() {
   body.querySelectorAll(".pfauto").forEach(fitAuto);
   requestAnimationFrame(() => body.querySelectorAll(".pfauto").forEach(fitAuto));
   // まだアップロードしていない写真（端末の中のファイル）は、小さくしたものをあとから当てはめる
+  const gal = body.querySelector(".lvg .gal");
+  if (gal) { const dots = body.querySelectorAll(".lvg .dots i"); gal.onscroll = () => { const k = Math.round(gal.scrollLeft / gal.clientWidth); dots.forEach((x, j) => x.classList.toggle("on", j === k)); }; }
+  body.querySelectorAll(".lvd .dphotos").forEach((g) => (g.onscroll = () => { const c = g.parentNode.querySelector(".dpc"); if (c) c.textContent = `${Math.round(g.scrollLeft / g.clientWidth) + 1}/${g.children.length}`; }));
   body.querySelectorAll("[data-lvth]").forEach(async (el) => { const it = F.days[+el.dataset.lvth].photos[0]; if (it && it.file) { const u = await preview(it.file); el.style.backgroundImage = `url('${u}')`; } });
-  mountFinish();
   root.querySelector("#pDraft").hidden = !!(S.edit && ["published", "hidden"].includes(S.edit.status));
   liveProg();
 }
@@ -598,24 +616,24 @@ function liveGo(k) {
   livePanel(k);
 }
 // 下から出る入力画面（中身はステップ式の各ステップと同じもの）
-const PANEL_T = { where: "国・時期・旅スタイル", facts: "治安・難易度", hero: "トップ写真", cost: "費用", move: () => (isMove() ? "移動" : "航空券"), svc: "利用サービス" };
+const PANEL_T = { people: "タグ付け", transit: "トランジット記事", where: "国・時期・旅スタイル", facts: "治安・難易度", hero: "トップ写真", cost: "費用", move: () => (isMove() ? "移動" : "航空券"), svc: "利用サービス" };
 function panelBody(key) {
   if (key.startsWith("day:")) {
-    const i = +key.slice(4), x = F.days[i]; if (!x) return "";
-    const pins = x.places.length ? x.places.map((p) => esc(p.name || "名前なしのピン")).join("、") : "";
-    return `<div data-day="${i}">${x.memo ? `<div class="pdmemo"><small>計画のときのメモ</small>${esc(x.memo)}</div>` : ""}
-      ${fld("その日の文章", `<textarea class="pfi" data-df="text" rows="6" placeholder="観光地を挙げるだけでもOK">${esc(x.text)}</textarea>`, "任意")}
-      ${fld("写真", `<div class="pph" data-ph="d${i}"></div>`, "任意")}
-      ${fld("場所", `<button class="ppk" data-daymap="${i}"><span class="${pins ? "" : "ph"}">${pins || "地図でピンを置く"}</span><b>${x.places.length ? x.places.length + "か所" : ""}</b></button>`, "任意")}</div>`;
+    const i = +key.slice(4); if (!F.days[i]) return "";
+    return `<div data-day="${i}">${fld("写真", `<div class="pph" data-ph="d${i}"></div><p class="qhint">長押しで動かして並べ替え、タップで削除。</p>`, "任意")}</div>`;
   }
-  if (key === "hero") return fld("トップ写真", '<div class="pph" data-ph="hero"></div><p class="qhint">1枚目が表紙（サムネ）になります。タップで並べ替え・削除。</p>');
+  // タグ付け：上の切り替えで「タグ付け（一緒に行った人）」か「共同投稿者」を選ぶ。中身は collab.js の入力欄をそのまま使い、選んでいない方を隠す
+  if (key === "people") return `<div class="lvpp" data-m="${S.pm}"><div class="seg lvseg${S.pm === "co" ? " rt" : ""}"><i class="knob"></i><button data-pm="tag" class="${S.pm === "tag" ? "on" : ""}">タグ付け</button><button data-pm="co" class="${S.pm === "co" ? "on" : ""}">共同投稿者</button></div><div class="pf pcol" id="pCollab"></div></div>`;
+  if (key === "transit") return `<div class="pf"><p class="qhint" style="margin:14px 0 10px">乗り継ぎの過ごし方をまとめた記事を、この旅程につなげられます。</p><div id="pTr"></div><a class="qhint lk" href="#p-transit${S.edit ? "~" + esc(S.edit.id) : ""}">＋ トランジット記事を新しく投稿する</a></div>`;
+  if (key === "hero") return fld("トップ写真", '<div class="pph" data-ph="hero"></div><p class="qhint">1枚目が表紙（サムネ）になります。長押しで動かして並べ替え、タップで削除。</p>');
   return BODY[key] ? BODY[key]() : "";
 }
 function livePanel(key) {
   if (S.panel) return;
   if (key.startsWith("day:") && !F.days[+key.slice(4)]) return;
   S.panel = key;
-  const title = key.startsWith("day:") ? `DAY ${+key.slice(4) + 1}` : typeof PANEL_T[key] === "function" ? PANEL_T[key]() : PANEL_T[key] || "";
+  if (key === "people") S.pm = collab.ids.length + collab.invites.length && !collab.tags.length ? "co" : "tag";
+  const title = key.startsWith("day:") ? `DAY ${+key.slice(4) + 1} の写真` : typeof PANEL_T[key] === "function" ? PANEL_T[key]() : PANEL_T[key] || "";
   const ov = document.createElement("div");
   ov.className = "pmap lvp";
   ov.innerHTML = `<div class="bar2"><b>${esc(title)}</b><button class="mo" id="lvDone" style="font-size:15px;font-weight:700;color:var(--green)">完了</button></div><div class="lvpb pform"><div class="pbd" id="lvBody"></div></div>`;
@@ -636,6 +654,8 @@ function drawPanel() {
   body.innerHTML = panelBody(S.panel);
   body.querySelectorAll("[data-ph]").forEach(drawPhotos);
   body.querySelectorAll(".pfauto").forEach(fitAuto);
+  if (S.panel === "people") initCollabBox(body.querySelector("#pCollab"), { me: S.uid, onChange: drawTransits });
+  if (S.panel === "transit") drawTransits();
   sc.scrollTop = top;
 }
 
@@ -707,6 +727,8 @@ function onClick(e) {
   const t = e.target.closest("button,a"); if (!t) return;
   const d = t.dataset;
   if (d.daysync !== undefined) { syncDays(); drawStep(); return; }
+  if (d.lvopen !== undefined) { const x = F.days[+d.lvopen], el = t.closest(".lvd"); x.open = !x.open; el.classList.toggle("open", x.open); el.querySelectorAll(".pfauto").forEach(fitAuto); C.haptic(); return; }
+  if (d.pm) { S.pm = d.pm; const w = t.closest(".lvpp"); w.dataset.m = d.pm; w.querySelector(".seg").classList.toggle("rt", d.pm === "co"); w.querySelectorAll("[data-pm]").forEach((b) => b.classList.toggle("on", b === t)); C.haptic(); return; }
   if (t.id === "pkCountry") return countrySheet(S.kind === "transit");
   if (t.id === "pkPref") return prefSheet();
   if (t.id === "pkStyle") return styleSheet();
@@ -727,6 +749,7 @@ function onClick(e) {
   if (d.daymap !== undefined) return mapPage(F.days[+d.daymap].places, `DAY ${+d.daymap + 1} の場所`);
   if (d.tmap !== undefined) return mapPage(F.places, "乗り継ぎで行った場所");
   if (d.jump !== undefined) return goStep(+d.jump);
+  if (d.th !== undefined && Date.now() - phDragEnd < 500) return;   // 並べ替えで指を離した直後のタップは無視
   if (d.th !== undefined) return photoMenu(t.closest("[data-ph]").dataset.ph, +d.th);
   if (d.ac !== undefined) {
     const inp = t.closest(".pac").querySelector("input");
@@ -766,6 +789,68 @@ function drawPhotos(box) {
     const u = await preview(it.file);
     const b = box.querySelector(`[data-th="${i}"]`); if (b) b.style.backgroundImage = `url('${u}')`;
   });
+}
+// 写真の並べ替え：長押しで浮かせて、入れたい場所まで動かして離す（横に並んだ写真の列。端まで持っていくと列が流れる）
+let phDrag = null, phDragEnd = 0;
+function onPhDown(e) {
+  const th = e.target.closest(".pth[data-th]"); if (!th || phDrag || (e.pointerType === "mouse" && e.button)) return;
+  const box = th.closest("[data-ph]"), x0 = e.clientX, y0 = e.clientY, id = e.pointerId;
+  let timer = setTimeout(start, 320), last = { x: x0, y: y0 };
+  const early = (ev) => { if (ev.pointerId !== id) return; last = { x: ev.clientX, y: ev.clientY }; if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) stopWait(); };   // 長押しの前に動いたら、ふつうの横スクロール
+  const stopWait = () => { clearTimeout(timer); window.removeEventListener("pointermove", early); window.removeEventListener("pointerup", stopWait); window.removeEventListener("pointercancel", stopWait); };
+  window.addEventListener("pointermove", early); window.addEventListener("pointerup", stopWait); window.addEventListener("pointercancel", stopWait);
+  function start() {
+    stopWait();
+    const r = th.getBoundingClientRect();
+    const fl = th.cloneNode(true);
+    fl.className = "pth pfloat"; fl.removeAttribute("data-th");
+    fl.style.cssText += `;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+    document.body.appendChild(fl);
+    th.classList.add("pgone");
+    requestAnimationFrame(() => fl.classList.add("up"));
+    C.haptic();
+    const d = phDrag = { th, box, fl, dx: last.x - r.left, dy: last.y - r.top, x: last.x, y: last.y, raf: 0 };
+    const place = () => {
+      fl.style.left = d.x - d.dx + "px"; fl.style.top = d.y - d.dy + "px";
+      // 指の位置より右にある最初の写真の前へ入れる
+      const others = [...box.querySelectorAll(".pth[data-th]")].filter((x) => x !== th);
+      const before = others.find((x) => { const q = x.getBoundingClientRect(); return d.x < q.left + q.width / 2; }) || box.querySelector(".pth.add");
+      if (before !== th.nextElementSibling) {
+        const old = new Map(others.map((x) => [x, x.getBoundingClientRect().left]));
+        box.insertBefore(th, before);
+        others.forEach((x) => {   // ほかの写真は、すっと横へよける
+          const dxm = old.get(x) - x.getBoundingClientRect().left; if (!dxm) return;
+          x.style.transition = "none"; x.style.transform = `translateX(${dxm}px)`;
+          requestAnimationFrame(() => { x.style.transition = "transform .18s cubic-bezier(.3,.7,.3,1)"; x.style.transform = ""; });
+        });
+        C.haptic();
+      }
+    };
+    const edge = () => {   // 列の端まで持っていったら、列を流す
+      const b = box.getBoundingClientRect(), v = d.x < b.left + 44 ? -9 : d.x > b.right - 44 ? 9 : 0;
+      if (v) { const s0 = box.scrollLeft; box.scrollLeft += v; if (box.scrollLeft !== s0) place(); }
+      d.raf = requestAnimationFrame(edge);
+    };
+    d.raf = requestAnimationFrame(edge);
+    const move = (ev) => { if (ev.pointerId !== id) return; d.x = ev.clientX; d.y = ev.clientY; place(); };
+    const noScroll = (ev) => { if (ev.cancelable) ev.preventDefault(); };   // 動かしている間は、画面や列をスクロールさせない
+    const end = () => {
+      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", end); window.removeEventListener("pointercancel", end);
+      document.removeEventListener("touchmove", noScroll);
+      cancelAnimationFrame(d.raf);
+      const arr = phArr(box.dataset.ph), order = [...box.querySelectorAll(".pth[data-th]")].map((x) => +x.dataset.th);
+      const moved = order.some((v, k) => v !== k);
+      if (moved) { const next = order.map((k) => arr[k]); arr.length = 0; arr.push(...next); dirty(); }
+      // 浮かせた写真を、入った場所へ戻してから描き直す
+      const q = th.getBoundingClientRect();
+      fl.classList.remove("up"); fl.style.transition = "left .18s cubic-bezier(.3,.7,.3,1),top .18s cubic-bezier(.3,.7,.3,1),transform .18s,box-shadow .18s";
+      fl.style.left = q.left + "px"; fl.style.top = q.top + "px";
+      phDragEnd = Date.now(); phDrag = null;
+      setTimeout(() => { fl.remove(); if (box.isConnected) { const sl = box.scrollLeft; drawPhotos(box); box.scrollLeft = sl; } }, 190);
+    };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", end); window.addEventListener("pointercancel", end);
+    document.addEventListener("touchmove", noScroll, { passive: false });
+  }
 }
 function drawAllPhotos() { root.querySelectorAll("[data-ph]").forEach(drawPhotos); }
 function addFiles(key, files) {
@@ -1024,9 +1109,9 @@ function mountFinish() {
   drawTransits();
 }
 function drawTransits() {
-  const box = root.querySelector("#pTr"); if (!box) return;
   const items = S.transits.filter(sameMembers);
   S.shownTransits = items;
+  const box = root.querySelector("#pTr"); if (!box) return;
   if (!items.length) { box.innerHTML = `<p class="qhint">${currentMembers().length > 1 ? "この旅程と同じメンバーのトランジット記事がありません。" : "まだトランジット記事がありません。"}</p>`; return; }
   const sel = F.transitSel || [];
   box.innerHTML = items.map((t) => {
