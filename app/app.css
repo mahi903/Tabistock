@@ -2272,3 +2272,17 @@ button.pliv small{color:var(--green);font-weight:700}
 .lvsug div{display:flex;gap:8px;margin-top:10px}
 .lvsug button{flex:1;height:38px;font-size:13px;font-weight:700;border-radius:var(--r);background:#fff;box-shadow:inset 0 0 0 1px #d3ccbd}
 .lvsug button.go{background:var(--green);color:#fff;box-shadow:none}
+/* ルートマップ：ピンの吹き出しの「この日を見る」 */
+#rmap .leaflet-popup-content .rgo{display:block;margin-top:4px;padding:2px 0;font:700 12px/1.5 'Noto Sans JP',sans-serif;color:var(--green);background:none;border:0;cursor:pointer}
+/* 地図の画面：ピンの名前を入れる欄（地図をタップ → 名前 → 追加。ピンをタップ → 名前を直す・削除） */
+.ppinw{width:40px;height:40px;display:grid;place-items:center}
+.ppin.on{background:var(--ink);transform:scale(1.2)}
+.ppin.tmp{background:#fff;color:var(--terra);border:2px dashed var(--terra);font-size:13px}
+.pmed{padding:10px 20px 12px;border-top:1px solid var(--ink);background:#fff}
+.pmed .pfi{font-size:16px}
+.pmed div{display:flex;gap:8px;margin-top:10px}
+.pmed button{flex:1;height:38px;font-size:13.5px;font-weight:700;border-radius:var(--r);background:#fff;box-shadow:inset 0 0 0 1px #d3ccbd}
+.pmed button.go{background:var(--ink);color:#fff;box-shadow:none}
+.pmed button.del{color:#d4493f}
+.pmed button[hidden]{display:none}
+.pmr button.num{width:22px;padding:6px 0;font-size:13px;color:var(--terra);text-align:left}

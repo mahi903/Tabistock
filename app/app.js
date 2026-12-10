@@ -1196,7 +1196,7 @@ function pushPage(h) {
   else if (kind === "x") pageBlocks(el);
   else if (kind === "n") pageNotify(el);
   else if (kind === "fare") { const entry = STACK[STACK.length - 1]; import("./fares.js?v=202611300725").then((M) => M.pageFares(el, { me, bar, haptic, loadLeaflet, all: () => ALL, thumb: thumbOf, rings: ringsOf, shapes: async () => (SHAPES = SHAPES || (await fetch("/country-shapes.json").then((r) => r.json()))) })).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("航空券の相場") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
-  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612101350").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
+  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612101420").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
   haptic();
 }
 // パスポートを開く・閉じるとき：バッジの位置から緑の円が画面いっぱいに広がる／バッジへ縮んで戻る
@@ -1466,7 +1466,18 @@ async function drawRoute(box, d) {
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap", maxZoom: 18, className: "tstile" }).addTo(map);
   // ピン（緑のしずく型＋黒いずらし影。カードと同じデザイン）
   const pinIcon = L.divIcon({ className: "tpin", html: PIN_SVG, iconSize: [22, 29], iconAnchor: [10, 26], popupAnchor: [0, -24] });
-  const ms = pts.map((p) => { const m = L.marker([p.lat, p.lng], { icon: pinIcon }).addTo(map).bindPopup((p.n ? `DAY ${p.n}` : "") + (p.name ? "　" + esc(p.name) : ""), { autoPanPaddingTopLeft: [64, 12] }); m._c = p.c; m._k = p.n + "|" + p.name; return m; });
+  const ms = pts.map((p) => { const m = L.marker([p.lat, p.lng], { icon: pinIcon }).addTo(map).bindPopup((p.n ? `DAY ${p.n}` : "") + (p.name ? "　" + esc(p.name) : "") + (p.n ? `<button class="rgo" data-rgo="${p.n}">この日を見る ›</button>` : ""), { autoPanPaddingTopLeft: [64, 12] }); m._c = p.c; m._k = p.n + "|" + p.name; return m; });
+  // ピンの吹き出しの「この日を見る」：その日の記録（写真・文章）を開いて、そこまでスクロールする
+  map.on("popupopen", (e) => {
+    const b = e.popup.getElement() && e.popup.getElement().querySelector("[data-rgo]"); if (!b) return;
+    b.onclick = () => {
+      const page = box.closest(".page") || document, day = page.querySelectorAll(".days .day")[+b.dataset.rgo - 1]; if (!day) return;
+      if (day.querySelector("[data-day]")) day.classList.add("open");
+      day.style.scrollMarginTop = "96px";
+      setTimeout(() => day.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+      map.closePopup(); haptic();
+    };
+  });
   box._map = map; box._ms = ms;
   const fit = (c) => { const sub = c ? ms.filter((m) => m._c === c) : ms; if (sub.length) map.fitBounds(L.featureGroup(sub).getBounds().pad(0.3), { maxZoom: 10 }); };
   fit("");

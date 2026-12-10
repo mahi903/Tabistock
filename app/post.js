@@ -22,6 +22,9 @@ const WD = ["日", "月", "火", "水", "木", "金", "土"];
 const AS_KEY = (uid, id, kind) => `tabistock-app-post-v1:${uid}:${id || (kind === "transit" ? "new-transit" : "new")}`;
 
 const newLeg = () => ({ mode: "", trip: "oneway", from: "", to: "", transit: "", airline: "", price: "" });
+// 地図のピンの、編集画面での呼び名。名前を付けていないピンのうち、写真の位置情報から入れたものは「◯枚目の写真」と出す
+// （これは編集画面の中だけの呼び名。公開した記事の地図では、名前のないピンには名前を出さない）
+const plLabel = (p) => p.name || (p.ph ? `**${p.ph}枚目の写真**` : "名前なしのピン");
 const newDay = () => ({ summary: "", text: "", photos: [], places: [], open: false });
 function blank() {
   return {
@@ -130,7 +133,7 @@ function toData() {
     heroPhotos: F.hero.slice(),
     days: F.days.map((d) => ({
       date: "", summary: d.summary.trim(), text: d.text.trim(), photos: d.photos.slice(),
-      places: d.places.map((p) => ({ name: p.name || "", lat: p.lat, lng: p.lng, cc: p.cc || "" })),
+      places: d.places.map((p) => ({ name: p.name || "", lat: p.lat, lng: p.lng, cc: p.cc || "", ...(p.ph && !p.name ? { ph: p.ph } : {}) })),
       lat: d.places.length ? d.places[0].lat : null, lng: d.places.length ? d.places[0].lng : null
     }))
   };
@@ -193,7 +196,7 @@ function fromDoc(a) {
     if (others.length) f.svcOther[cat.k] = others.join("、");
   });
   f.days = (a.days || []).map((d) => {
-    let places = Array.isArray(d.places) ? d.places.filter((p) => p && typeof p.lat === "number" && typeof p.lng === "number").map((p) => ({ name: p.name || "", lat: p.lat, lng: p.lng, cc: p.cc || "" })) : [];
+    let places = Array.isArray(d.places) ? d.places.filter((p) => p && typeof p.lat === "number" && typeof p.lng === "number").map((p) => ({ name: p.name || "", lat: p.lat, lng: p.lng, cc: p.cc || "", ...(p.ph ? { ph: +p.ph } : {}) })) : [];
     if (!places.length && typeof d.lat === "number" && typeof d.lng === "number") places = [{ name: "", lat: d.lat, lng: d.lng, cc: "" }];
     const photos = (d.photoUrls || []).map((url) => ({ url }));
     return { summary: d.summary || "", text: d.text || "", photos, places, open: !!(d.text || photos.length || places.length) };
@@ -411,7 +414,7 @@ const BODY = {
       + fld("タイトル", `<input class="pfi" data-f="title" value="${esc(F.title)}" placeholder="例：仁川で乗り継ぎ10時間｜市内に出てチムジルバンと食べ歩き">`, "任意");
   },
   t_rec() {
-    const pins = F.places.length ? F.places.map((p) => esc(p.name || "名前なしのピン")).join("、") : "";
+    const pins = F.places.length ? F.places.map((p) => esc(plLabel(p))).join("、") : "";
     return fld("本文", `<textarea class="pfi" data-f="body" rows="8" placeholder="例：トランジットビザ不要で入国できました。空港鉄道で市内へ約1時間。明洞を散歩してチムジルバンで仮眠…">${esc(F.body)}</textarea>`, "任意")
       + fld("写真", `<div class="pph" data-ph="hero"></div><p class="qhint">1枚目が一覧のサムネになります。</p>`, "任意")
       + fld("場所", `<button class="ppk" data-tmap><span class="${pins ? "" : "ph"}">${pins || "地図でピンを置く"}</span><b>${F.places.length ? F.places.length + "か所" : ""}</b></button>`, "任意");
@@ -487,7 +490,7 @@ function dayDate(i) {
   return `${d.getMonth() + 1}/${d.getDate()}（${WD[d.getDay()]}）`;
 }
 function dayHtml(d, i) {
-  const pins = d.places.length ? d.places.map((p) => esc(p.name || "名前なしのピン")).join("、") : "";
+  const pins = d.places.length ? d.places.map((p) => esc(plLabel(p))).join("、") : "";
   return `<div class="pday" data-day="${i}">
     <div class="pdh"><b class="num">DAY ${i + 1}</b><small>${dayDate(i)}</small><button class="pdm" data-daymenu="${i}" aria-label="並べ替え・追加・削除">⋯</button></div>
     ${d.memo ? `<div class="pdmemo"><small>計画のときのメモ</small>${esc(d.memo)}</div>` : ""}
@@ -576,14 +579,14 @@ function liveDay(x, i, emp) {
   const ph = x.photos.length
     ? `<div class="dpw"><div class="dphotos">${x.photos.map((it) => `<img src="${esc(fullUrl(it))}" alt="">`).join("")}</div>${x.photos.length > 1 ? `<span class="dpc">1/${x.photos.length}</span>` : ""}<button class="lvgadd" data-lopen="day:${i}" aria-label="写真を追加・編集">＋</button></div>`
     : `<label class="lvdph0"><input type="file" accept="image/jpeg,image/png" multiple hidden data-phin="d${i}"><span>＋</span>写真を追加<small>（任意）</small></label>`;
-  const pins = x.places.map((p) => p.name || "名前なしのピン").join("、");
+  const pins = x.places.map(plLabel).join("、");
   return `<div class="day lvd${x.photos.length ? "" : " nd"}${x.open ? " open" : ""}" data-day="${i}">
     <div class="lvdr">${mark}<div class="lvdc"><small>DAY ${i + 1}${dayDate(i) ? "　" + dayDate(i) : ""}</small>
       <textarea class="lvin lvsum lv1 pfauto" data-df="summary" rows="1" placeholder="${i === 0 ? esc(ex("sum")) : "この日を一言で"}">${esc(x.summary)}</textarea></div>
       <button class="pm" data-lvopen="${i}" aria-label="開く・閉じる">＋</button></div>
     <div class="body"><div class="bin">${x.memo ? `<div class="pdmemo"><small>計画のときのメモ</small>${esc(x.memo)}</div>` : ""}${ph}
       <textarea class="lvin lvtxt pfauto" data-df="text" rows="2" placeholder="この日の文章（任意）">${esc(x.text)}</textarea>
-      ${sugOk(x).length ? `<div class="lvsug"><p>写真の位置情報から、場所が${sugOk(x).length}か所見つかりました。<small>${esc(sugOk(x).map((p) => p.name).filter(Boolean).join("、"))}</small></p><div><button class="go" data-sugadd="${i}">地図に追加</button><button data-sugno="${i}">入れない</button></div></div>` : ""}
+      ${sugOk(x).length ? `<div class="lvsug"><p>写真の位置情報から、場所が${sugOk(x).length}か所見つかりました。<small>${esc(sugOk(x).map((p) => p.name || `**${p.ph}枚目の写真**`).join("、"))}</small></p><div><button class="go" data-sugadd="${i}">地図に追加</button><button data-sugno="${i}">入れない</button></div></div>` : ""}
       <div class="lvdft"><button class="lvpl" data-daymap="${i}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 21s-6.5-5.8-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.2 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.2"/></svg><span>${pins ? esc(pins) : "場所を追加"}</span></button><button class="lvdmn" data-daymenu="${i}">並べ替え・削除</button></div>
     </div></div></div>`;
 }
@@ -902,13 +905,15 @@ async function exifGps(file) {
 const kmBetween = (a, b) => { const R = 6371, r = Math.PI / 180, dy = (b.lat - a.lat) * r, dx = (b.lng - a.lng) * r, h = Math.sin(dy / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dx / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
 async function photoPlaces(day, files) {
   if (!day || !files.length) return;
-  const pts = (await Promise.all(files.map(exifGps))).filter(Boolean);
+  const got = await Promise.all(files.map(exifGps));
+  // 何枚目の写真か（その日の写真の並びで）を一緒に覚えておく
+  const pts = got.map((g, k) => g && { ...g, ph: day.photos.findIndex((it) => it.file === files[k]) + 1 }).filter(Boolean);
   if (!pts.length) { C.toast("写真に位置情報がありませんでした"); return; }
   // 近い写真（約300m以内）は1か所にまとめる。もう地図にある場所・もう候補にある場所は足さない
   const have = [...day.places, ...(day.sug || [])], add = [];
   for (const p of pts) if (![...have, ...add].some((q) => kmBetween(p, q) < 0.3)) add.push(p);
   if (!add.length) return;
-  // 先に、それぞれがどの国（国内旅なら、どの都道府県）かと、場所の名前を調べておく。調べる先には1秒に1回までしか聞けないので、順番に
+  // 先に、それぞれがどの国（国内旅なら、どの都道府県）かと、はっきりした観光地かどうかを調べておく。調べる先には1秒に1回までしか聞けないので、順番に
   for (const p of add) { Object.assign(p, await reversePlace(p.lat, p.lng)); await new Promise((r) => setTimeout(r, 1100)); }
   day.sug = [...(day.sug || []), ...add];
   day.open = true;
@@ -923,21 +928,29 @@ function sugOk(day) {
   const dom = isDom(), prefs = F.prefectures || [];
   return sug.filter((p) => p.cc && ccs.includes(p.cc) && (!dom || !prefs.length || prefs.some((x) => x.replace(/[都府県]$/, "") === (p.pref || "").replace(/[都府県]$/, ""))));
 }
-// 座標から、国・都道府県と、場所の名前を調べる。
-// 名前は、その場所そのものが観光地・自然・公園・史跡のときだけ、その名前を使う。カフェや店は、位置が数十mずれると隣の店の名前になってしまうので使わず、地区や市の名前にする（あとで地図の画面から直せる）
+// 座標から、国・都道府県と、はっきりした観光地の名前を調べる。
+// 名前を付けるのは、その場所そのものが名前のある観光地・自然・史跡・公園のときだけ（マチュピチュ、那智の滝など）。
+// カフェ・店・宿・ただの道や地区は名前を付けない（位置が数十mずれると隣の店の名前になるし、地区の名前はどのピンも同じになるため）
+const SIGHT = {
+  tourism: ["attraction", "viewpoint", "museum", "theme_park", "zoo", "aquarium", "gallery"],
+  natural: ["peak", "volcano", "waterfall", "beach", "cave_entrance", "bay", "cape", "glacier", "hot_spring", "geyser", "cliff", "valley", "water"],
+  leisure: ["park", "nature_reserve", "garden"],
+  historic: ["castle", "ruins", "archaeological_site", "monument", "temple", "shrine", "fort", "palace", "city_gate", "church", "monastery", "tomb"],
+  amenity: ["place_of_worship"]
+};
 async function reversePlace(lat, lng) {
   try {
     const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=ja&lat=${lat}&lon=${lng}`, { headers: { Accept: "application/json" } });
     if (!r.ok) return { name: "", cc: "", pref: "" };
     const j = (await r.json()) || {}, a = j.address || {};
-    const sight = ["tourism", "natural", "leisure", "historic"].includes(j.category) && !["hotel", "hostel", "guest_house", "motel", "apartment"].includes(j.type) ? j.name || "" : "";
-    return { name: sight || a.neighbourhood || a.quarter || a.suburb || a.village || a.town || a.city || a.county || "", cc: a.country_code || "", pref: a.province || a.state || "" };
+    return { name: (SIGHT[j.category] || []).includes(j.type) ? j.name || "" : "", cc: a.country_code || "", pref: a.province || a.state || "" };
   } catch (e) { return { name: "", cc: "", pref: "" }; }
 }
 function sugAdd(i) {
   const day = F.days[i], ok = sugOk(day); if (!ok.length) return;
   day.sug = [];
-  day.places.push(...ok.map((p) => ({ name: p.name || "", lat: p.lat, lng: p.lng, cc: p.cc || "" })));
+  // 観光地は名前つきで入れる。それ以外は名前なしで入れ、編集画面では「◯枚目の写真」と呼ぶ（公開した地図には名前が出ない）
+  day.places.push(...ok.map((p) => ({ name: p.name || "", lat: p.lat, lng: p.lng, cc: p.cc || "", ...(p.name ? {} : { ph: p.ph }) })));
   dirty(); drawStep(); C.haptic();
   C.toast(`場所を${ok.length}か所追加しました`);
 }
@@ -1042,7 +1055,7 @@ async function mapPage(places, label) {
   const ov = document.createElement("div");
   ov.className = "pmap";
   ov.innerHTML = `<div class="bar2"><b>${esc(label)}</b><button class="mo" id="pmDone" style="font-size:15px;font-weight:700;color:var(--green)">完了</button></div>
-    <div class="pms"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="pmQ" type="search" enterkeyhint="search" autocomplete="off" placeholder="場所を検索（例：ウユニ塩湖）"><div class="pmres" id="pmRes" hidden></div></div><div class="pmm" id="pmMap"></div><div class="pml"><p class="qhint" id="pmHint">地図をタップするとピンを置けます（複数OK）</p><div id="pmList"></div></div>`;
+    <div class="pms"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="pmQ" type="search" enterkeyhint="search" autocomplete="off" placeholder="場所を検索（例：ウユニ塩湖）"><div class="pmres" id="pmRes" hidden></div></div><div class="pmm" id="pmMap"></div><div class="pmed" id="pmEd" hidden><input class="pfi" id="pmEdIn" enterkeyhint="done" autocomplete="off"><div><button class="go" id="pmEdOk"></button><button class="del" id="pmEdDel">削除</button><button id="pmEdNo">やめる</button></div></div><div class="pml"><p class="qhint" id="pmHint"></p><div id="pmList"></div></div>`;
   root.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add("open"));
   const close = () => { ov.classList.remove("open"); setTimeout(() => ov.remove(), 300); drawStep(); };
@@ -1055,19 +1068,56 @@ async function mapPage(places, label) {
   const m = L.map(ov.querySelector("#pmMap"), { worldCopyJump: true, minZoom: 2, zoomControl: false, attributionControl: true }).setView(center, zoom);
   m.attributionControl.setPrefix(false);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap", maxZoom: 18 }).addTo(m);
-  let mk = [];
+  // 地図の操作：
+  // ・何もない場所をタップ → まだピンは置かない。仮の印を出して、下に名前の入力欄を出す。「追加」で初めてピンになる（「やめる」で何も残らない）
+  // ・今あるピンをタップ → そのピンの名前を直す入力欄を出す（新しいピンは置かない）。そこから削除もできる
+  let mk = [], ed = null, tmp = null, lastPin = 0;
+  const edBox = ov.querySelector("#pmEd"), edIn = ov.querySelector("#pmEdIn"), edOk = ov.querySelector("#pmEdOk"), edDel = ov.querySelector("#pmEdDel"), edNo = ov.querySelector("#pmEdNo");
+  const icon = (k, on) => L.divIcon({ className: "", html: `<div class="ppinw"><div class="ppin${on ? " on" : ""}">${k + 1}</div></div>`, iconSize: [40, 40], iconAnchor: [20, 32] });
   const draw = () => {
     mk.forEach((x) => m.removeLayer(x));
-    mk = day.places.map((p, k) => L.marker([p.lat, p.lng], { icon: L.divIcon({ className: "", html: `<div class="ppin">${k + 1}</div>`, iconSize: [24, 24], iconAnchor: [12, 24] }) }).addTo(m));
-    ov.querySelector("#pmList").innerHTML = day.places.map((p, k) => `<div class="pmr"><span class="num">${k + 1}</span><input class="pfi sm" data-pn="${k}" value="${esc(p.name)}" placeholder="地点の名前（任意）"><button data-px="${k}" aria-label="削除">×</button></div>`).join("");
-    ov.querySelector("#pmHint").textContent = day.places.length ? `ピン${day.places.length}個（地図をタップで追加）` : "地図をタップするとピンを置けます（複数OK）";
+    mk = day.places.map((p, k) => {
+      const x = L.marker([p.lat, p.lng], { icon: icon(k, ed && ed.k === k), bubblingMouseEvents: false }).addTo(m);
+      x.on("click", (e) => { if (e.originalEvent) L.DomEvent.stop(e.originalEvent); lastPin = Date.now(); editPin(k); });
+      return x;
+    });
+    ov.querySelector("#pmList").innerHTML = day.places.map((p, k) => `<div class="pmr"><button class="num" data-pgo="${k}">${k + 1}</button><input class="pfi sm" data-pn="${k}" value="${esc(p.name)}" placeholder="${p.ph ? `**${p.ph}枚目の写真**` : "地点の名前（任意）"}"><button data-px="${k}" aria-label="削除">×</button></div>`).join("");
+    ov.querySelector("#pmHint").textContent = day.places.length ? `ピン${day.places.length}個（ピンをタップで名前を編集・地図をタップで追加）` : "地図をタップすると、名前を入れてからピンを追加できます（複数OK）";
   };
-  m.on("click", (e) => {
-    const p = { name: "", lat: +e.latlng.lat.toFixed(5), lng: +e.latlng.lng.toFixed(5), cc: "" };
-    day.places.push(p); draw(); dirty(); C.haptic();
-    reverseCountry(p.lat, p.lng).then((cc) => { if (cc) p.cc = cc; });
-    const inp = ov.querySelector(`[data-pn="${day.places.length - 1}"]`); if (inp) inp.focus({ preventScroll: true });
-  });
+  const closeEd = () => { if (tmp) { m.removeLayer(tmp); tmp = null; } ed = null; edBox.hidden = true; edIn.blur(); draw(); setTimeout(() => m.invalidateSize(), 50); };
+  // 入力欄を出すと地図が低くなる（キーボードが出るとさらに狭くなる）ので、いま触っている場所が隠れないよう、地図の真ん中へ寄せる
+  const openEd = (ll) => { edBox.hidden = false; setTimeout(() => { m.invalidateSize(); if (ll) m.panTo(ll, { animate: true, duration: 0.3 }); }, 60); };
+  function editPin(k) {
+    const p = day.places[k]; if (!p) return;
+    if (tmp) { m.removeLayer(tmp); tmp = null; }
+    ed = { k };
+    edIn.value = p.name; edIn.placeholder = p.ph ? `**${p.ph}枚目の写真**` : "この場所の名前（任意）";
+    edOk.textContent = "完了"; edDel.hidden = false; edNo.hidden = true;
+    draw(); openEd([p.lat, p.lng]); C.haptic();
+  }
+  function newPin(ll) {
+    const lat = +ll.lat.toFixed(5), lng = +ll.lng.toFixed(5);
+    if (ed && ed.neu) { ed.neu = { lat, lng }; tmp.setLatLng([lat, lng]); return; }   // 入力中にほかの場所をタップ → 仮の印だけ動かす
+    ed = { neu: { lat, lng } };
+    tmp = L.marker([lat, lng], { icon: L.divIcon({ className: "", html: '<div class="ppinw"><div class="ppin tmp">＋</div></div>', iconSize: [40, 40], iconAnchor: [20, 32] }), interactive: false }).addTo(m);
+    edIn.value = ""; edIn.placeholder = "この場所の名前（任意）";
+    edOk.textContent = "追加"; edDel.hidden = true; edNo.hidden = false;
+    draw(); openEd([lat, lng]); C.haptic();
+    setTimeout(() => edIn.focus({ preventScroll: true }), 80);
+  }
+  m.on("click", (e) => { if (Date.now() - lastPin < 400) return; newPin(e.latlng); });
+  edIn.oninput = () => { if (ed && ed.k !== undefined) { day.places[ed.k].name = edIn.value; const li = ov.querySelector(`[data-pn="${ed.k}"]`); if (li) li.value = edIn.value; dirty(); } };
+  edIn.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); edOk.click(); } };
+  edOk.onclick = () => {
+    if (ed && ed.neu) {
+      const p = { name: edIn.value.trim(), lat: ed.neu.lat, lng: ed.neu.lng, cc: "" };
+      day.places.push(p); dirty(); C.haptic();
+      reverseCountry(p.lat, p.lng).then((cc) => { if (cc) p.cc = cc; });
+    } else if (ed && ed.k !== undefined) { const p = day.places[ed.k]; p.name = edIn.value.trim(); }
+    closeEd();
+  };
+  edDel.onclick = () => { if (ed && ed.k !== undefined) { day.places.splice(ed.k, 1); dirty(); C.haptic(); } closeEd(); };
+  edNo.onclick = closeEd;
   // 場所の検索：候補をタップするとピンを置いて、その場所へ移動する
   const q = ov.querySelector("#pmQ"), res = ov.querySelector("#pmRes");
   let qt = 0, qn = 0, hits = [];
@@ -1120,12 +1170,15 @@ async function mapPage(places, label) {
   res.onclick = (e) => {
     const b = e.target.closest("[data-hit]"); if (!b) return;
     const h = hits[+b.dataset.hit];
-    day.places.push({ name: h.name, lat: h.lat, lng: h.lng, cc: h.cc }); draw(); dirty(); C.haptic();
+    day.places.push({ name: h.name, lat: h.lat, lng: h.lng, cc: h.cc }); dirty(); C.haptic(); closeEd();
     m.flyTo([h.lat, h.lng], Math.max(m.getZoom(), 12), { duration: 0.7 });
     q.value = ""; res.hidden = true; q.blur();
   };
-  ov.querySelector("#pmList").oninput = (e) => { const k = e.target.dataset.pn; if (k !== undefined) { day.places[+k].name = e.target.value; dirty(); } };
-  ov.querySelector("#pmList").onclick = (e) => { const b = e.target.closest("[data-px]"); if (b) { day.places.splice(+b.dataset.px, 1); draw(); dirty(); } };
+  ov.querySelector("#pmList").oninput = (e) => { const k = e.target.dataset.pn; if (k !== undefined) { day.places[+k].name = e.target.value; if (ed && ed.k === +k) edIn.value = e.target.value; dirty(); } };
+  ov.querySelector("#pmList").onclick = (e) => {
+    const b = e.target.closest("[data-px]"); if (b) { day.places.splice(+b.dataset.px, 1); dirty(); closeEd(); return; }
+    const g = e.target.closest("[data-pgo]"); if (g) { const p = day.places[+g.dataset.pgo]; m.flyTo([p.lat, p.lng], Math.max(m.getZoom(), 13), { duration: 0.6 }); editPin(+g.dataset.pgo); }
+  };
   draw();
   setTimeout(() => { m.invalidateSize(); if (day.places.length > 1) m.fitBounds(L.latLngBounds(day.places.map((p) => [p.lat, p.lng])).pad(0.3)); }, 320);
 }
