@@ -1396,6 +1396,12 @@ async function pageArticle(el, id, opt = {}) {
   el.querySelector("[data-share2]").onclick = () => shareMenu(d);
   const own = el.querySelector("[data-own]"); if (own) own.onclick = () => postMenu(d.id);
   const tg = el.querySelector("[data-tgs]"); if (tg) tg.onclick = () => tagSheet(d);
+  // 管理者だけ：ほかの人の記事にも、右上に「編集」（鉛筆）を出す。保存しても投稿者は元の人のまま
+  if (!own && me) isAdminMe().then((ok) => {
+    const nav = el.querySelector(".pnav"); if (!ok || !nav || nav.querySelector("[data-aed]")) return;
+    nav.insertAdjacentHTML("beforeend", `<a class="fb" style="right:16px" data-aed href="#p-${esc(d.id)}" aria-label="この記事を編集（管理者）"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#1b2330" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg></a>`);
+    if (tg) tg.style.right = "64px";
+  }).catch(() => {});
   el.querySelector("#repA").onclick = async () => (await mod()).openReport({ type: "article", targetId: d.id, articleId: d.id, targetUid: d.authorId || "", excerpt: titleOf(d) });
   el.querySelectorAll("[data-follow]").forEach((b) => wireFollow(b, b.dataset.follow));
   if (hasRoute) drawRoute(el.querySelector("#rmap"), d);
