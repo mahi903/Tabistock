@@ -2214,9 +2214,9 @@ button.pliv small{color:var(--green);font-weight:700}
 .lvtx{font-size:13.5px;line-height:1.8;color:#2b3340;margin-top:6px;font-weight:400!important;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .lvdx{display:inline-block;font-size:12.5px;font-weight:700;color:var(--green);padding:6px 0 2px}
 .lvdadd{display:flex;gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:6px}
-.lvdadd button{flex:1;padding:14px 0;font-size:13.5px;font-weight:700;color:var(--green);text-align:center}
+.lvdadd button{flex:1;padding:14px 0;white-space:nowrap;font-size:13.5px;font-weight:700;color:var(--green);text-align:center}
 .lvdadd button+button{border-left:1px solid var(--line)}
-.lvauto{margin-top:16px}
+.lvauto{margin-top:16px;padding-top:0;border-top:0}
 /* 下から出る入力画面 */
 .lvp .lvpb{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 calc(40px + var(--sb))}
 .lvp .pbd{padding:4px 20px 30px}

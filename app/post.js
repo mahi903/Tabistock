@@ -495,7 +495,7 @@ function dayDate(i) {
 function dayHtml(d, i) {
   const pins = d.places.length ? d.places.map((p) => esc(plLabel(p))).join("、") : "";
   return `<div class="pday" data-day="${i}">
-    <div class="pdh"><b class="num">DAY ${i + 1}</b><small>${dayDate(i)}</small><button class="pdm" data-daymenu="${i}" aria-label="並べ替え・追加・削除">⋯</button></div>
+    <div class="pdh"><b class="num">DAY ${i + 1}</b><small></small><button class="pdm" data-daymenu="${i}" aria-label="並べ替え・追加・削除">⋯</button></div>
     ${d.memo ? `<div class="pdmemo"><small>計画のときのメモ</small>${esc(d.memo)}</div>` : ""}
     <div class="pdrow"><input class="pfi" data-df="summary" value="${esc(d.summary)}" placeholder="${i === 0 ? esc(ex("sum")) : "この日を一言で"}">
     <button class="pdx ${d.open ? "on" : ""}" data-dayopen="${i}" aria-label="${d.open ? "閉じる" : "文章・写真・場所を追加"}"><span>${d.open ? "−" : "＋"}</span></button></div>
@@ -556,7 +556,7 @@ function liveHtml() {
         : `${lvHead("利用サービス")}${lvAdd("svc", "使ったサービスを選ぶ", false)}`}
       ${lvHead("旅の記録", "", `${F.days.length}日間`)}
       <div class="days lvdays${emp.every(Boolean) ? " alln" : emp[0] ? " f0" : ""}">${F.days.map((x, i) => liveDay(x, i, emp)).join("")}</div>
-      <div class="lvdadd"><button data-dayadd>＋ 日を追加</button>${n > F.days.length && n <= 60 ? `<button data-daysync>旅行時期に合わせて${n}日分にする</button>` : ""}</div>
+      <div class="lvdadd"><button data-dayadd>＋ 日を追加</button>${n > F.days.length && n <= 60 ? `<button data-daysync>旅行時期の${n}日分にする</button>` : ""}</div>
       <div class="pauto lvauto"><button class="btn-g" id="pAuto">本文から場所を自動検出</button><p class="qhint">各日の文章をAIが読んで観光地を推定し、地図にピンを置きます。</p><p class="qhint" id="pAutoMsg" style="white-space:pre-line"></p></div>
       ${lvHead("投稿者のコメント")}
       <textarea class="lvin lvcm pfauto" data-f="comment" data-lk="comment" rows="3" placeholder="${esc(ex("comment"))}">${esc(F.comment)}</textarea>
@@ -584,7 +584,7 @@ function liveDay(x, i, emp) {
     : `<label class="lvdph0"><input type="file" accept="image/jpeg,image/png" multiple hidden data-phin="d${i}"><span>＋</span>写真を追加<small>（任意）</small></label>`;
   const pins = x.places.map(plLabel).join("、");
   return `<div class="day lvd${x.photos.length ? "" : " nd"}${x.open ? " open" : ""}" data-day="${i}">
-    <div class="lvdr">${mark}<div class="lvdc"><small>DAY ${i + 1}${dayDate(i) ? "　" + dayDate(i) : ""}</small>
+    <div class="lvdr">${mark}<div class="lvdc"><small>DAY ${i + 1}</small>
       <textarea class="lvin lvsum lv1 pfauto" data-df="summary" rows="1" placeholder="${i === 0 ? esc(ex("sum")) : "この日を一言で"}">${esc(x.summary)}</textarea></div>
       <button class="pm" data-lvopen="${i}" aria-label="開く・閉じる">＋</button></div>
     <div class="body"><div class="bin">${x.memo ? `<div class="pdmemo"><small>計画のときのメモ</small>${esc(x.memo)}</div>` : ""}${ph}
