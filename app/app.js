@@ -1135,6 +1135,8 @@ const TI = {
   collab: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.3"/><path d="M3 20c0-3.3 2.7-5.6 6-5.6s6 2.3 6 5.6"/><path d="M15.5 5.4a3.3 3.3 0 0 1 0 6.2"/><path d="M17.5 14.6c2 .7 3.5 2.6 3.5 5.4"/></svg>',
   sodan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3.5 4.5h12v9H8.5l-3.5 3v-3H3.5z"/><path d="M17.5 8.5h3v9h-2v3l-3.5-3H10v-2"/></svg>',
   photo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="18" height="17" rx="3.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="M20.5 15.5l-4.5-4.5L5 20.3"/></svg>',
+  folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18V9a1.5 1.5 0 0 0-1.5-1.5H12L10 5H4.5A1.5 1.5 0 0 0 3 6.5z"/></svg>',
+  tagged: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3.5h5l1.5 2H19a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V7A1.5 1.5 0 0 1 5 5.5h3z"/><circle cx="12" cy="11.3" r="2.6"/><path d="M7.3 20.2c.5-2.6 2.4-4 4.7-4s4.2 1.4 4.7 4"/></svg>',
 };
 const BACK = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
 function isPageHash(h) { return /^#(a-|g-|ge-|c-|u-|dm|w-|f-|x-|t-|n$|p$|p-|fare$|pass$)/.test(h); }
@@ -1190,6 +1192,7 @@ function pushPage(h) {
   else if (kind === "x" && arg === "profile") pageProfileEdit(el);
   else if (kind === "x" && arg === "login") pageLogin(el);
   else if (kind === "x" && arg === "saved") pageSaved(el);
+  else if (kind === "x" && arg.startsWith("folder-")) pageFolder(el, arg.slice(7));
   else if (kind === "x" && arg === "contact") pageContact(el);
   else if (kind === "x" && arg === "inbox") pageInbox2(el);
   else if (kind === "x" && arg === "stats") pageStats(el);
@@ -1696,7 +1699,7 @@ async function pageUser(el, uid) {
   await loadProfiles([uid]);
   const p = PROF[uid] || {};
   const posts = ALL.filter((d) => d.authorId === uid || (d.coAuthorIds || []).includes(uid));
-  const tagged = ALL.filter((d) => (d.taggedIds || []).includes(uid) && d.authorId !== uid && !(d.coAuthorIds || []).includes(uid));
+  const tagged = taggedOf(uid);
   const ig = String(p.instagram || "").trim();
   const igUrl = ig ? (/^https?:\/\//.test(ig) ? ig : "https://www.instagram.com/" + ig.replace(/^@/, "") + "/") : "";
   const isMe = uid === me;
@@ -1704,8 +1707,9 @@ async function pageUser(el, uid) {
     <div class="uhead"><div class="row"><img src="${esc(p.photoURL || DEF_AV)}" alt=""><div class="side"><h1>${esc(p.nickname || "旅人")}${vmark(uid)}</h1><div class="st"><div><b>${posts.length}</b><span>投稿</span></div><a href="#f-followers-${esc(uid)}"><b data-fc>—</b><span>フォロワー</span></a><a href="#f-following-${esc(uid)}"><b data-gc>—</b><span>フォロー中</span></a></div></div></div>
       ${p.bio ? `<p>${esc(p.bio)}</p>` : ""}${nextTripLine(p)}${tagChips(p, false)}${snsLinks(p)}
       <div class="ub" data-ub></div></div>
-    <div class="mtabs itabs" style="margin-top:26px"><button class="on" data-ut="posts" aria-label="投稿">${TI.grid}</button><button data-ut="photos" aria-label="写真">${TI.photo}</button></div>
-    <div data-upane="posts" class="ug3">${posts.length ? `<div class="ogrid">${posts.map(gridCard).join("")}</div>` : '<p class="empty">まだ公開された投稿はありません</p>'}${tagged.length ? `<div class="sh" style="padding-top:26px"><h2>タグ付けされた旅 <small style="font-family:Manrope;color:var(--muted)">${tagged.length}</small></h2></div><div class="ogrid">${tagged.map(gridCard).join("")}</div>` : ""}</div>
+    <div class="mtabs itabs" style="margin-top:26px"><button class="on" data-ut="posts" aria-label="投稿">${TI.grid}</button><button data-ut="photos" aria-label="写真">${TI.photo}</button>${tagged.length ? `<button data-ut="tagged" aria-label="タグ付けされた旅">${TI.tagged}</button>` : ""}</div>
+    <div data-upane="posts" class="ug3">${posts.length ? `<div class="ogrid">${posts.map(gridCard).join("")}</div>` : '<p class="empty">まだ公開された投稿はありません</p>'}</div>
+    ${tagged.length ? `<div data-upane="tagged" class="ug3" hidden><div class="ogrid">${tagged.map(gridCard).join("")}</div></div>` : ""}
     <div data-upane="photos" hidden>${photoMosaic(posts.filter((d) => d.authorId === uid)) || '<p class="empty">まだ写真がありません</p>'}</div>
   </div>`;
   const cnt = async () => {
@@ -2063,13 +2067,14 @@ function renderMe() {
   const mine = ALL.filter((d) => d.authorId === me || (d.coAuthorIds || []).includes(me));
   const ig = String(p.instagram || "").trim();
   const igUrl = ig ? (/^https?:\/\//.test(ig) ? ig : "https://www.instagram.com/" + ig.replace(/^@/, "") + "/") : "";
-  myTab = myTab && myTab !== "collab" ? myTab : "trips";
+  const tgN = taggedOf(me).length;
+  myTab = ["trips", "folders", "photos", "sodan"].includes(myTab) || (myTab === "tagged" && tgN) ? myTab : "trips";
   box.innerHTML = `<div class="mehead nm0"><b>マイページ</b><button class="hb" id="meMenu" aria-label="メニュー"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
     <div class="uhead"><div class="row"><img src="${esc(p.photoURL || DEF_AV)}" alt="">
       <div class="side"><h1>${esc(p.nickname || "旅人")}${vmark(me)}</h1><div class="st"><div><b>${mine.length}</b><span>投稿</span></div><a href="#f-followers-${esc(me)}"><b data-mfc>—</b><span>フォロワー</span></a><a href="#f-following-${esc(me)}"><b data-mgc>—</b><span>フォロー中</span></a></div></div></div>
       ${p.bio ? `<p>${esc(p.bio)}</p>` : ""}${nextTripLine(p)}${tagChips(p, true)}${snsLinks(p)}
       <div class="ub mub"><a class="btn-g" href="#x-profile">プロフィールを編集</a><a class="btn-g" href="#x-saved">保存した旅</a></div></div>
-    <div class="mtabs itabs" id="mtabs"><button class="${myTab === "trips" ? "on" : ""}" data-mt="trips" aria-label="旅程">${TI.grid}<i id="invDot" hidden></i></button><button class="${myTab === "transit" ? "on" : ""}" data-mt="transit" aria-label="トランジット">${TI.transit}</button><button class="${myTab === "sodan" ? "on" : ""}" data-mt="sodan" aria-label="旅ひろば">${TI.sodan}</button><button class="${myTab === "photos" ? "on" : ""}" data-mt="photos" aria-label="写真">${TI.photo}</button></div>
+    <div class="mtabs itabs" id="mtabs"><button class="${myTab === "trips" ? "on" : ""}" data-mt="trips" aria-label="旅程">${TI.grid}<i id="invDot" hidden></i></button><button class="${myTab === "folders" ? "on" : ""}" data-mt="folders" aria-label="フォルダ">${TI.folder}</button><button class="${myTab === "photos" ? "on" : ""}" data-mt="photos" aria-label="写真">${TI.photo}</button><button class="${myTab === "sodan" ? "on" : ""}" data-mt="sodan" aria-label="旅ひろば">${TI.sodan}</button>${tgN ? `<button class="${myTab === "tagged" ? "on" : ""}" data-mt="tagged" aria-label="タグ付けされた旅">${TI.tagged}</button>` : ""}</div>
     <div id="myPosts"><p class="loading">読み込み中…</p></div>`;
   box.querySelectorAll("[data-mt]").forEach((b) => (b.onclick = () => { myTab = b.dataset.mt; box.querySelectorAll("[data-mt]").forEach((x) => x.classList.toggle("on", x === b)); drawMyPosts(); haptic(); }));
   // パスポート：プロフィール画像の右下に小さなパスポート。タップで開く
@@ -2088,7 +2093,9 @@ function renderMe() {
 }
 // ---------- 自分の投稿（旅程／トランジット／共同投稿）と記事メニュー ----------
 const STATUS_LABEL = { published: "公開中", pending: "承認待ち", rejected: "却下", draft: "下書き", hidden: "非表示" };
-let myTab = "trips", MY = { trips: [], transit: [], collab: [], invites: [] };
+let myTab = "trips", MY = { all: null, trips: [], transit: [], collab: [], invites: [] };
+// タグ付けされた旅（自分が書いた・共同で書いた記事はのぞく）
+const taggedOf = (uid) => (uid ? ALL.filter((d) => (d.taggedIds || []).includes(uid) && d.authorId !== uid && !(d.coAuthorIds || []).includes(uid)) : []);
 // ---------- 記事が公開されたら、パスポートを開いてスタンプを押す ----------
 // 承認待ちの記事のIDを、この端末に覚えておく。次に見たときに「公開」に変わっていたら、パスポートをその記事のページまで開く（記事1本につき1回だけ）。
 const stwKey = () => "tabistock_stampwait:" + me;
@@ -2130,7 +2137,7 @@ async function loadMyPosts() {
   docs.sort((x, y) => ((y.createdAt || {}).seconds || 0) - ((x.createdAt || {}).seconds || 0));
   const owned = docs.filter((d) => !d._collab);
   // 旅程とトランジットに分ける。共同投稿の記事もそれぞれに混ぜて、カードに「共同投稿」のラベルを出す
-  MY = { trips: docs.filter((d) => d.type !== "transit"), transit: docs.filter((d) => d.type === "transit"), collab: docs.filter((d) => d._collab || (d.coAuthorIds || []).length || (d.coAuthorInvites || []).length), invites };
+  MY = { all: docs, trips: docs.filter((d) => d.type !== "transit"), transit: docs.filter((d) => d.type === "transit"), collab: docs.filter((d) => d._collab || (d.coAuthorIds || []).length || (d.coAuthorInvites || []).length), invites };
   stampCheck();
   await loadProfiles(invites.map((d) => d.authorId));
   ["trips", "transit", "collab"].forEach((k) => { const n = document.querySelector(`[data-mn="${k}"]`); if (n) n.textContent = MY[k].length || ""; });
@@ -2140,7 +2147,7 @@ async function loadMyPosts() {
 function myCard(d, editLink) {
   const st = STATUS_LABEL[d.status] ? d.status : "pending";
   return `<div class="mycard"><a class="oc" href="${editLink ? "#p-" : "#a-"}${esc(d.id)}" style="background-image:url('${esc(thumbOf(d))}')">${ovText({ ...d, title: d.title || "(無題)" })}</a>
-    <div class="mymeta">${st !== "published" ? `<span class="pst s-${st}">${STATUS_LABEL[st]}</span>` : ""}${d._collab || (d.coAuthorIds || []).length ? '<span class="pst">共同投稿</span>' : ""}<button class="pmn" data-pm="${esc(d.id)}" aria-label="メニュー"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div></div>`;
+    <div class="mymeta">${st !== "published" ? `<span class="pst s-${st}">${STATUS_LABEL[st]}</span>` : ""}${d.type === "transit" ? '<span class="pst">トランジット</span>' : ""}${d._collab || (d.coAuthorIds || []).length ? '<span class="pst">共同投稿</span>' : ""}<button class="pmn" data-pm="${esc(d.id)}" aria-label="メニュー"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div></div>`;
 }
 let ADMIN_ME = null;
 // 管理者かどうか。一度わかったら、この端末にも覚えておく：
@@ -2158,7 +2165,9 @@ function drawMyPosts() {
     box.innerHTML = photoMosaic(mine) || '<p class="empty">まだ写真がありません。<br>旅程の DAY に写真を入れると、ここに並びます。</p>';
     return;
   }
-  const list = MY[myTab] || [];
+  if (myTab === "folders") { drawFolders(box); return; }
+  if (myTab === "tagged") { const tg = taggedOf(me); box.innerHTML = tg.length ? `<div class="ogrid">${tg.map(gridCard).join("")}</div>` : '<p class="empty">タグ付けされた旅はありません</p>'; return; }
+  const list = (myTab === "trips" ? MY.all : MY[myTab]) || [];
   const empty = { trips: '<p class="empty">まだ旅程がありません<br><br><a class="btn-s" href="#p">旅程を投稿する</a></p>', transit: '<p class="empty">まだトランジット記事がありません<br><br><a class="btn-s" href="#p-transit">トランジットを投稿する</a></p>', collab: '<p class="empty">共同投稿はまだありません。<br>投稿の編集画面から、一緒に旅した友達を招待できます。</p>' };
   let inv = "";
   if (myTab === "trips" && MY.invites.length) {   // 共同投稿の招待は旅程タブの上に
@@ -2176,6 +2185,116 @@ function drawMyPosts() {
       haptic(); loadMyPosts();
     } catch (e) { toast("操作できませんでした"); b.disabled = false; }
   }));
+}
+// ---------- フォルダ（自分の旅をまとめる。自分だけに見える） ----------
+// 保存先は users/{自分} の folders。本人しか読めない場所なので、ほかの人には見えない。
+let FOLDERS = null, FOLDERS_UID = null, folderRedraw = null;
+async function loadFolders() {
+  if (!me) return [];
+  if (FOLDERS && FOLDERS_UID === me) return FOLDERS;
+  const uid = me, s = await getDoc(doc(db, "users", uid));
+  const a = s.exists() ? s.data().folders : null;
+  FOLDERS = (Array.isArray(a) ? a : []).filter((f) => f && f.id).map((f) => ({ id: String(f.id), name: String(f.name || ""), ids: Array.isArray(f.ids) ? f.ids.map(String) : [] }));
+  FOLDERS_UID = uid;
+  return FOLDERS;
+}
+async function saveFolders() {
+  await setDoc(doc(db, "users", me), { folders: FOLDERS }, { merge: true });
+  if (curTab === "me" && myTab === "folders") drawMyPosts();
+  if (folderRedraw) folderRedraw();
+}
+// フォルダに入れられる旅：自分の旅（共同投稿をふくむ）と、タグ付けされた旅
+const folderPool = () => { const a = [...(MY.all || [])]; taggedOf(me).forEach((d) => { if (!a.some((x) => x.id === d.id)) a.push(d); }); return a; };
+const folderArts = (f) => f.ids.map((id) => BY[id] || (MY.all || []).find((d) => d.id === id)).filter(Boolean);
+// 「3つの旅・5カ国・24日・¥310,000」。日数と費用は、入っている旅の分だけ足す
+function folderSum(arts) {
+  const cs = new Set(); let days = 0, cost = 0;
+  arts.forEach((d) => { (d.countries || []).forEach((c) => cs.add(c)); days += nDays(d); cost += costTotalOf(d); });
+  return [`${arts.length}つの旅`, cs.size ? `${cs.size}カ国` : "", days ? `${days}日` : "", cost ? `¥${cost.toLocaleString("ja-JP")}` : ""].filter(Boolean);
+}
+async function drawFolders(box) {
+  if (!FOLDERS || FOLDERS_UID !== me) {
+    box.innerHTML = '<p class="loading">読み込み中…</p>';
+    try { await loadFolders(); } catch (e) { box.innerHTML = '<p class="loading">読み込めませんでした</p>'; return; }
+    if (myTab !== "folders" || $("myPosts") !== box) return;
+  }
+  // フォルダの表紙：中の旅のトップ写真を、旅の数だけ並べる（8枚まで）
+  //   1＝1枚／2＝左右／3＝左に1枚・右は上下／4＝田の形／5＝左に3枚・右に2枚／6＝左右に3枚ずつ／7＝上は大1枚＋2枚・下は4枚／8〜＝4枚ずつ2段
+  const COV = { 1: ["1fr", "1fr", "row"], 2: ["1fr 1fr", "1fr", "row"], 3: ["1fr 1fr", "1fr 1fr", "column"], 4: ["1fr 1fr", "1fr 1fr", "row"], 5: ["1fr 1fr", "repeat(6,1fr)", "column"], 6: ["1fr 1fr", "repeat(3,1fr)", "column"], 7: ["repeat(4,1fr)", "1fr 1fr", "row"], 8: ["repeat(4,1fr)", "1fr 1fr", "row"] };
+  const covCell = (n, i) => (n === 3 && !i ? ";grid-row:span 2" : n === 5 ? `;grid-row:span ${i < 3 ? 2 : 3}` : n === 7 && !i ? ";grid-column:span 2" : "");
+  const FO_SVG = '<svg viewBox="0 0 120 96" aria-hidden="true"><path d="M4 12a6 6 0 0 1 6-6h28a6 6 0 0 1 4.6 2.2l4.6 5.6a6 6 0 0 0 4.6 2.2H110a6 6 0 0 1 6 6v64a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6z" fill="#0d121a"/><rect x="9" y="20" width="102" height="20" rx="3" fill="#fff"/></svg>';
+  const tile = (f) => {
+    const a = folderArts(f), im = a.map(thumbOf).filter(Boolean).slice(0, 8), n = im.length, g = COV[n || 1];
+    const cov = n ? im.map((u, i) => `<i style="background-image:url('${esc(u)}')${covCell(n, i)}"></i>`).join("") : "";
+    return `<a class="fo-tile" href="#x-folder-${esc(f.id)}"><span class="fo-ic">${FO_SVG}<span class="fo-front"><span class="fo-cov" style="grid-template-columns:${g[0]};grid-template-rows:${g[1]};grid-auto-flow:${g[2]}">${cov}</span></span></span><b>${esc(f.name || "(名前なし)")}</b><small>${a.length}つの旅</small></a>`;
+  };
+  box.innerHTML = FOLDERS.length
+    ? `<div class="fo-grid">${FOLDERS.map(tile).join("")}<button class="fo-tile fo-new" data-fnew><span class="fo-ic"><i>＋</i></span><b>新しいフォルダ</b></button></div><p class="fo-note">フォルダは自分だけに見えます</p>`
+    : `<p class="empty">旅をフォルダにまとめられます。<br>世界一周、留学中の旅、2026年の旅 など。<br><span style="font-size:12px">フォルダは自分だけに見えます</span><br><br><button class="btn-s" data-fnew>フォルダを作る</button></p>`;
+  box.querySelectorAll("[data-fnew]").forEach((b) => (b.onclick = () => folderEdit(null)));
+}
+// フォルダを作る・直す（名前と、入れる旅）
+function folderEdit(f, preset) {
+  const pool = folderPool(), on = new Set(f ? f.ids : preset || []);
+  const row = (d) => `<button class="fo-row${on.has(d.id) ? " on" : ""}" data-fid="${esc(d.id)}"><i style="background-image:url('${esc(thumbOf(d))}')"></i><span><b>${esc(d.title || "(無題)")}</b><small>${esc([placeEn(d), d.type === "transit" ? "トランジット" : "", STATUS_LABEL[d.status] && d.status !== "published" ? STATUS_LABEL[d.status] : ""].filter(Boolean).join("・"))}</small></span><em></em></button>`;
+  openBS(`<div class="shs fo-sh"><h3>${f ? "フォルダを編集" : "新しいフォルダ"}</h3>
+    <input class="fo-in" id="fName" maxlength="20" placeholder="例：世界一周、2026年の旅" value="${esc(f ? f.name : "")}" autocomplete="off">
+    <p class="fsub"><span>入れる旅</span><span id="fCnt"></span></p>
+    ${pool.length ? `<div class="fo-list">${pool.map(row).join("")}</div>` : '<p class="fol-empty" style="padding:18px 0">まだ旅がありません。旅程を投稿すると、ここから選べます。</p>'}
+    <button class="fo-ok" id="fOk">保存</button></div>`, (bs) => {
+    const cnt = () => (bs.querySelector("#fCnt").textContent = on.size ? on.size + "件" : "");
+    cnt();
+    bs.querySelectorAll("[data-fid]").forEach((b) => (b.onclick = () => { const id = b.dataset.fid; on.has(id) ? on.delete(id) : on.add(id); b.classList.toggle("on", on.has(id)); cnt(); haptic(); }));
+    bs.querySelector("#fOk").onclick = async () => {
+      const name = bs.querySelector("#fName").value.trim();
+      if (!name) { toast("フォルダの名前を入れてください"); bs.querySelector("#fName").focus(); return; }
+      const ids = pool.map((d) => d.id).filter((id) => on.has(id));
+      const keep = JSON.stringify(FOLDERS);
+      if (f) { f.name = name; f.ids = ids; } else FOLDERS = [{ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, ids }, ...(FOLDERS || [])];
+      closeSheet();
+      try { await saveFolders(); toast(f ? "保存しました" : "フォルダを作りました"); }
+      catch (e) { FOLDERS = JSON.parse(keep); toast("保存できませんでした"); if (curTab === "me" && myTab === "folders") drawMyPosts(); if (folderRedraw) folderRedraw(); }
+    };
+  });
+}
+// 記事のメニューから：どのフォルダに入れるか
+async function folderPick(id) {
+  try { await loadFolders(); } catch (e) { toast("読み込めませんでした"); return; }
+  if (!FOLDERS.length) { closeSheet(); folderEdit(null, [id]); return; }
+  const before = JSON.stringify(FOLDERS);
+  openBS(`<div class="shs fo-sh"><h3>フォルダに追加</h3><div class="fo-list">${FOLDERS.map((f) => `<button class="fo-row nt${f.ids.includes(id) ? " on" : ""}" data-ff="${esc(f.id)}"><span><b>${esc(f.name)}</b><small>${f.ids.length}つの旅</small></span><em></em></button>`).join("")}</div>
+    <button class="srow" data-fnew style="border:0">＋ 新しいフォルダ</button></div>`, (bs) => {
+    bs.querySelectorAll("[data-ff]").forEach((b) => (b.onclick = () => { const f = FOLDERS.find((x) => x.id === b.dataset.ff); if (!f) return; f.ids = f.ids.includes(id) ? f.ids.filter((x) => x !== id) : [...f.ids, id]; b.classList.toggle("on", f.ids.includes(id)); b.querySelector("small").textContent = f.ids.length + "つの旅"; haptic(); }));
+    bs.querySelector("[data-fnew]").onclick = () => { closeSheet(); folderEdit(null, [id]); };
+  }, async () => {   // 閉じたときに、変わっていれば保存
+    if (JSON.stringify(FOLDERS) === before) return;
+    try { await saveFolders(); toast("保存しました"); } catch (e) { FOLDERS = JSON.parse(before); toast("保存できませんでした"); }
+  });
+}
+async function pageFolder(el, id) {
+  el.innerHTML = bar("フォルダ") + '<div class="ps under2"><p class="loading">読み込み中…</p></div>';
+  if (!me) { el.querySelector(".ps").innerHTML = '<p class="empty"><a href="#x-login" style="color:var(--green);font-weight:700">ログイン</a>すると使えます。</p>'; return; }
+  try { await loadFolders(); if (!MY.all) await loadMyPosts(); } catch (e) { el.querySelector(".ps").innerHTML = '<p class="loading">読み込めませんでした</p>'; return; }
+  const draw = () => {
+    if (!el.isConnected) { if (folderRedraw === draw) folderRedraw = null; return; }
+    const f = (FOLDERS || []).find((x) => x.id === id);
+    if (!f) { el.innerHTML = bar("フォルダ") + '<div class="ps under2"><p class="empty">このフォルダは見つかりませんでした</p></div>'; return; }
+    const arts = folderArts(f);
+    el.innerHTML = bar(f.name, '<button class="mo" data-fmore aria-label="メニュー">…</button>') + `<div class="ps under2 ug3">
+      <div class="fo-head"><p>${folderSum(arts).map((t) => `<span>${esc(t)}</span>`).join("")}</p><button class="fo-add" data-fedit>旅を選ぶ</button></div>
+      ${arts.length ? `<div class="ogrid">${arts.map((d) => (d.status && d.status !== "published" ? myCard(d).replace(/<button class="pmn"[\s\S]*?<\/button>/, "") : gridCard(d))).join("")}</div>` : '<p class="empty">まだ旅が入っていません。<br>「旅を選ぶ」から入れられます。</p>'}
+    </div>`;
+    el.querySelector("[data-fedit]").onclick = () => folderEdit(f);
+    el.querySelector("[data-fmore]").onclick = async () => (await mod()).openMenu([
+      { label: "名前・入れる旅を変える", onClick: () => folderEdit(f) },
+      { label: "フォルダを削除", red: true, onClick: async () => {
+        if (!confirm(`「${f.name}」を削除しますか？中の旅は消えません。`)) return;
+        const keep = JSON.stringify(FOLDERS); FOLDERS = FOLDERS.filter((x) => x.id !== id); folderRedraw = null;
+        try { await saveFolders(); back(); } catch (e) { FOLDERS = JSON.parse(keep); folderRedraw = draw; toast("削除できませんでした"); }
+      } }
+    ]);
+  };
+  folderRedraw = draw; draw();
 }
 // 旅の計画：投稿タブの「旅の計画」の面に出す（ログインした人みんな。ログインしていない人には案内だけ）
 function planCtx() { return { me, admin: ADMIN_ME === true || adminKept(), notify, dot: (n) => { const d = $("planDot"); if (d) d.hidden = !n; }, name: (PROF[me] || {}).nickname || "自分", photo: (PROF[me] || {}).photoURL || "", bar, back, toast, haptic, sheet: openBS, closeSheet, loadLeaflet, card: gridCard, art: (id) => BY[id] || null, savedList: () => ALL.filter((d) => saved.has(d.id)) }; }
@@ -2244,6 +2363,7 @@ async function postMenu(id) {
   const people = (d.coAuthorIds || []).length + (d.coAuthorInvites || []).length;
   const it = [];
   it.push(`<a class="srow" href="#p-${esc(id)}">編集</a>`);
+  it.push('<button class="srow" data-pa="folder">フォルダに追加</button>');
   if (people || collab) it.push(`<button class="srow" data-pa="people">共同投稿者<small style="margin-left:auto;color:var(--muted)">${people + (collab ? 1 : 0)}人</small></button>`);
   if (!collab && (d.coAuthorIds || []).length) it.push('<button class="srow" data-pa="handover">投稿者を譲る</button>');
   if (d.status === "published") it.push('<button class="srow" data-pa="hide">非表示にする</button>');
@@ -2255,6 +2375,7 @@ async function postMenu(id) {
   $("bs").querySelectorAll("[data-pa]").forEach((b) => (b.onclick = () => postAction(b.dataset.pa, d)));
 }
 async function postAction(act, d) {
+  if (act === "folder") { folderPick(d.id); return; }
   const F = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
   const ref = doc(db, "articles", d.id);
   if (act === "people") {
