@@ -2206,11 +2206,38 @@ async function saveFolders() {
 // フォルダに入れられる旅：自分の旅（共同投稿をふくむ）と、タグ付けされた旅
 const folderPool = () => { const a = [...(MY.all || [])]; taggedOf(me).forEach((d) => { if (!a.some((x) => x.id === d.id)) a.push(d); }); return a; };
 const folderArts = (f) => f.ids.map((id) => BY[id] || (MY.all || []).find((d) => d.id === id)).filter(Boolean);
-// 「3つの旅・5カ国・24日・¥310,000」。日数と費用は、入っている旅の分だけ足す
+// 「3つの旅・5カ国・24日」。日数は、入っている旅の分だけ足す（トランジットは旅の数に入れない）
 function folderSum(arts) {
-  const cs = new Set(); let days = 0, cost = 0;
-  arts.forEach((d) => { (d.countries || []).forEach((c) => cs.add(c)); days += nDays(d); cost += costTotalOf(d); });
-  return [`${arts.length}つの旅`, cs.size ? `${cs.size}カ国` : "", days ? `${days}日` : "", cost ? `¥${cost.toLocaleString("ja-JP")}` : ""].filter(Boolean);
+  const cs = new Set(); let days = 0;
+  const trips = arts.filter((d) => d.type !== "transit");
+  arts.forEach((d) => { (d.countries || []).forEach((c) => cs.add(c)); days += nDays(d); });
+  return [`${trips.length}つの旅`, cs.size ? `${cs.size}カ国` : "", days ? `${days}日` : ""].filter(Boolean);
+}
+// フォルダの中：旅を古い順に並べて、1本の線でつなぐ。旅にひも付いたトランジット（parentId）は、その旅のすぐ下に小さく付ける
+const TR_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3.5l3.5 3.5L17 10.5"/><path d="M4 11V9.5a2.5 2.5 0 0 1 2.5-2.5h14"/><path d="M7 20.5L3.5 17 7 13.5"/><path d="M20 13v1.5a2.5 2.5 0 0 1-2.5 2.5h-14"/></svg>';
+function folderTimeline(arts) {
+  const key = (d) => (d.dateStart ? new Date(d.dateStart + "T00:00:00").getTime() : NaN);
+  const pool = [...(MY.all || []), ...ALL];
+  const trips = arts.filter((d) => d.type !== "transit");
+  const tripIds = new Set(trips.map((d) => d.id));
+  // 旅にひも付いたトランジット：フォルダに入れていなくても、その旅と一緒に出す
+  const kids = (id) => { const seen = new Set(); return pool.filter((t) => t.type === "transit" && t.parentId === id && !seen.has(t.id) && seen.add(t.id) && (t.status === "published" || t.authorId === me || t._collab)); };
+  // フォルダに入れたトランジットのうち、親の旅がこのフォルダにないものは、単独でならべる
+  const loose = arts.filter((d) => d.type === "transit" && !(d.parentId && tripIds.has(d.parentId)));
+  const rows = [...trips, ...loose].map((d, i) => ({ d, i, k: key(d) }));
+  rows.sort((a, b) => (isNaN(a.k) ? 1 : 0) - (isNaN(b.k) ? 1 : 0) || (isNaN(a.k) ? a.i - b.i : a.k - b.k));
+  const st = (d) => (d.status && d.status !== "published" && STATUS_LABEL[d.status] ? `<span class="pst s-${esc(d.status)}">${STATUS_LABEL[d.status]}</span>` : "");
+  const link = (d) => (d.status && d.status !== "published" ? "#p-" : "#a-") + esc(d.id);
+  const tr = (t) => `<a class="fo-tr" href="${link(t)}"><i class="fo-dot sm"></i>${thumbOf(t) ? `<i class="ph" style="background-image:url('${esc(thumbOf(t))}')"></i>` : ""}<span class="tx"><b>${esc(t.airport || t.title || "トランジット")}</b><small><span class="ic">${TR_IC}</span>${esc(["乗り継ぎ" + (t.layover ? t.layover + "時間" : ""), t.airport && t.title ? t.title : ""].filter(Boolean).join("・"))}</small></span>${st(t)}</a>`;
+  let yr = null, out = "";
+  rows.forEach(({ d, k }) => {
+    const y = isNaN(k) ? "日付なし" : String(new Date(k).getFullYear());
+    if (y !== yr) { out += `<div class="fo-yr"><i></i>${y}</div>`; yr = y; }
+    if (d.type === "transit") { out += tr(d); return; }
+    const n = nDays(d);
+    out += `<a class="fo-it" href="${link(d)}"><i class="fo-dot"></i><i class="ph" style="background-image:url('${esc(thumbOf(d))}')"></i><span class="tx"><span class="when">${esc(fmtPeriod(d.dateStart, d.dateEnd) || "日付なし")}</span><b>${esc(d.title || "(無題)")}</b><small>${esc([placeJp(d), n ? n + "日間" : ""].filter(Boolean).join("・"))}</small>${st(d)}</span></a>` + kids(d.id).map(tr).join("");
+  });
+  return `<div class="fo-tl">${out}</div>`;
 }
 async function drawFolders(box) {
   if (!FOLDERS || FOLDERS_UID !== me) {
@@ -2222,14 +2249,14 @@ async function drawFolders(box) {
   //   1＝1枚／2＝左右／3＝左に1枚・右は上下／4＝田の形／5＝左に3枚・右に2枚／6＝左右に3枚ずつ／7＝上は大1枚＋2枚・下は4枚／8〜＝4枚ずつ2段
   const COV = { 1: ["1fr", "1fr", "row"], 2: ["1fr 1fr", "1fr", "row"], 3: ["1fr 1fr", "1fr 1fr", "column"], 4: ["1fr 1fr", "1fr 1fr", "row"], 5: ["1fr 1fr", "repeat(6,1fr)", "column"], 6: ["1fr 1fr", "repeat(3,1fr)", "column"], 7: ["repeat(4,1fr)", "1fr 1fr", "row"], 8: ["repeat(4,1fr)", "1fr 1fr", "row"] };
   const covCell = (n, i) => (n === 3 && !i ? ";grid-row:span 2" : n === 5 ? `;grid-row:span ${i < 3 ? 2 : 3}` : n === 7 && !i ? ";grid-column:span 2" : "");
-  const FO_SVG = '<svg viewBox="0 0 120 96" aria-hidden="true"><path d="M4 12a6 6 0 0 1 6-6h28a6 6 0 0 1 4.6 2.2l4.6 5.6a6 6 0 0 0 4.6 2.2H110a6 6 0 0 1 6 6v64a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6z" fill="#0d121a"/><rect x="9" y="20" width="102" height="20" rx="3" fill="#fff"/></svg>';
+  const FO_SVG = '<svg viewBox="0 0 120 96" aria-hidden="true"><path d="M4 12a6 6 0 0 1 6-6h28a6 6 0 0 1 4.6 2.2l4.6 5.6a6 6 0 0 0 4.6 2.2H110a6 6 0 0 1 6 6v64a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6z" fill="#d8d2c5"/><rect x="9" y="20" width="102" height="20" rx="3" fill="#fff"/></svg>';
   const tile = (f) => {
     const a = folderArts(f), im = a.map(thumbOf).filter(Boolean).slice(0, 8), n = im.length, g = COV[n || 1];
     const cov = n ? im.map((u, i) => `<i style="background-image:url('${esc(u)}')${covCell(n, i)}"></i>`).join("") : "";
-    return `<a class="fo-tile" href="#x-folder-${esc(f.id)}"><span class="fo-ic">${FO_SVG}<span class="fo-front"><span class="fo-cov" style="grid-template-columns:${g[0]};grid-template-rows:${g[1]};grid-auto-flow:${g[2]}">${cov}</span></span></span><b>${esc(f.name || "(名前なし)")}</b><small>${a.length}つの旅</small></a>`;
+    return `<a class="fo-tile" href="#x-folder-${esc(f.id)}"><span class="fo-ic">${FO_SVG}<span class="fo-front"><span class="fo-cov" style="grid-template-columns:${g[0]};grid-template-rows:${g[1]};grid-auto-flow:${g[2]}">${cov}</span></span></span><b>${esc(f.name || "(名前なし)")}</b></a>`;
   };
   box.innerHTML = FOLDERS.length
-    ? `<div class="fo-grid">${FOLDERS.map(tile).join("")}<button class="fo-tile fo-new" data-fnew><span class="fo-ic"><i>＋</i></span><b>新しいフォルダ</b></button></div><p class="fo-note">フォルダは自分だけに見えます</p>`
+    ? `<div class="fo-grid">${FOLDERS.map(tile).join("")}<button class="fo-tile fo-new" data-fnew><span class="fo-ic"><i>＋</i></span><b>新しいフォルダ</b></button></div>`
     : `<p class="empty">旅をフォルダにまとめられます。<br>世界一周、留学中の旅、2026年の旅 など。<br><span style="font-size:12px">フォルダは自分だけに見えます</span><br><br><button class="btn-s" data-fnew>フォルダを作る</button></p>`;
   box.querySelectorAll("[data-fnew]").forEach((b) => (b.onclick = () => folderEdit(null)));
 }
@@ -2280,11 +2307,11 @@ async function pageFolder(el, id) {
     const f = (FOLDERS || []).find((x) => x.id === id);
     if (!f) { el.innerHTML = bar("フォルダ") + '<div class="ps under2"><p class="empty">このフォルダは見つかりませんでした</p></div>'; return; }
     const arts = folderArts(f);
-    el.innerHTML = bar(f.name, '<button class="mo" data-fmore aria-label="メニュー">…</button>') + `<div class="ps under2 ug3">
-      <div class="fo-head"><p>${folderSum(arts).map((t) => `<span>${esc(t)}</span>`).join("")}</p><button class="fo-add" data-fedit>旅を選ぶ</button></div>
-      ${arts.length ? `<div class="ogrid">${arts.map((d) => (d.status && d.status !== "published" ? myCard(d).replace(/<button class="pmn"[\s\S]*?<\/button>/, "") : gridCard(d))).join("")}</div>` : '<p class="empty">まだ旅が入っていません。<br>「旅を選ぶ」から入れられます。</p>'}
+    el.innerHTML = bar(f.name, '<button class="mo" data-fmore aria-label="メニュー">…</button>') + `<div class="ps under2">
+      <p class="fo-head">${folderSum(arts).map((t) => `<span>${esc(t)}</span>`).join("")}</p>
+      ${arts.length ? folderTimeline(arts) : '<p class="empty">まだ旅が入っていません。<br><br><button class="btn-s" data-fedit>旅を選ぶ</button></p>'}
     </div>`;
-    el.querySelector("[data-fedit]").onclick = () => folderEdit(f);
+    const fe = el.querySelector("[data-fedit]"); if (fe) fe.onclick = () => folderEdit(f);
     el.querySelector("[data-fmore]").onclick = async () => (await mod()).openMenu([
       { label: "名前・入れる旅を変える", onClick: () => folderEdit(f) },
       { label: "フォルダを削除", red: true, onClick: async () => {
