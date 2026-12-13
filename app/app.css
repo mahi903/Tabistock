@@ -2344,3 +2344,16 @@ button.pliv small{color:var(--green);font-weight:700}
 .fo-row.on em{background:var(--green);border-color:var(--green)}
 .fo-row.on em:after{content:'';position:absolute;left:6px;top:2px;width:6px;height:11px;border:solid #fff;border-width:0 2.2px 2.2px 0;transform:rotate(45deg)}
 .fo-ok{width:100%;margin-top:14px;padding:13px;font-size:14.5px;font-weight:700;color:#fff;background:var(--green);border:1.5px solid var(--ink);border-radius:var(--r)}
+
+/* ---------- 新機能のお知らせ（画面の真ん中に出る。右上の×で閉じる） ---------- */
+.nws-ov{position:absolute;inset:0;z-index:70;display:grid;place-items:center;padding:24px;background:rgba(15,20,25,.45);opacity:0;transition:opacity var(--slow) var(--ease)}
+.nws-ov.show{opacity:1}
+.nws{position:relative;width:100%;max-width:330px;box-sizing:border-box;text-align:center;background:var(--bg);border:1.5px solid var(--ink);border-radius:var(--r);padding:30px 22px 22px;transform:translateY(14px);transition:transform var(--slow) var(--ease)}
+.nws-ov.show .nws{transform:none}
+.nws-x{position:absolute;top:4px;right:4px;width:44px;height:44px;display:grid;place-items:center;color:var(--ink)}
+.nws-x svg{width:20px;height:20px}
+.nws-tag{display:inline-block;font-family:Manrope;font-weight:800;font-size:11px;letter-spacing:.12em;color:#fff;background:var(--terra);padding:3px 9px;border-radius:2px}
+.nws .fo-ic{width:132px;margin:16px auto 0}
+.nws h3{font-size:19px;font-weight:900;margin-top:18px}
+.nws p{font-size:13.5px;line-height:1.85;color:var(--ink);margin-top:8px}
+.nws .fo-ok{margin-top:20px}

@@ -2112,7 +2112,7 @@ function stampCheck(tries = 0) {
   if (!live.length) { stwSet(pend); return; }   // 取り下げ・削除された記事は、ここでリストから消える
   // ほかの画面・起動のロゴ・初回案内・メニューが出ている間は開かない。少し待って、もう一度ためす（だめなら、次に読み込んだときに）
   const sp = $("splash");
-  const blocked = STACK.length || onbEl || (sp && !sp.hidden && !sp.classList.contains("out")) || $("bs").classList.contains("show") || document.querySelector(".md-menu,.md-ov,.viewer");
+  const blocked = STACK.length || onbEl || (sp && !sp.hidden && !sp.classList.contains("out")) || $("bs").classList.contains("show") || document.querySelector(".md-menu,.md-ov,.viewer,.nws-ov");
   if (blocked) { stwSet([...live.map((d) => d.id), ...pend]); if (tries < 8) stwTimer = setTimeout(() => stampCheck(tries + 1), 1500); return; }
   stwSet(pend);
   const b = curTab === "me" ? (document.querySelector("#me .ppav i") || document.querySelector("#me .ppav")) : null;
@@ -2186,6 +2186,35 @@ function drawMyPosts() {
     } catch (e) { toast("操作できませんでした"); b.disabled = false; }
   }));
 }
+const FO_SVG = '<svg viewBox="0 0 120 96" aria-hidden="true"><path d="M4 12a6 6 0 0 1 6-6h28a6 6 0 0 1 4.6 2.2l4.6 5.6a6 6 0 0 0 4.6 2.2H110a6 6 0 0 1 6 6v64a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6z" fill="#d8d2c5"/><rect x="9" y="20" width="102" height="20" rx="3" fill="#fff"/></svg>';
+// ---------- 新機能のお知らせ（アプリを開いたとき、ホームの上に下から出る。1つのお知らせは1人1回だけ） ----------
+// 出したいお知らせを NEWS に書く（id を変えると、新しいお知らせとして、もう一度出る）。until を過ぎたら出さない。null にすると何も出ない。
+// ログインしている人にだけ出す。起動のロゴ・初回案内・ほかの画面が出ている間は待つ。
+const NEWS = { id: "2026-12-folder", until: "2027-01-31", title: "フォルダができました", body: "世界一周、留学中の旅、2026年の旅。<br>自分の旅を、フォルダにまとめられます。<br>開くと、旅が時系列でつながって並びます。", cta: "フォルダを作ってみる", run: () => { go("me"); myTab = "folders"; renderMe(); } };
+const NEWS_KEY = "tabistock_news";
+let newsTimer = 0;
+function maybeNews(tries = 0) {
+  clearTimeout(newsTimer);
+  if (!NEWS || !me) return;
+  try { if (localStorage.getItem(NEWS_KEY) === NEWS.id) return; } catch (e) { return; }
+  if (NEWS.until && Date.now() > new Date(NEWS.until + "T23:59:59").getTime()) return;
+  const sp = $("splash");
+  const busy = STACK.length || onbEl || (sp && !sp.hidden && !sp.classList.contains("out")) || $("bs").classList.contains("show") || document.querySelector(".md-menu,.md-ov,.viewer,.nws-ov") || (location.hash && location.hash !== "#");
+  if (busy) { if (tries < 12) newsTimer = setTimeout(() => maybeNews(tries + 1), 1500); return; }
+  try { localStorage.setItem(NEWS_KEY, NEWS.id); } catch (e) {}
+  // 絵：白いフォルダに、自分の旅（なければ新着の旅）の写真を4枚
+  const mine = ALL.filter((d) => d.authorId === me), im = [...mine, ...ALL].map(thumbOf).filter(Boolean).filter((u, i, a) => a.indexOf(u) === i).slice(0, 4);
+  const cov = im.length ? `<span class="fo-cov" style="grid-template-columns:${im.length > 1 ? "1fr 1fr" : "1fr"};grid-template-rows:${im.length > 2 ? "1fr 1fr" : "1fr"}">${im.map((u, i) => `<i style="background-image:url('${esc(u)}')${im.length === 3 && !i ? ";grid-row:span 2" : ""}"></i>`).join("")}</span>` : "";
+  // 画面の真ん中に出す。右上の×・まわりの暗いところを押すと閉じる
+  const ov = document.createElement("div"); ov.className = "nws-ov";
+  ov.innerHTML = `<div class="nws" role="dialog" aria-label="${esc(NEWS.title)}"><button class="nws-x" data-nws-x aria-label="閉じる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><span class="nws-tag">NEW</span><span class="fo-ic">${FO_SVG}<span class="fo-front">${cov}</span></span><h3>${esc(NEWS.title)}</h3><p>${NEWS.body}</p><button class="fo-ok" data-nws-go>${esc(NEWS.cta)}</button></div>`;
+  $("app").appendChild(ov);
+  const close = () => { ov.classList.remove("show"); setTimeout(() => ov.remove(), 400); };
+  ov.onclick = (e) => { if (e.target === ov) close(); };
+  ov.querySelector("[data-nws-x]").onclick = close;
+  ov.querySelector("[data-nws-go]").onclick = () => { close(); NEWS.run(); };
+  raf2(() => ov.classList.add("show")); haptic();
+}
 // ---------- フォルダ（自分の旅をまとめる。自分だけに見える） ----------
 // 保存先は users/{自分} の folders。本人しか読めない場所なので、ほかの人には見えない。
 let FOLDERS = null, FOLDERS_UID = null, folderRedraw = null;
@@ -2249,7 +2278,6 @@ async function drawFolders(box) {
   //   1＝1枚／2＝左右／3＝左に1枚・右は上下／4＝田の形／5＝左に3枚・右に2枚／6＝左右に3枚ずつ／7＝上は大1枚＋2枚・下は4枚／8〜＝4枚ずつ2段
   const COV = { 1: ["1fr", "1fr", "row"], 2: ["1fr 1fr", "1fr", "row"], 3: ["1fr 1fr", "1fr 1fr", "column"], 4: ["1fr 1fr", "1fr 1fr", "row"], 5: ["1fr 1fr", "repeat(6,1fr)", "column"], 6: ["1fr 1fr", "repeat(3,1fr)", "column"], 7: ["repeat(4,1fr)", "1fr 1fr", "row"], 8: ["repeat(4,1fr)", "1fr 1fr", "row"] };
   const covCell = (n, i) => (n === 3 && !i ? ";grid-row:span 2" : n === 5 ? `;grid-row:span ${i < 3 ? 2 : 3}` : n === 7 && !i ? ";grid-column:span 2" : "");
-  const FO_SVG = '<svg viewBox="0 0 120 96" aria-hidden="true"><path d="M4 12a6 6 0 0 1 6-6h28a6 6 0 0 1 4.6 2.2l4.6 5.6a6 6 0 0 0 4.6 2.2H110a6 6 0 0 1 6 6v64a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6z" fill="#d8d2c5"/><rect x="9" y="20" width="102" height="20" rx="3" fill="#fff"/></svg>';
   const tile = (f) => {
     const a = folderArts(f), im = a.map(thumbOf).filter(Boolean).slice(0, 8), n = im.length, g = COV[n || 1];
     const cov = n ? im.map((u, i) => `<i style="background-image:url('${esc(u)}')${covCell(n, i)}"></i>`).join("") : "";
@@ -3061,6 +3089,7 @@ onAuthStateChanged(auth, async (u) => {
   renderDrafts();   // 下書きは、投稿タブを開く前に用意しておく（開いてから遅れて出てくるのを防ぐ）
   renderPlans();    // 旅の計画の切り替えも、先に用意しておく
   renderCampBand(); // キャンペーンの帯（自分の旅くじの枚数）も、ログインに合わせて出し直す
+  if (me) setTimeout(maybeNews, 1200);   // 新機能のお知らせ（まだ見ていない人にだけ）
   if (me) setTimeout(setupNativePush, 2500);   // iPhoneアプリ：通知の許可と宛先の登録（起動のロゴのあとに）
   if (!me) watchDmBadge();
   saved = new Set();
