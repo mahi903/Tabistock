@@ -122,6 +122,7 @@
         <div class="grp">
           <button id="tab-reports" type="button">通報<span id="repBadge"></span></button>
           <button id="tab-users" type="button">ユーザー</button>
+          <button id="tab-folders" type="button">フォルダ</button>
         </div>
       </div>
       <div id="msg"></div>
@@ -370,13 +371,64 @@ async function loadUsers(){
   }
 }
 
-const TABS = ["pending","published","rejected","draft","reports","users"];
+// ===== フォルダの集計 =====
+// フォルダは users/{uid} の folders（配列）に入っている。本人しか見ない場所なので、ここでは名前や中身は出さず、数だけ数える。
+// フォルダのidは「作った時刻（Date.now() の36進数）＋ランダム4文字」なので、作った日もidから分かる。
+function folderTime(id){
+  const t = parseInt(String(id).slice(0, 8), 36);   // Date.now() の36進数は8文字
+  return t > 1.7e12 && t < 4e12 ? t : 0;   // 時刻として読めないidは0（日付なし）
+}
+const jstDay = t => new Date(t + 9*3600*1000).toISOString().slice(0, 10);
+async function loadFolders(){
+  $("list").innerHTML = '<div class="empty">読み込み中…</div>';
+  try{
+    const snap = await getDocs(collection(db, "users"));
+    let users = 0, makers = 0, total = 0, trips = 0, empty = 0, maxN = 0;
+    const byDay = {}, perUser = [];
+    snap.forEach(s => {
+      users++;
+      const fs = Array.isArray(s.data().folders) ? s.data().folders.filter(f => f && f.id) : [];
+      if(!fs.length) return;
+      makers++; perUser.push(fs.length); total += fs.length; maxN = Math.max(maxN, fs.length);
+      fs.forEach(f => {
+        const n = Array.isArray(f.ids) ? f.ids.length : 0;
+        trips += n; if(!n) empty++;
+        const t = folderTime(f.id); const k = t ? jstDay(t) : "不明";
+        byDay[k] = (byDay[k] || 0) + 1;
+      });
+    });
+    const pct = users ? Math.round(makers / users * 1000) / 10 : 0;
+    const avg = total ? Math.round(trips / total * 10) / 10 : 0;
+    const today = jstDay(Date.now());
+    const week = Object.keys(byDay).filter(k => k !== "不明" && k > jstDay(Date.now() - 7*86400000)).reduce((a,k) => a + byDay[k], 0);
+    const cell = (label, big, small) => `<div class="stat"><p class="l">${label}</p><p class="b">${big}</p><p class="s">${small}</p></div>`;
+    const days = Object.keys(byDay).sort().reverse();
+    const top = Math.max(1, ...days.map(k => byDay[k]));
+    const rows = days.map(k => `<div style="display:flex;align-items:center;gap:10px;font-size:13px;margin:0 0 6px">
+        <span style="width:92px;flex:none;color:var(--muted);font-weight:700">${esc(k === "不明" ? "日付なし" : k.slice(5).replace("-","/"))}</span>
+        <span style="height:10px;background:var(--green);border-radius:2px;width:${Math.max(4, byDay[k] / top * 60)}%"></span>
+        <b>${byDay[k]}</b></div>`).join("");
+    $("list").innerHTML = `<div class="stats">
+        ${cell("作られたフォルダ", total+"個", `今日 ${byDay[today]||0}個・7日間 ${week}個`)}
+        ${cell("作った人", makers+"人", `登録アカウント ${users}人のうち ${pct}%`)}
+        ${cell("1人あたり", (makers ? Math.round(total/makers*10)/10 : 0)+"個", `いちばん多い人 ${maxN}個`)}
+        ${cell("1フォルダの旅", avg+"本", `空のフォルダ ${empty}個`)}
+      </div>
+      <p class="sub" style="margin:0 0 14px">フォルダは本人だけに見えるものなので、名前や中身は出さず数だけ数えています。日付は日本時間。</p>
+      ${days.length ? `<p class="count">日ごとに作られた数</p>${rows}` : '<div class="empty">まだフォルダはありません。</div>'}`;
+  }catch(err){
+    console.error(err);
+    $("list").innerHTML = `<div class="empty">読み込みエラー：${esc(err.message||err)}</div>`;
+  }
+}
+
+const TABS = ["pending","published","rejected","draft","reports","users","folders"];
 TABS.forEach(t => {
   $("tab-"+t).addEventListener("click", () => {
     currentTab = t;
     TABS.forEach(x => $("tab-"+x).classList.toggle("on", x===t));
     msg("", "");
-    if(t==="users") loadUsers(); else if(t==="reports") loadReports(); else loadList();
+    if(t==="users") loadUsers(); else if(t==="reports") loadReports(); else if(t==="folders") loadFolders(); else loadList();
   });
 });
 
