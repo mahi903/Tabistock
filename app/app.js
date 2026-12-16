@@ -431,9 +431,9 @@ function renderHome() {
   const has = (d, cs) => (d.countries || []).some((c) => cs.includes(c));
   const PICK_IMG = { PLDvIQiLvkNbd4QiIdK0: "./img/pick-patagonia.webp" };   // ここにある記事は「海外旅行」の一覧にも載せる
   const finders = [
-    (d) => d.id === "PLDvIQiLvkNbd4QiIdK0" || (/パタゴニア/.test(titleOf(d)) && /世界一周/.test(titleOf(d))),
-    (d) => /中欧/.test(titleOf(d)) || (has(d, ["czech", "austria", "hungary", "slovakia", "poland"]) && !has(d, ["italy"])),
-    (d) => /中央アジア/.test(titleOf(d)) || has(d, ["kazakhstan", "kyrgyzstan", "uzbekistan", "tajikistan", "turkmenistan"]),
+    (d) => d.id === "PLDvIQiLvkNbd4QiIdK0",   // 世界一周中 パタゴニア
+    (d) => d.id === "LG9lbv5eospKfkeckg1y",   // 中央ヨーロッパ周遊旅行
+    (d) => d.id === "jvGhTAn9ogibcKPDw327",   // 中央アジア2週間（国やタイトルで探すと、新しい中央アジアの記事がピックアップに吸われて新着から消えるため、IDで固定）
   ];
   const picks = [];
   finders.forEach((f) => { const d = pool.find((x) => !picks.includes(x) && f(x)); if (d) picks.push(d); });
