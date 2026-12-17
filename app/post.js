@@ -206,11 +206,11 @@ function fromDoc(a) {
 }
 
 // ---------- 自動保存（この端末だけ。写真ファイルは保存しない） ----------
-function snap() {
+function snap(f = F) {
   const strip = (arr) => arr.filter((it) => it.url).map((it) => ({ url: it.url }));
-  return { ...F, hero: strip(F.hero), days: F.days.map((d) => ({ ...d, photos: strip(d.photos) })) };
+  return { ...f, hero: strip(f.hero), days: f.days.map((d) => ({ ...d, photos: strip(d.photos) })) };
 }
-const sig = () => JSON.stringify(snap());
+const sig = (f) => JSON.stringify(snap(f));
 let asTimer = null;
 function dirty() {
   S.dirty = true;
@@ -237,7 +237,15 @@ export async function pagePost(el, arg, ctx) {
   await openPost(el, arg, ctx);
   const mine = S;
   if (prev && mine) mine.stacked = true;
+  // 写真を選んだあと、保存（アップロード）する前に戻ろうとしたら確かめる。写真ファイルはこの端末にも残せないため
+  const prevGuard = window.tsBackGuard;
+  window.tsBackGuard = () => {
+    if (S !== mine || S.saving) return true;
+    const n = countNew();
+    return !n || confirm(`まだ保存していない写真が${n}枚あります。\nこのまま戻ると、選んだ写真は消えます（文章などの入力は残ります）。\n写真を残すには、キャンセルして「下書き保存」を押してください。\n\n戻りますか？`);
+  };
   return () => {
+    window.tsBackGuard = prevGuard;
     if (S === mine) { clearTimeout(asTimer); autosave(); }
     if (prev) ({ C, F, S, root, STEPS } = prev);
     else S = null;
@@ -304,11 +312,11 @@ async function openPost(el, arg, ctx) {
   S.base = sig();
   shell();
   if (S.kind === "transit") loadMyTrips(ctx.me).then((l) => { S.trips = l; if (STEPS[S.step].k === "t_finish") drawStep(); }).catch(() => {});
-  else loadMyTransits(ctx.me).then((l) => { S.transits = l; if (F.transitSel === null) F.transitSel = l.filter((t) => editId && t.parentId === editId).map((t) => t.id); S.base = sig(); if (S.live) drawTransits(); else if (STEPS[S.step].k === "finish") drawStep(); }).catch(() => {});
+  else loadMyTransits(ctx.me).then((l) => { S.transits = l; if (F.transitSel === null) F.transitSel = l.filter((t) => editId && t.parentId === editId).map((t) => t.id); if (S.orig) { if (S.orig.transitSel === null) S.orig.transitSel = l.filter((t) => editId && t.parentId === editId).map((t) => t.id); S.base = sig(S.orig); } else S.base = sig(); if (S.live) drawTransits(); else if (STEPS[S.step].k === "finish") drawStep(); }).catch(() => {});
   // 前回の入力が残っていれば
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(S.asKey) || "null"); } catch (e) {}
-  if (saved && saved.data && JSON.stringify(saved.data) !== S.base) { S.paused = true; banner(saved); }
+  if (saved && saved.data && JSON.stringify(saved.data) !== S.base) banner(saved);
   else if (saved) { try { localStorage.removeItem(S.asKey); } catch (e) {} }
 }
 
@@ -342,7 +350,7 @@ function shell() {
     C.haptic(); shell();
   };
   // 戻るボタン：この端末に保存してから閉じる
-  root.querySelector("[data-back]").addEventListener("click", () => { if (S.dirty) { autosave(); if (!S.paused) C.toast("入力内容はこの端末に残しました"); } }, true);
+  root.querySelector("[data-back]").addEventListener("click", () => { if (S.dirty && !countNew()) { autosave(); if (!S.paused) C.toast("入力内容はこの端末に残しました"); } }, true);
   // 画面を作り直しても（ステップ式 ⇄ 記事で編集）、入力の受け取りは1回だけ付ける
   if (!root._pw) {
     root._pw = true;
@@ -1267,18 +1275,16 @@ function drawTransits() {
 }
 
 // ---------- 前回の入力 ----------
+// 前回の入力（この端末に自動で残したもの）があれば、聞かずにそのまま続きから出す
 function banner(saved) {
   const b = root.querySelector("#pBan");
-  const t = new Date(saved.at), p = (n) => String(n).padStart(2, "0");
-  b.innerHTML = `<div class="pban"><div><b>${S.edit ? "保存していない変更が残っています" : "前回の入力が残っています"}</b><small>${t.getMonth() + 1}/${t.getDate()} ${t.getHours()}:${p(t.getMinutes())} にこの端末に保存</small></div><button class="btn-s" id="pbYes">続きから</button><button class="btn-g" id="pbNo">消す</button></div>`;
-  b.querySelector("#pbYes").onclick = () => {
-    const keepTr = F.transitSel;
-    F = { ...blank(), ...saved.data };
-    if (F.transitSel === null) F.transitSel = keepTr;
-    S.paused = false; b.innerHTML = saved.newPhotos ? '<p class="pban2">続きから再開しました。まだ保存していなかった写真は残らないので、選び直してください。</p>' : "";
-    drawStep(); dirty();
-  };
-  b.querySelector("#pbNo").onclick = () => { try { localStorage.removeItem(S.asKey); } catch (e) {} S.paused = false; b.innerHTML = ""; };
+  const keepTr = F.transitSel;
+  S.orig = F;   // もとの状態。「変更があるか」の基準（S.base）を作り直すときに使う
+  F = { ...blank(), ...saved.data };
+  if (F.transitSel === null) F.transitSel = keepTr;
+  b.innerHTML = `<p class="pban2">前回の続きから再開しました。${saved.newPhotos ? "まだ保存していなかった写真は残らないので、選び直してください。" : ""}</p>`;
+  S.dirty = true;
+  drawStep();
 }
 
 // ---------- 投稿したあとのアンケート ----------

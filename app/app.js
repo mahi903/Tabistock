@@ -1199,7 +1199,7 @@ function pushPage(h) {
   else if (kind === "x") pageBlocks(el);
   else if (kind === "n") pageNotify(el);
   else if (kind === "fare") { const entry = STACK[STACK.length - 1]; import("./fares.js?v=202611300725").then((M) => M.pageFares(el, { me, bar, haptic, loadLeaflet, all: () => ALL, thumb: thumbOf, rings: ringsOf, shapes: async () => (SHAPES = SHAPES || (await fetch("/country-shapes.json").then((r) => r.json()))) })).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("航空券の相場") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
-  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612121520").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
+  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612171850").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
   haptic();
 }
 // パスポートを開く・閉じるとき：バッジの位置から緑の円が画面いっぱいに広がる／バッジへ縮んで戻る
@@ -1254,7 +1254,8 @@ function popPage() {
   if (!STACK.length && curTab === "sodan" && SDM) SDM.renderSodan();
   syncNativeTab(); bookSync();
 }
-const back = () => (history.length > 1 ? history.back() : (location.hash = ""));
+// 戻る前に確かめたいことがある画面（投稿画面：まだ保存していない写真があるとき）は window.tsBackGuard を置く。false を返すと戻らない
+const back = () => { if (window.tsBackGuard && !window.tsBackGuard()) return; history.length > 1 ? history.back() : (location.hash = ""); };
 function swipeBack(el) {
   let sx = null;
   el.addEventListener("touchstart", (e) => { const t = e.touches[0]; if (t.clientX < 28) sx = t.clientX; }, { passive: true });
