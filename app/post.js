@@ -589,7 +589,7 @@ function liveDay(x, i, emp) {
       <button class="pm" data-lvopen="${i}" aria-label="開く・閉じる">＋</button></div>
     <div class="body"><div class="bin">${x.memo ? `<div class="pdmemo"><small>計画のときのメモ</small>${esc(x.memo)}</div>` : ""}${ph}
       <textarea class="lvin lvtxt pfauto" data-df="text" rows="2" placeholder="この日の文章（任意）">${esc(x.text)}</textarea>
-      ${sugOk(x).length ? `<div class="lvsug"><p>写真の位置情報から、場所が${sugOk(x).length}か所見つかりました。<small>${esc(sugOk(x).map((p) => p.name || `**${p.ph}枚目の写真**`).join("、"))}</small></p><div><button class="go" data-sugadd="${i}">地図に追加</button><button data-sugno="${i}">入れない</button></div></div>` : ""}
+      ${PHOTO_SUG && sugOk(x).length ? `<div class="lvsug"><p>写真の位置情報から、場所が${sugOk(x).length}か所見つかりました。<small>${esc(sugOk(x).map((p) => p.name || `**${p.ph}枚目の写真**`).join("、"))}</small></p><div><button class="go" data-sugadd="${i}">地図に追加</button><button data-sugno="${i}">入れない</button></div></div>` : ""}
       <div class="lvdft"><button class="lvpl" data-daymap="${i}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 21s-6.5-5.8-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.2 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.2"/></svg><span>${pins ? esc(pins) : "場所を追加"}</span></button><button class="lvdmn" data-daymenu="${i}">並べ替え・削除</button></div>
     </div></div></div>`;
 }
@@ -871,9 +871,11 @@ function addFiles(key, files) {
   const box = root.querySelector(`[data-ph="${key}"]`); if (box) drawPhotos(box);
   dirty();
   if (S.live && !S.panel) drawLive();   // 記事で編集：表紙の枠から直接えらんだとき
-  if (S.live && /^d\d+$/.test(key)) photoPlaces(F.days[+key.slice(1)], ok);
+  // 写真の位置情報から場所の候補を出す機能は、何枚も入れると鬱陶しいので一旦止めている（2026-12-17）。戻すときはこの行を生かす
+  // if (S.live && /^d\d+$/.test(key)) photoPlaces(F.days[+key.slice(1)], ok);
 }
 
+const PHOTO_SUG = false;   // 一旦止めている（下書きに残っている候補も出さない）
 // ---------- 写真の位置情報から、その日の場所の候補を作る（試作・記事で編集だけ） ----------
 // 写真ファイルに入っている撮影場所（EXIFのGPS）を読む。読むのはこの端末の中だけで、写真を外へ送ることはしない。
 // アップロードする写真は小さく作り直すので、位置情報そのものは公開される写真には残らない。地図に出るのは、本人が「追加」を押した場所だけ。
