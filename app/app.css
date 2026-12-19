@@ -455,6 +455,15 @@ a{color:inherit;text-decoration:none}
 #rmap{height:240px;margin-top:12px;border:1px solid var(--line)}
 /* 投稿者カード */
 .acard{display:flex;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+/* トランジット記事 ⇄ 旅程記事のつながり */
+.trl{border-top:1px solid var(--line)}
+.trr{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
+.trr .trt{flex:none;width:72px;height:54px;border-radius:var(--r,4px);background:#eef5f1 center/cover no-repeat}
+.trr .trb{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.trr .trb small{font-size:10.5px;font-weight:700;letter-spacing:.04em;color:var(--green)}
+.trr .trb b{font-size:14px;font-weight:700;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trr .trb em{font-style:normal;font-size:12px;color:var(--muted)}
+.trr>svg{flex:none;width:16px;height:16px;color:var(--muted)}
 .acard img{width:48px;height:48px;border-radius:50%;object-fit:cover}
 .acard div{flex:1;min-width:0}.acard b{font-size:15px}.acard p{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.5}
 .btn-s{font-size:12.5px;font-weight:700;color:#fff;background:var(--green);padding:7px 14px;border-radius:999px;border:1.5px solid var(--green);white-space:nowrap}
@@ -473,6 +482,13 @@ a{color:inherit;text-decoration:none}
 .cm .ch button{margin-left:auto;color:var(--muted);font-size:16px;padding:0 4px 4px}
 .cm .ct{font-size:13.5px;line-height:1.7;margin-top:2px;word-break:break-word}
 .cm .ca{display:flex;gap:14px;margin-top:4px;font-size:12px;color:var(--muted)}
+.cm .ca{align-items:center}
+.cm .cto{color:var(--green);font-weight:700}
+.cm .clk{margin-left:auto;display:inline-flex;align-items:center;gap:4px;color:var(--muted);font-size:12px;padding:2px 0 2px 8px}
+.cm .clk svg{width:16px;height:16px;transition:transform var(--fast,.18s) var(--ease,ease)}
+.cm .clk i{font-style:normal;min-width:1ch}
+.cm .clk.on{color:#e2683b}.cm .clk.on svg{fill:currentColor}
+.cm .clk:active svg{transform:scale(.85)}
 .cform{display:flex;gap:8px;margin-top:14px}
 .cform textarea{flex:1;border:1px solid var(--line);background:#fff;padding:10px 12px;font:inherit;font-size:16px;min-height:44px;resize:none;border-radius:2px}
 .cform button{background:var(--green);color:#fff;font-weight:700;font-size:13px;padding:0 14px;border-radius:2px}
@@ -1353,25 +1369,14 @@ html.ntab .sfab{bottom:calc(env(safe-area-inset-bottom) + 68px)}
 .skind.k-flight{color:#2f6fa3;border-color:#2f6fa3}
 .skind.k-save{color:#a8741f;border-color:#a8741f}
 .skind.k-chat{color:#6c7787;border-color:#9aa1ab}
-/* 旅ひろば：解決済み／未解決 */
-.sst{display:inline-flex!important;align-items:center;gap:3px;font-size:11px!important;font-weight:700;color:#e2683b!important}
-.sst.ok{color:var(--green)!important}.sst svg{width:12px!important;height:12px!important}
-.ssolve{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 20px;background:var(--green-t);border-bottom:1px solid var(--line);font-size:12px;color:var(--ink)}
-.ssolve button,.mtog{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:5px 10px;border-radius:4px;border:1px solid var(--green);color:var(--green);background:#fff}
-.ssolve button.on,.mtog.on{background:var(--green);color:#fff}
-.ssolve button svg,.mtog svg{width:13px;height:13px}
-.mtog{margin-left:auto}
 .smine{font-size:12.5px;font-weight:700;color:#e2683b;padding:14px 20px 0}
 .mrow{padding:14px 20px;border-bottom:1px solid var(--line);cursor:pointer}
 .mtop{display:flex;align-items:center;gap:8px}.mtop .skind{margin-left:0}.mtop small{margin-left:auto;font-size:11.5px;color:var(--muted)}
 .sft>span,.sft>button{white-space:nowrap}.sft{gap:12px}
 /* マイページのボタンを少し小さく */
 .uhead .ub.mub>*{font-size:12px;padding:5px 0}
-/* マイページの「旅ひろば」：解決済みボタンにゆとり */
+/* マイページの「旅ひろば」 */
 .mrow .sft{margin-top:10px}
-.mtog{padding:4px 10px!important;font-size:11.5px!important;gap:3px!important;background:#fff!important;color:var(--green)!important;border:1px solid var(--green)!important}
-.mtog.on{background:var(--green)!important;color:#fff!important}
-.mtog svg{width:11px!important;height:11px!important}
 /* マイページ：左上の名前はアイコンの横と重複するので出さない。メニューだけ右に */
 .mehead.nm0{display:flex;justify-content:center;align-items:center;position:relative;height:44px;padding:0 16px;margin-bottom:6px}
 .mehead.nm0 b{font-size:16px;font-weight:700}

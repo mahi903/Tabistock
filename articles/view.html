@@ -1379,9 +1379,8 @@ function initComments(){
        +   '<i class="'+(st.mine?'fa-solid':'fa-regular')+' fa-heart"></i>'
        +   '<span class="comment-like-count">'+(st.count||"")+'</span>'
        + '</button>';
-    if(!isReply){
-      h += '<button class="comment-reply-btn" type="button" data-reply="'+esc(c.id)+'">返信</button>';
-    }
+    // 返信への返信もOK（並びは元のコメントの下にまとめ、相手を @名前 で示す）
+    h += '<button class="comment-reply-btn" type="button" data-reply="'+esc(isReply ? c.parentId : c.id)+'"'+(isReply ? ' data-rto="'+esc(c.id)+'"' : '')+'>返信</button>';
     h += '</div>';
     return h;
   };
@@ -1405,7 +1404,7 @@ function initComments(){
       +     (canDel ? '<button class="comment-del" type="button" data-del="'+esc(c.id)+'">削除</button>' : '')
       +     ((me && c.authorId && c.authorId !== me) ? '<button class="comment-more" type="button" data-more="'+esc(c.id)+'" aria-label="その他">…</button>' : '')
       +   '</div>'
-      +   '<div class="comment-text">'+para(c.text || "")+'</div>'
+      +   '<div class="comment-text">'+(c.replyToName ? '<span class="comment-to">@'+esc(c.replyToName)+'</span> ' : '')+para(c.text || "")+'</div>'
       +   actionBar(c, isReply)
       + (isReply ? '' : '<div class="comment-replies" data-replies="'+esc(c.id)+'">'+(opts.repliesHTML||"")+'</div>')
       + '</div></div>';
@@ -1438,15 +1437,17 @@ function initComments(){
     finally{ btn.disabled = false; }
   };
 
-  const openReplyForm = (parentId) => {
+  const openReplyForm = (parentId, rto) => {
+    const target = rto ? commentById[rto] : null;
     if(!me){ alert("返信するにはログインが必要です。"); location.href = "../account.html"; return; }
     const box = cList.querySelector('[data-replies="'+parentId+'"]');
     if(!box) return;
     const existing = box.querySelector(".reply-form");
-    if(existing){ existing.remove(); return; }   // トグル
+    if(existing){ const same = (existing.dataset.rto || "") === (rto || ""); existing.remove(); if(same) return; }   // 同じ相手ならトグル、別の相手なら開き直す
     const form = document.createElement("div");
     form.className = "reply-form";
-    form.innerHTML = '<textarea class="reply-input" maxlength="1000" rows="2" placeholder="返信を書く…"></textarea>'
+    form.dataset.rto = rto || "";
+    form.innerHTML = '<textarea class="reply-input" maxlength="1000" rows="2" placeholder="'+(target ? esc((target.authorName||"ゲスト")+" さんに返信…") : "返信を書く…")+'"></textarea>'
       + '<div class="comment-form-foot">'
       +   '<button class="comment-submit reply-submit" type="button">返信する</button>'
       +   '<button class="reply-cancel" type="button">キャンセル</button>'
@@ -1468,11 +1469,12 @@ function initComments(){
           authorPhotoURL: myPhoto || "",
           text,
           parentId,
+          ...(target ? { replyToName: target.authorName || "ゲスト", replyToUid: target.authorId || "" } : {}),
           createdAt: serverTimestamp()
         });
-        const parentAuthor = authorOf[parentId];
-        if(parentAuthor && parentAuthor !== me){
-          sendNotification({ toUid: parentAuthor, type: "comment", articleId: id, articleTitle });
+        const toAuthor = target ? target.authorId : authorOf[parentId];
+        if(toAuthor && toAuthor !== me){
+          sendNotification({ toUid: toAuthor, type: "comment", articleId: id, articleTitle });
         }
         await loadComments();
       }catch(e){ console.error(e); alert("返信できませんでした。"); }
@@ -1504,7 +1506,7 @@ function initComments(){
       btn.addEventListener("click", () => toggleLike(btn.getAttribute("data-like"), btn));
     });
     cList.querySelectorAll("[data-reply]").forEach(btn => {
-      btn.addEventListener("click", () => openReplyForm(btn.getAttribute("data-reply")));
+      btn.addEventListener("click", () => openReplyForm(btn.getAttribute("data-reply"), btn.getAttribute("data-rto")));
     });
   };
 

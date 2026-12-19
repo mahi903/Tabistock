@@ -1350,6 +1350,7 @@ async function pageArticle(el, id, opt = {}) {
           <div class="body"><div class="bin">${ph.length ? `<div class="dpw"><div class="dphotos">${ph.map((u, k) => `<img src="${esc(u)}" alt="" loading="lazy" data-dv="${i}" data-k="${k}">`).join("")}</div>${ph.length > 1 ? `<span class="dpc">1/${ph.length}</span>` : ""}</div>` : ""}${String(x.text || "").trim() ? `<p class="ph">${placeLinks(para(x.text), x.places, i + 1, hasRoute)}</p>` : ""}</div></div></div>`;
       }).join("")}</div>`; })()}` : ""}
       ${d.comment ? `<div class="dh"><h2>投稿者のコメント</h2></div><p class="ph2">${para(d.comment)}</p>` : ""}
+      <div id="trlinks"></div>
       <div class="dh"><h2>投稿者</h2></div>
       ${authors.map((u) => { const p = PROF[u] || {}; return `<div class="acard"><a href="#u-${esc(u)}"><img src="${esc(avatarOf(u))}" alt=""></a><div><a href="#u-${esc(u)}"><b>${esc(p.nickname || authorName(d))}${vmark(u)}</b></a>${p.bio ? `<p>${esc(p.bio)}</p>` : ""}</div>${u !== me ? `<button class="btn-s" data-follow="${esc(u)}">フォロー</button>` : ""}</div>`; }).join("")}
       <div class="dh"><h2>コメント <small id="ccount" style="font-family:Manrope;color:var(--muted)"></small></h2></div>
@@ -1377,6 +1378,7 @@ async function pageArticle(el, id, opt = {}) {
   el.querySelectorAll("[data-day]").forEach((b) => (b.onclick = () => { b.parentNode.classList.toggle("open"); haptic(); }));
   // 本モード（試作・管理者だけ）：この記事を開いている間だけ、スマホを横にすると「本」になる
   if (!opt.preview && me && d.type !== "transit" && days.length) isAdminMe().then((ok) => { if (!ok) return; el._book = { d, C: { esc, yen, title: titleOf(d), place: placeJp(d), author: authors.map((u) => (PROF[u] || {}).nickname || (u === d.authorId ? authorName(d) : "旅人")).join("・"), period: fmtPeriod(d.dateStart, d.dateEnd), thumb: thumbOf(d), costs: crow, total, cols: COL } }; bookSync(); }).catch(() => {});
+  if (!opt.preview) loadTransitLinks(el.querySelector("#trlinks"), d);
   attachTripReal(d.id, el);   // この記事に「本物の地形の立体地図」が付いていれば、そのDAYの下に出す（real-trips.js）
   el.querySelectorAll("[data-pl]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); goPlace(el, b.dataset.pl); }));
   el.querySelectorAll("[data-dv]").forEach((im) => (im.onclick = () => openViewer(days[+im.dataset.dv].photoUrls, +im.dataset.k)));
@@ -1613,6 +1615,33 @@ async function wireLike(b, n, d, onCls) {
   };
 }
 
+// トランジット記事 ⇄ 旅程記事のつながり（ウェブ版と同じ：旅程には「この旅のトランジット」、トランジットには「この旅行の記事」）
+async function loadTransitLinks(box, d) {
+  if (!box) return;
+  let items = [], head = "";
+  try {
+    if (d.type === "transit") {
+      if (!d.parentId) return;
+      let p = BY[d.parentId];
+      if (!p) { const s = await getDoc(doc(db, "articles", d.parentId)); if (s.exists()) { p = { id: s.id, ...s.data() }; BY[p.id] = p; } }
+      if (!p || !(p.status === "published" || p.authorId === me)) return;
+      items = [p]; head = "この旅行の記事";
+    } else {
+      const qs = await getDocs(query(collection(db, "articles"), where("parentId", "==", d.id), where("status", "==", "published")));
+      qs.forEach((s) => { const k = { id: s.id, ...s.data() }; BY[k.id] = BY[k.id] || k; items.push(k); });
+      if (!items.length) return;
+      items.sort((a, b) => String(a.dateStart || "").localeCompare(String(b.dateStart || "")));
+      head = "この旅のトランジット";
+    }
+  } catch (e) { console.error(e); return; }
+  box.innerHTML = `<div class="dh"><h2>${head}</h2></div><div class="trl">${items.map((k) => {
+    const isT = k.type === "transit", cjp = (cinfo((k.countries || [])[0]) || {}).jp || "";
+    const sub = isT ? [k.airport, k.layover ? `乗り継ぎ${k.layover}時間` : ""].filter(Boolean).join("・") : [placeJp(k), daysLabel(k)].filter(Boolean).join("・");
+    const th = thumbOf(k);
+    return `<a class="trr" href="#a-${esc(k.id)}">${th ? `<span class="trt" style="background-image:url('${esc(th)}')"></span>` : '<span class="trt"></span>'}<span class="trb">${isT ? `<small>Transit${cjp ? " · " + esc(cjp) : ""}</small>` : ""}<b>${esc(titleOf(k))}</b>${sub ? `<em>${esc(sub)}</em>` : ""}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></a>`;
+  }).join("")}</div>`;
+}
+
 // コメント
 async function loadComments(el, d) {
   const list = el.querySelector("#clist"), form = el.querySelector("#cform");
@@ -1623,13 +1652,30 @@ async function loadComments(el, d) {
   all = all.filter((c) => !hidden.has(c.id) && !hidden.has(c.parentId));
   all.sort((a, b) => ((a.createdAt && a.createdAt.seconds) || 0) - ((b.createdAt && b.createdAt.seconds) || 0));
   el.querySelector("#ccount").textContent = all.length ? all.length : "";
-  const one = (c, rp) => `<div class="cm ${rp ? "rp" : ""}"><a href="${c.authorId ? "#u-" + esc(c.authorId) : "#"}"><img src="${esc(c.authorPhotoURL || DEF_AV)}" alt=""></a><div class="cb"><div class="ch"><b>${esc(c.authorName || "ゲスト")}</b><small>${esc(ago((c.createdAt || {}).seconds))}</small>${me ? `<button data-cmore="${esc(c.id)}">…</button>` : ""}</div><div class="ct">${para(c.text || "")}</div>${!rp && me ? `<div class="ca"><button data-reply="${esc(c.id)}">返信</button></div>` : ""}</div></div>`;
+  // コメントのいいね（数と、自分が押したか）
+  const LK = {};
+  await Promise.all(all.map(async (c) => {
+    let n = 0, on = false;
+    try { n = (await getCountFromServer(collection(db, "articles", d.id, "comments", c.id, "likes"))).data().count; } catch (e) {}
+    if (me) { try { on = (await getDoc(doc(db, "articles", d.id, "comments", c.id, "likes", me))).exists(); } catch (e) {} }
+    LK[c.id] = { n, on };
+  }));
+  const CHEART = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>';
+  const one = (c, rp) => { const lk = LK[c.id] || { n: 0, on: false }; return `<div class="cm ${rp ? "rp" : ""}"><a href="${c.authorId ? "#u-" + esc(c.authorId) : "#"}"><img src="${esc(c.authorPhotoURL || DEF_AV)}" alt=""></a><div class="cb"><div class="ch"><b>${esc(c.authorName || "ゲスト")}</b><small>${esc(ago((c.createdAt || {}).seconds))}</small>${me ? `<button data-cmore="${esc(c.id)}">…</button>` : ""}</div><div class="ct">${c.replyToName ? `<span class="cto">@${esc(c.replyToName)}</span> ` : ""}${para(c.text || "")}</div><div class="ca">${me ? `<button data-reply="${esc(c.id)}">返信</button>` : ""}<button class="clk${lk.on ? " on" : ""}" data-clike="${esc(c.id)}" aria-label="いいね">${CHEART}<i>${lk.n || ""}</i></button></div></div></div>`; };
   const tops = all.filter((c) => !c.parentId);
   list.innerHTML = tops.length ? tops.map((c) => one(c) + all.filter((r) => r.parentId === c.id).map((r) => one(r, true)).join("")).join("") : '<p style="font-size:13px;color:var(--muted);padding:6px 0">まだコメントはありません。</p>';
   let replyTo = null;
   form.innerHTML = me ? `<div class="cform"><textarea id="ctext" maxlength="1000" rows="1" placeholder="コメントを書く…"></textarea><button id="csend">送信</button></div><p id="crep" style="font-size:12px;color:var(--green);margin-top:6px" hidden></p>`
     : '<p style="font-size:13px;margin-top:10px"><a href="#x-login" style="color:var(--green);font-weight:700">ログイン</a>するとコメントできます。</p>';
-  list.querySelectorAll("[data-reply]").forEach((b) => (b.onclick = () => { replyTo = b.dataset.reply; const c = all.find((x) => x.id === replyTo); const r = el.querySelector("#crep"); r.hidden = false; r.textContent = `${c.authorName || "ゲスト"} さんに返信中（タップで取り消し）`; r.onclick = () => { replyTo = null; r.hidden = true; }; el.querySelector("#ctext").focus(); }));
+  let replyTarget = null;   // 返信する相手のコメント（返信への返信もOK。並びは元のコメントの下にまとめる）
+  list.querySelectorAll("[data-clike]").forEach((b) => (b.onclick = async () => {
+    if (!me) { toast("いいねするにはログインが必要です"); location.hash = "#x-login"; return; }
+    const cid = b.dataset.clike, st = LK[cid] || (LK[cid] = { n: 0, on: false }), ref = doc(db, "articles", d.id, "comments", cid, "likes", me);
+    st.on = !st.on; st.n = Math.max(0, st.n + (st.on ? 1 : -1)); b.classList.toggle("on", st.on); b.querySelector("i").textContent = st.n || ""; haptic();
+    try { if (st.on) await setDoc(ref, { likedAt: serverTimestamp() }); else await deleteDoc(ref); }
+    catch (e) { st.on = !st.on; st.n = Math.max(0, st.n + (st.on ? 1 : -1)); b.classList.toggle("on", st.on); b.querySelector("i").textContent = st.n || ""; toast("いいねできませんでした"); }
+  }));
+  list.querySelectorAll("[data-reply]").forEach((b) => (b.onclick = () => { replyTarget = all.find((x) => x.id === b.dataset.reply); replyTo = replyTarget.parentId || replyTarget.id; const c = replyTarget; const r = el.querySelector("#crep"); r.hidden = false; r.textContent = `${c.authorName || "ゲスト"} さんに返信中（タップで取り消し）`; r.onclick = () => { replyTo = null; replyTarget = null; r.hidden = true; }; el.querySelector("#ctext").focus(); }));
   list.querySelectorAll("[data-cmore]").forEach((b) => (b.onclick = async () => {
     const c = all.find((x) => x.id === b.dataset.cmore); const M = await mod();
     const items = [];
@@ -1647,9 +1693,10 @@ async function loadComments(el, d) {
     try {
       const pr = PROF[me] || {};
       const { addDoc } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
-      await addDoc(collection(db, "articles", d.id, "comments"), { authorId: me, authorName: pr.nickname || "ゲスト", authorPhotoURL: pr.photoURL || "", text, ...(replyTo ? { parentId: replyTo } : {}), createdAt: serverTimestamp() });
-      [d.authorId, ...(d.coAuthorIds || [])].forEach((u) => notify({ toUid: u, type: "comment", articleId: d.id, articleTitle: titleOf(d) }));
-      t.value = ""; replyTo = null; loadComments(el, d); haptic();
+      await addDoc(collection(db, "articles", d.id, "comments"), { authorId: me, authorName: pr.nickname || "ゲスト", authorPhotoURL: pr.photoURL || "", text, ...(replyTo ? { parentId: replyTo } : {}), ...(replyTarget && replyTarget.parentId ? { replyToName: replyTarget.authorName || "ゲスト", replyToUid: replyTarget.authorId || "" } : {}), createdAt: serverTimestamp() });
+      const tos = new Set([d.authorId, ...(d.coAuthorIds || [])]); if (replyTarget && replyTarget.authorId) tos.add(replyTarget.authorId); tos.delete(me);
+      tos.forEach((u) => u && notify({ toUid: u, type: "comment", articleId: d.id, articleTitle: titleOf(d) }));
+      t.value = ""; replyTo = null; replyTarget = null; loadComments(el, d); haptic();
     } catch (e) { toast("コメントできませんでした"); }
     send.disabled = false;
   };

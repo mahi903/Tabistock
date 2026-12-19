@@ -2313,6 +2313,7 @@ a.hero-author:hover .hero-author-name {
   text-decoration: underline;
   cursor: pointer;
 }
+.comment-to { color:#1f6f5b; font-weight:700; }
 .comment-text {
   font-size: 15px;
   line-height: 1.7;
