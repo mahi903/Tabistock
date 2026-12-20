@@ -212,6 +212,8 @@ addEventListener("resize", () => { indAt = null; renderTab(); });
 // タブの画面で文字を入力している間は、下のタブを隠す（キーボードの上にタブが乗って入力欄の邪魔になるため）
 document.addEventListener("focusin", (e) => { if (e.target.matches("textarea, input[type=text], input[type=search], input:not([type])") && !e.target.closest(".page, #bs")) { $("app").classList.add("typing"); syncNativeTab(); } });
 document.addEventListener("focusout", () => setTimeout(() => { const a = document.activeElement; if (!a || !a.matches || !a.matches("textarea, input")) { $("app").classList.remove("typing"); syncNativeTab(); } }, 50));
+// iPhoneアプリ：キーボードの上に出る iOS の帯（∧ ∨ ✓）を消す。Capacitor の Keyboard プラグインが入っているビルドでだけ効く
+try { const K = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Keyboard; if (K && K.setAccessoryBarVisible) K.setAccessoryBarVisible({ isVisible: false }).catch(() => {}); } catch (e) {}
 // キーボードで入力欄が隠れないようにする。
 // 画面（.page）の中はそれぞれの .ps がスクロールしているので、iOS は入力欄の位置まで自動で送ってくれない。
 // キーボードの高さを測って、スクロールの下に余白を足し、書いている位置が見えるところまで送る
