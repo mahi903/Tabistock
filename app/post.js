@@ -279,7 +279,7 @@ async function openPost(el, arg, ctx) {
     collab.me = ctx.me;
     loadCollabFrom(a, { isAdmin: S.isAdmin });
     // 旅の計画から書き始めた記事なら、計画のときのメモをDAYカードにまた出す
-    if (S.kind === "trip") { try { const M = await import("./plan.js?v=202612081630"); const pm = M.memosFor(ctx.me, editId); if (pm) { F.planId = pm.planId; F.days.forEach((d, i) => { if (pm.days[i]) d.memo = pm.days[i]; }); } } catch (e) {} }
+    if (S.kind === "trip") { try { const M = await import("./plan.js?v=202612210735"); const pm = M.memosFor(ctx.me, editId); if (pm) { F.planId = pm.planId; F.days.forEach((d, i) => { if (pm.days[i]) d.memo = pm.days[i]; }); } } catch (e) {} }
   } else {
     collab.me = ctx.me; collab.ownerId = ctx.me;
     // 旅の計画の「投稿する」から来たとき：国・期間・費用（自分の分）を入れ、DAYカードに計画のメモを出す
@@ -679,7 +679,8 @@ function drawPanel() {
 
 // ---------- 入力 ----------
 // 1行の入力欄を、書いた長さに合わせてのばす
-function fitAuto(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
+// 高さを測り直す一瞬だけ欄が縮むので、スクロールの位置がずれないように覚えておいて戻す
+function fitAuto(t) { const sc = t.closest(".ps, .lvpb"), top = sc ? sc.scrollTop : 0; t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; if (sc && sc.scrollTop !== top) sc.scrollTop = top; }
 // 「帰り」の日付の欄：空のまま開いたときは、「行き」の日付の年・月から始まるようにする（毎回、今月から探さなくてよいように）。
 // 開く直前に「行き」の日付を仮に入れておき、選ばずに閉じたら空に戻す
 function linkDates(box) {
@@ -1362,7 +1363,7 @@ async function submit(mode) {
     ov.remove(); S.saving = false;
     C.haptic();
     C.onSaved(r.id);
-    if (F.planId && S.kind === "trip") import("./plan.js?v=202612081630").then((M) => M.linkArticle(S.uid, F.planId, r.id)).catch(() => {});
+    if (F.planId && S.kind === "trip") import("./plan.js?v=202612210735").then((M) => M.linkArticle(S.uid, F.planId, r.id)).catch(() => {});
     { const tb = root.querySelector(".bar2 b"); if (tb) tb.textContent = r.status === "draft" ? "下書きを編集" : "投稿を編集"; }
     if (mode === "draft") { C.toast("下書きを保存しました"); drawStep(); return; }
     // 旅程の投稿画面から開いたトランジットは、保存したら旅程の画面に戻り、その旅程に紐付け済みにする

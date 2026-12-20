@@ -633,7 +633,7 @@ function draw() {
   if (TAB === "map") mountMap();
   if (TAB === "yotei") fillThumbs();
 }
-function fit(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
+function fit(t) { const sc = t.closest(".ps, .lvpb"), top = sc ? sc.scrollTop : 0; t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; if (sc && sc.scrollTop !== top) sc.scrollTop = top; }
 
 function tKihon(p) {
   const cs = (p.countries || []).map((v) => (cinfo(v) || {}).jp).filter(Boolean).join("、");

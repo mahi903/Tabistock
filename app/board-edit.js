@@ -196,7 +196,7 @@ export async function pageBoardEdit(el, id, C) {
     root.querySelectorAll("textarea").forEach(grow);
     el.scrollTop = top; root.scrollTop = inner;
   }
-  function grow(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; }
+  function grow(t) { const sc = t.closest(".ps, .lvpb"), top = sc ? sc.scrollTop : 0; t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; if (sc && sc.scrollTop !== top) sc.scrollTop = top; }
 
   // ---------- 入力（描き直さずに S に入れる。カーソルが飛ばないように）----------
   root.addEventListener("input", (e) => {
@@ -390,7 +390,7 @@ function pageJikenEdit(el, root, d, C) {
   let dirty = false, saving = false;
   const inp = (k, ph, list = "") => `<input data-f="${k}" value="${esc(S[k])}" placeholder="${esc(ph)}" ${list}>`;
   const ta = (k, ph, rows = 3) => `<textarea data-f="${k}" rows="${rows}" placeholder="${esc(ph)}">${esc(S[k])}</textarea>`;
-  const grow = (t) => { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; };
+  const grow = (t) => { const sc = t.closest(".ps, .lvpb"), top = sc ? sc.scrollTop : 0; t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; if (sc && sc.scrollTop !== top) sc.scrollTop = top; };
 
   function draw() {
     const known = arts.some((a) => a.id === S.art);
@@ -477,7 +477,7 @@ async function pageJikenHeadEdit(el, root, C) {
   try { const s = await getDoc(doc(db, "boards", "jhead")); if (s.exists()) d = s.data(); } catch (e) {}
   const S = { heroType: d.heroType === "photo" ? "photo" : "ill", ill: d.ill || "alert", heroUrl: d.heroUrl || "", text: d.text || JHEAD_TEXT, _up: false };
   let dirty = false, saving = false;
-  const grow = (t) => { t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; };
+  const grow = (t) => { const sc = t.closest(".ps, .lvpb"), top = sc ? sc.scrollTop : 0; t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; if (sc && sc.scrollTop !== top) sc.scrollTop = top; };
   function draw() {
     const img = S.heroType === "photo"
       ? (S._up ? '<span class="bed-up">アップロード中…</span>' : S.heroUrl ? `<img src="${esc(S.heroUrl)}" alt="">` : '<span class="bed-up">写真が選ばれていません</span>')

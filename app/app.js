@@ -218,25 +218,38 @@ document.addEventListener("focusout", () => setTimeout(() => { const a = documen
 const KB = { el: null, sc: null, t: 0 };
 const kbVV = window.visualViewport;
 function kbHeight() { return kbVV ? Math.max(0, window.innerHeight - kbVV.height - kbVV.offsetTop) : 0; }
-function kbKeep(smooth = true) {
+// カーソル（|）の画面上の高さ：入力欄と同じ形の見えない箱に、カーソルまでの文を入れて測る（改行があっても正確）
+function kbCaret(t, r) {
+  if (t.tagName !== "TEXTAREA") return [r.top, r.bottom];
+  const cs = getComputedStyle(t);
+  let m = KB.m;
+  if (!m) { m = KB.m = document.createElement("div"); m.setAttribute("aria-hidden", "true"); document.body.appendChild(m); }
+  m.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none;white-space:pre-wrap;overflow-wrap:break-word;word-break:" + cs.wordBreak + ";box-sizing:border-box;width:" + t.offsetWidth + "px;font:" + cs.font + ";letter-spacing:" + cs.letterSpacing + ";line-height:" + cs.lineHeight + ";padding:" + cs.padding + ";border:" + cs.border + ";text-indent:" + cs.textIndent + ";text-align:" + cs.textAlign;
+  const pos = t.selectionEnd == null ? t.value.length : t.selectionEnd;
+  m.textContent = t.value.slice(0, pos);
+  const sp = document.createElement("span"); sp.textContent = "\u200b"; m.appendChild(sp);
+  const y = r.top + sp.offsetTop - t.scrollTop, h = sp.offsetHeight || parseFloat(cs.lineHeight) || 22;
+  m.textContent = "";
+  return [y, y + h];
+}
+// first=true：入力欄を選んだとき（欄が全部入るなら欄ごと見せる）。false：書いている途中（カーソルが外に出たときだけ、その分だけ送る）
+function kbKeep(first = false) {
   const t = KB.el, sc = KB.sc; if (!t || !sc || !kbVV) return;
   const kb = kbHeight();
   $("app").classList.toggle("kb", kb > 80);
-  sc.style.paddingBottom = kb > 80 ? (kb + 60) + "px" : "";   // 最後の欄でも上まで送れるように
+  const pad = kb > 80 ? (kb + 60) + "px" : "";   // 最後の欄でも上まで送れるように
+  if (sc.style.paddingBottom !== pad) sc.style.paddingBottom = pad;
   const sr = sc.getBoundingClientRect(), r = t.getBoundingClientRect();
   const top = Math.max(sr.top, kbVV.offsetTop) + 70;            // 上のバーの下
-  const bottom = Math.min(sr.bottom, kbVV.offsetTop + kbVV.height) - 16;   // キーボードの上
+  const bottom = Math.min(sr.bottom, kbVV.offsetTop + kbVV.height) - 20;   // キーボードの上
   if (bottom - top < 60) return;
-  // 書いている位置（カーソル）の高さ：のびる入力欄では、カーソルが文のどのあたりかで見当をつける
-  let y = r.bottom;
-  if (t.tagName === "TEXTAREA" && r.height > bottom - top) {
-    const len = t.value.length || 1, pos = t.selectionEnd == null ? len : t.selectionEnd;
-    y = r.top + Math.min(r.height, r.height * pos / len + 28);
-  }
+  const [c0, c1] = kbCaret(t, r);
   let d = 0;
-  if (y > bottom) d = y - bottom;
-  else if (r.top < top && r.height <= bottom - top) d = r.top - top;
-  if (Math.abs(d) > 2) sc.scrollBy({ top: d, behavior: smooth ? "smooth" : "auto" });
+  if (c1 > bottom) d = c1 - bottom;
+  else if (c0 < top) d = c0 - top;
+  else if (first && r.height <= bottom - top && r.bottom > bottom) d = r.bottom - bottom;
+  // 書いている途中の送りは一瞬で（なめらかに動かすと、iOSでカーソルの表示だけ取り残されることがある）
+  if (Math.abs(d) > 2) sc.scrollBy({ top: d, behavior: first ? "smooth" : "auto" });
 }
 function kbRelease() {
   if (KB.sc) KB.sc.style.paddingBottom = "";
@@ -250,10 +263,12 @@ document.addEventListener("focusin", (e) => {
   if (KB.sc && KB.sc !== sc) KB.sc.style.paddingBottom = "";
   KB.el = t; KB.sc = sc;
   clearTimeout(KB.t);
-  KB.t = setTimeout(() => kbKeep(), 320);   // キーボードが出きってから
+  KB.t = setTimeout(() => kbKeep(true), 320);   // キーボードが出きってから
 });
 document.addEventListener("focusout", () => setTimeout(() => { const a = document.activeElement; if (!a || !a.matches || !a.matches("textarea, input")) kbRelease(); }, 60));
-document.addEventListener("input", (e) => { if (KB.el && e.target === KB.el) requestAnimationFrame(() => kbKeep(false)); });   // 書いて欄がのびても追いかける
+document.addEventListener("input", (e) => { if (KB.el && e.target === KB.el) requestAnimationFrame(() => kbKeep()); });   // 書いて欄がのびても追いかける
+// カーソルを動かしただけ（タップ・矢印）のときも追いかける
+document.addEventListener("selectionchange", () => { if (KB.el && document.activeElement === KB.el) { cancelAnimationFrame(KB.r); KB.r = requestAnimationFrame(() => kbKeep()); } });
 if (kbVV) kbVV.addEventListener("resize", () => { if (KB.el) kbKeep(); });
 // タブの中身を描く（go と、スワイプで隣の画面を先に見せるときの両方から使う）
 function renderView(k, opt = {}) {
@@ -907,7 +922,7 @@ async function loadBoards() {
   // 管理者が開いたとき：記事・事件簿がまだ Firestore に1本もなければ、board.js の分を自動でコピーする（それぞれ最初の1回だけ）
   if (admin && list) {
     try {
-      const M = await import("./board-edit.js?v=202611291050");
+      const M = await import("./board-edit.js?v=202612210735");
       let n = 0;
       if (!list.some((d) => !d.jiken && !d.jikenHead)) n += await M.importSeed(me);
       if (!list.some((d) => d.jiken)) n += await M.importJiken(me);
@@ -1136,7 +1151,7 @@ async function pageBoard(el, id) {
     el.querySelector("[data-gedit]").onclick = async () => {
       // 自動のコピーに失敗していた（board.js の記事のまま）ときは、ここでもう一度コピーしてから編集する
       if (d._seed) {
-        try { const M = await import("./board-edit.js?v=202611291050"); await M.importSeed(me); BOARDS = null; renderBoard(); }
+        try { const M = await import("./board-edit.js?v=202612210735"); await M.importSeed(me); BOARDS = null; renderBoard(); }
         catch (e) { console.error(e); toast("記事を Firestore にコピーできませんでした"); return; }
       }
       location.hash = "#ge-" + encodeURIComponent(id);
@@ -1146,7 +1161,7 @@ async function pageBoard(el, id) {
 // 管理者の記事エディタ（app/board-edit.js）
 function pageBoardEditor(el, id) {
   const entry = STACK[STACK.length - 1];
-  import("./board-edit.js?v=202611291050").then((M) => M.pageBoardEdit(el, id, {
+  import("./board-edit.js?v=202612210735").then((M) => M.pageBoardEdit(el, id, {
     me: () => me, esc, toast, haptic, cat: boardCat,
     preview: (d) => boardArticleHtml(normBoard(d)),
     // 事件簿の「元の旅の記事」の候補（公開中の記事）
@@ -1229,7 +1244,7 @@ function pushPage(h) {
   else if (kind === "w") pageFrame(el, arg);
   else if (kind === "f") pageFollows(el, arg);
   else if (kind === "pass") { const entry = STACK[STACK.length - 1]; el.classList.add("ppg"); ppCircle(true, () => { el.classList.add("shown"); if (STACK.includes(entry)) $("tab").classList.add("hide"); }, { edge: () => { if (ppTabHold > 0) { ppTabHold = 0; syncNativeTab(); } } }); import("./passport.js?v=202612040045").then((M) => new Promise((ok) => raf2(() => ok(M)))).then((M) => { const pf = PASS_FOCUS; PASS_FOCUS = null; const c = M.pagePassport(el, { focus: pf, me, esc, bar, haptic, cinfo, fmtPeriod, profile: PROF[me] || {}, arts: [...MY.trips, ...MY.transit].filter((d) => d.authorId === me || d._collab), loadSig: async () => ((await getDoc(doc(db, "users", me))).data() || {}).ppSig || "", saveSig: (d) => setDoc(doc(db, "users", me), { ppSig: d }, { merge: true }), created: (auth.currentUser && auth.currentUser.metadata && auth.currentUser.metadata.creationTime) ? new Date(auth.currentUser.metadata.creationTime).toISOString().slice(0, 10) : "" }); if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("Tabistock パスポート") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
-  else if (kind === "t") { const entry = STACK[STACK.length - 1]; (me ? isAdminMe().catch(() => false) : Promise.resolve(false)).then(() => { if (!me) { el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty"><a href="#x-login" style="color:var(--green);font-weight:700">ログイン</a>すると使えます</p></div>'; return null; } return import("./plan.js?v=202612081630").then((M) => M.pagePlan(el, arg, planCtx())); }).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
+  else if (kind === "t") { const entry = STACK[STACK.length - 1]; (me ? isAdminMe().catch(() => false) : Promise.resolve(false)).then(() => { if (!me) { el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty"><a href="#x-login" style="color:var(--green);font-weight:700">ログイン</a>すると使えます</p></div>'; return null; } return import("./plan.js?v=202612210735").then((M) => M.pagePlan(el, arg, planCtx())); }).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅の計画") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
   else if (kind === "x" && arg === "camp") { pageCamp(el, { bar, state: campNow }); countView("x-camp"); }
   else if (kind === "x" && arg === "mailhelp") pageMailHelp(el);
   else if (kind === "x" && arg === "profile") pageProfileEdit(el);
@@ -1242,7 +1257,7 @@ function pushPage(h) {
   else if (kind === "x") pageBlocks(el);
   else if (kind === "n") pageNotify(el);
   else if (kind === "fare") { const entry = STACK[STACK.length - 1]; import("./fares.js?v=202611300725").then((M) => M.pageFares(el, { me, bar, haptic, loadLeaflet, all: () => ALL, thumb: thumbOf, rings: ringsOf, shapes: async () => (SHAPES = SHAPES || (await fetch("/country-shapes.json").then((r) => r.json()))) })).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("航空券の相場") + '<div class="ps under2"><p class="empty">開けませんでした</p></div>'; }); }
-  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612171850").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
+  else if (kind === "p") { const entry = STACK[STACK.length - 1]; import("./post.js?v=202612210735").then((M) => M.pagePost(el, arg, postCtx())).then((c) => { if (c) entry.cleanup = c; }).catch((e) => { console.error(e); el.innerHTML = bar("旅程を投稿") + '<div class="ps under2"><p class="empty">投稿画面を開けませんでした</p></div>'; }); }
   haptic();
 }
 // パスポートを開く・閉じるとき：バッジの位置から緑の円が画面いっぱいに広がる／バッジへ縮んで戻る
@@ -2459,7 +2474,7 @@ async function renderPlans() {
   sec.hidden = false; $("ptabs").hidden = false;   // 切り替えは、いつも最初から出しておく
   if (!me) { $("planList").innerHTML = '<p class="fol-empty">予約・支払い・割り勘・日ごとの予定を、ひとつの計画にまとめられます。<br><br><a href="#x-login" style="color:var(--green);font-weight:700">ログイン</a>すると使えます。</p>'; return; }
   isAdminMe();   // マップのタブを出すかどうかのために、管理者かどうかも確かめておく（待たない）
-  try { const M = await import("./plan.js?v=202612081630"); await M.renderPlanList($("planList"), planCtx()); }
+  try { const M = await import("./plan.js?v=202612210735"); await M.renderPlanList($("planList"), planCtx()); }
   catch (e) { console.error(e); $("planList").innerHTML = '<p class="fol-empty">旅の計画を開けませんでした。</p>'; }
 }
 // 投稿タブの下書き一覧（タップで続きを編集）
