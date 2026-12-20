@@ -212,6 +212,49 @@ addEventListener("resize", () => { indAt = null; renderTab(); });
 // タブの画面で文字を入力している間は、下のタブを隠す（キーボードの上にタブが乗って入力欄の邪魔になるため）
 document.addEventListener("focusin", (e) => { if (e.target.matches("textarea, input[type=text], input[type=search], input:not([type])") && !e.target.closest(".page, #bs")) { $("app").classList.add("typing"); syncNativeTab(); } });
 document.addEventListener("focusout", () => setTimeout(() => { const a = document.activeElement; if (!a || !a.matches || !a.matches("textarea, input")) { $("app").classList.remove("typing"); syncNativeTab(); } }, 50));
+// キーボードで入力欄が隠れないようにする。
+// 画面（.page）の中はそれぞれの .ps がスクロールしているので、iOS は入力欄の位置まで自動で送ってくれない。
+// キーボードの高さを測って、スクロールの下に余白を足し、書いている位置が見えるところまで送る
+const KB = { el: null, sc: null, t: 0 };
+const kbVV = window.visualViewport;
+function kbHeight() { return kbVV ? Math.max(0, window.innerHeight - kbVV.height - kbVV.offsetTop) : 0; }
+function kbKeep(smooth = true) {
+  const t = KB.el, sc = KB.sc; if (!t || !sc || !kbVV) return;
+  const kb = kbHeight();
+  $("app").classList.toggle("kb", kb > 80);
+  sc.style.paddingBottom = kb > 80 ? (kb + 60) + "px" : "";   // 最後の欄でも上まで送れるように
+  const sr = sc.getBoundingClientRect(), r = t.getBoundingClientRect();
+  const top = Math.max(sr.top, kbVV.offsetTop) + 70;            // 上のバーの下
+  const bottom = Math.min(sr.bottom, kbVV.offsetTop + kbVV.height) - 16;   // キーボードの上
+  if (bottom - top < 60) return;
+  // 書いている位置（カーソル）の高さ：のびる入力欄では、カーソルが文のどのあたりかで見当をつける
+  let y = r.bottom;
+  if (t.tagName === "TEXTAREA" && r.height > bottom - top) {
+    const len = t.value.length || 1, pos = t.selectionEnd == null ? len : t.selectionEnd;
+    y = r.top + Math.min(r.height, r.height * pos / len + 28);
+  }
+  let d = 0;
+  if (y > bottom) d = y - bottom;
+  else if (r.top < top && r.height <= bottom - top) d = r.top - top;
+  if (Math.abs(d) > 2) sc.scrollBy({ top: d, behavior: smooth ? "smooth" : "auto" });
+}
+function kbRelease() {
+  if (KB.sc) KB.sc.style.paddingBottom = "";
+  KB.el = KB.sc = null; $("app").classList.remove("kb");
+}
+document.addEventListener("focusin", (e) => {
+  const t = e.target;
+  if (!t.matches || !t.matches("textarea, input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=date]):not([type=range])")) return;
+  const sc = t.closest(".ps, .lvpb");
+  if (!sc) return;
+  if (KB.sc && KB.sc !== sc) KB.sc.style.paddingBottom = "";
+  KB.el = t; KB.sc = sc;
+  clearTimeout(KB.t);
+  KB.t = setTimeout(() => kbKeep(), 320);   // キーボードが出きってから
+});
+document.addEventListener("focusout", () => setTimeout(() => { const a = document.activeElement; if (!a || !a.matches || !a.matches("textarea, input")) kbRelease(); }, 60));
+document.addEventListener("input", (e) => { if (KB.el && e.target === KB.el) requestAnimationFrame(() => kbKeep(false)); });   // 書いて欄がのびても追いかける
+if (kbVV) kbVV.addEventListener("resize", () => { if (KB.el) kbKeep(); });
 // タブの中身を描く（go と、スワイプで隣の画面を先に見せるときの両方から使う）
 function renderView(k, opt = {}) {
   if (k === "search") {

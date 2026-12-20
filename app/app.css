@@ -2362,3 +2362,6 @@ button.pliv small{color:var(--green);font-weight:700}
 .nws h3{font-size:19px;font-weight:900;margin-top:18px}
 .nws p{font-size:13.5px;line-height:1.85;color:var(--ink);margin-top:8px}
 .nws .fo-ok{margin-top:20px}
+
+/* キーボードが出ている間は、下の「下書き保存／投稿する」を隠す（入力欄の邪魔になるため） */
+#app.kb .pfoot{visibility:hidden}
