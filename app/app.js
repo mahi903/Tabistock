@@ -3302,6 +3302,18 @@ async function refreshNow() {
 })();
 
 renderTab();
+// 記事への直接リンク：全記事の読み込みを待たずに、その記事だけ先に読み込んで出す（記事が描けたら目隠しを外す）
+if (document.documentElement.classList.contains("deep") && /^#a-/.test(location.hash)) {
+  route();
+  const t0 = Date.now();
+  const iv = setInterval(() => {
+    const top = STACK[STACK.length - 1];
+    if ((top && top.el.querySelector("#aps, .empty")) || Date.now() - t0 > 8000) {
+      clearInterval(iv);
+      requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove("deep")));
+    }
+  }, 50);
+}
 loadAll().then(route).finally(() => {
   hideSplash();
   // 直接リンクの目隠しを外す（記事はもう開いている）。外したあとの操作は、いつもどおりすべる
