@@ -1,13 +1,12 @@
 // 「アプリで読む」バー（案A：下に固定）
-// Instagram の中のブラウザで記事を開いたときだけ、画面の下に出す。
-// 「開く」→ tabistock://open?u=/app/#a-記事ID でアプリの同じ記事へ。アプリが無ければ少し待って App Store へ。
-// × を押したら 7 日間は出さない。
-//
-// ★ ENABLED：新しいアプリ（tabistock:// に対応した版）が App Store で公開されたら true にする。
-//   それまでは、URL の最後に &appbar=1 を付けたときだけ出る（確認用）。
+// iPhoneで、リンクから開いた記事だけページ（/app/ の solo）か、Instagram の中のブラウザで開いたときに、画面の下に出す。
+// 今：「入手」→ App Store へ。
+// ★ APP_LINK：新しいアプリ（tabistock:// に対応した版）が App Store で公開されたら true にする。
+//   true にすると「開く」→ tabistock://open?u=/app/#a-記事ID でアプリの同じ記事へ（アプリが無ければ少し待って App Store へ）。
+// × を押したら 7 日間は出さない。確認用：URL に appbar=1 を付けるとどこでも出る。
 (function () {
-  const ENABLED = false;
-  const APP_STORE_URL = "https://apps.apple.com/jp/search?term=Tabistock"; // ★ アプリのページのURLに差し替える
+  const APP_LINK = false;
+  const APP_STORE_URL = "https://apps.apple.com/jp/app/tabistock/id6837313458";
   const OFF_KEY = "ts_appbar_off";
   const OFF_DAYS = 7;
 
@@ -16,11 +15,12 @@
   const ua = navigator.userAgent || "";
   const isIOS = /iPhone|iPad|iPod/.test(ua);
   const inInstagram = /Instagram/i.test(ua);
-  if (!force && !(ENABLED && isIOS && inInstagram)) return;
   // iPhoneアプリの中では出さない
   const C = window.Capacitor;
   if (C && ((C.isNativePlatform && C.isNativePlatform()) || C.platform === "ios")) return;
   const inApp = location.pathname.indexOf("/app") === 0;   // ウェブ版のアプリ画面（/app/）
+  const solo = inApp && document.documentElement.classList.contains("solo");   // リンクから開いた記事だけページ
+  if (!force && !(isIOS && (inInstagram || solo))) return;
 
   try {
     const off = Number(localStorage.getItem(OFF_KEY) || 0);
@@ -66,7 +66,7 @@
     bar.innerHTML =
       '<div class="ic"><img src="/images/app-logo.png" alt=""></div>' +
       '<div class="tx"><div class="t1">Tabistockアプリで読む</div><div class="t2">投稿・旅の保存もアプリで</div></div>' +
-      '<button class="go" type="button">開く</button>' +
+      '<button class="go" type="button">' + (APP_LINK ? "開く" : "入手") + '</button>' +
       '<button class="x" type="button" aria-label="閉じる"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8a857c" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
     document.body.appendChild(bar);
 
@@ -94,6 +94,7 @@
     window.addEventListener("resize", pad);
 
     bar.querySelector(".go").addEventListener("click", () => {
+      if (!APP_LINK) { location.href = APP_STORE_URL; return; }
       const link = "tabistock://open?u=" + encodeURIComponent(appPath());
       let left = false;
       const onHide = () => { if (document.hidden) left = true; };
