@@ -3,12 +3,10 @@
 // 今：「入手」→ App Store へ。
 // ★ APP_LINK：新しいアプリ（tabistock:// に対応した版）が App Store で公開されたら true にする。
 //   true にすると「開く」→ tabistock://open?u=/app/#a-記事ID でアプリの同じ記事へ（アプリが無ければ少し待って App Store へ）。
-// × を押したら 7 日間は出さない。確認用：URL に appbar=1 を付けるとどこでも出る。
+// × を押したら、その記事を見ている間だけ消える（別の記事・次に開いたときはまた出る）。確認用：URL に appbar=1 を付けるとどこでも出る。
 (function () {
   const APP_LINK = false;
   const APP_STORE_URL = "https://apps.apple.com/jp/app/tabistock/id6837313458";
-  const OFF_KEY = "ts_appbar_off";
-  const OFF_DAYS = 7;
 
   const q = new URLSearchParams(location.search);
   const force = q.get("appbar") === "1";
@@ -22,10 +20,6 @@
   const solo = inApp && document.documentElement.classList.contains("solo");   // リンクから開いた記事だけページ
   if (!force && !(isIOS && (inInstagram || solo))) return;
 
-  try {
-    const off = Number(localStorage.getItem(OFF_KEY) || 0);
-    if (!force && off && Date.now() - off < OFF_DAYS * 864e5) return;
-  } catch (e) {}
 
   // 今のページ → アプリの中のページ
   function appPath() {
@@ -72,7 +66,7 @@
     document.body.appendChild(bar);
 
     // バーで記事の最後（フッター）や、/app/ の下のボタン（いいね・保存など）が隠れないように
-    let closed = false;
+    let closedAt = null;   // × を押したときの記事（その記事を見ている間だけ消す）
     const pad = () => {
       const on = !bar.classList.contains("out");
       // /app/：高さは測らずに決まった値でずらす（Instagramの中のブラウザでは測った高さがおかしくなることがあるため）
@@ -81,8 +75,7 @@
     };
     // /app/ では、記事・プロフィールを開いている間だけ出す（ホームでは下のタブと重なるため）
     const sync = () => {
-      if (closed) return;
-      const on = !inApp || /^#(a|u)-/.test(location.hash);
+      const on = (!inApp || /^#(a|u)-/.test(location.hash)) && closedAt !== location.hash;
       bar.classList.toggle("out", !on);
       pad();
     };
@@ -111,11 +104,9 @@
     });
 
     bar.querySelector(".x").addEventListener("click", () => {
-      try { localStorage.setItem(OFF_KEY, String(Date.now())); } catch (e) {}
-      closed = true;
+      closedAt = location.hash;
       bar.classList.add("out");
       pad();
-      setTimeout(() => bar.remove(), 450);
     });
   }
 
