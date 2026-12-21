@@ -1228,6 +1228,20 @@ function pushPage(h) {
   el.className = "page"; el.style.zIndex = 40 + STACK.length; el.dataset.k = (h.match(/^#([a-z]+)/) || [])[1] || "";
   $("pages").appendChild(el);
   STACK.push({ hash: h, el });
+  // 記事だけページ（リンクから開いた最初のページ）：＜を出さない。iPhone以外は左上にロゴ（ウェブのトップへ）
+  const R = document.documentElement;
+  if (isNativeApp()) R.classList.remove("solo", "solo-ios", "solo-other");   // iPhoneアプリの中ではいつもどおり
+  if (R.classList.contains("solo") && !R.dataset.soloUsed) {
+    R.dataset.soloUsed = "1"; el.classList.add("solo1");
+    if (R.classList.contains("solo-other")) {
+      const a = document.createElement("a");
+      a.className = "sologo"; a.href = "/"; a.setAttribute("aria-label", "Tabistock トップへ");
+      a.innerHTML = '<img src="/images/app-logo.png" alt=""><img src="/images/wordmark.png" alt="Tabistock">';
+      a.style.zIndex = 41 + STACK.length;
+      $("pages").appendChild(a);
+      STACK[STACK.length - 1].solog = a;
+    }
+  }
   // パスポートは緑の円が広がって開く。下タブは、円におおわれてから隠す（先に消えると不自然なので）
   const viaCircle = h === "#pass" && STACK.length === 1;
   if (viaCircle) ppTabHold = 1; else $("tab").classList.add("hide");
@@ -1303,6 +1317,7 @@ function ppCircle(open, mid, opt = {}) {
 }
 function popPage() {
   const top = STACK.pop(); if (!top) return;
+  if (top.solog) top.solog.remove();
   if (top.cleanup) try { top.cleanup(); } catch (e) {}
   const showTab = () => { if (!STACK.length) { $("tab").classList.remove("hide"); $("aiCmp").hidden = curTab !== "ai" || !AI_OPEN; } };
   if (top.el.classList.contains("ppg")) {

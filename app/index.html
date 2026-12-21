@@ -18,12 +18,14 @@
 </script>
 <script>
 // 記事・プロフィールへの直接リンク（#a-… / #u-…）で開いたとき：ホームが一瞬映らないよう、記事が出るまで無地で隠す
-if(/^#(a|u)-/.test(location.hash))document.documentElement.classList.add("deep");
+if(/^#(a|u)-/.test(location.hash)){var R=document.documentElement;R.classList.add("deep");
+// 記事だけページ：ブラウザ（iPhoneアプリ以外）でリンクから開いたとき。最初のページの＜を消す（iPhone）／ロゴに替える（Android・PC）
+var C=window.Capacitor;if(!(C&&((C.isNativePlatform&&C.isNativePlatform())||C.platform==="ios"))){R.classList.add("solo");R.classList.add(/iPhone|iPad|iPod/.test(navigator.userAgent)?"solo-ios":"solo-other");}}
 </script>
 <meta name="apple-mobile-web-app-title" content="Tabistock β">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@700;800&family=Noto+Sans+JP:wght@400;500;700;900&family=Kaisei+Tokumin:wght@800&display=swap">
-<link rel="stylesheet" href="./app.css?v=202612220320">
+<link rel="stylesheet" href="./app.css?v=202612220340">
 </head>
 <body>
 <div id="app">
@@ -122,7 +124,7 @@ if(/^#(a|u)-/.test(location.hash))document.documentElement.classList.add("deep")
 <div class="bs" id="bs"></div>
 <div class="toast" id="toast"></div>
 </div>
-<script type="module" src="./app.js?v=202612220310"></script>
+<script type="module" src="./app.js?v=202612220340"></script>
 <script defer src="/open-app.js"></script>
 </body>
 </html>

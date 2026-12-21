@@ -2375,3 +2375,9 @@ html.deep #deepCover{opacity:1;visibility:visible;transition:none}
 @keyframes dcload{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
 @media (prefers-reduced-motion: reduce){#deepCover .g i{animation:none;width:100%}}
 html.deep .page{transition:none}
+
+/* 記事だけページ（リンクから開いた最初のページ）：＜は出さない。iPhone以外は左上にロゴ */
+.page.solo1 .pnav [data-back],.page.solo1 .bar2 .bk2{display:none!important}
+.sologo{position:absolute;left:16px;top:calc(var(--st) + 10px);height:40px;padding:0 12px 0 8px;display:flex;align-items:center;gap:6px;background:rgba(251,249,244,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:var(--r,4px);text-decoration:none}
+.sologo img:first-child{width:24px;height:24px;object-fit:contain}
+.sologo img:last-child{height:15px;width:auto}
