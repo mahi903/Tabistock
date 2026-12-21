@@ -17,6 +17,10 @@
   const isIOS = /iPhone|iPad|iPod/.test(ua);
   const inInstagram = /Instagram/i.test(ua);
   if (!force && !(ENABLED && isIOS && inInstagram)) return;
+  // iPhoneアプリの中では出さない
+  const C = window.Capacitor;
+  if (C && ((C.isNativePlatform && C.isNativePlatform()) || C.platform === "ios")) return;
+  const inApp = location.pathname.indexOf("/app") === 0;   // ウェブ版のアプリ画面（/app/）
 
   try {
     const off = Number(localStorage.getItem(OFF_KEY) || 0);
@@ -25,6 +29,7 @@
 
   // 今のページ → アプリの中のページ
   function appPath() {
+    if (inApp) return "/app/" + (location.hash || "");
     const id = q.get("id");
     if (/\/articles\/view\.html$/.test(location.pathname) && id) return "/app/#a-" + id;
     const uid = q.get("uid");
@@ -65,9 +70,27 @@
       '<button class="x" type="button" aria-label="閉じる"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8a857c" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
     document.body.appendChild(bar);
 
-    // バーで記事の最後（フッター）が隠れないように
-    const pad = () => { document.body.style.paddingBottom = bar.offsetHeight + "px"; };
-    requestAnimationFrame(() => { bar.classList.remove("out"); pad(); });
+    // バーで記事の最後（フッター）や、/app/ の下のボタン（いいね・保存など）が隠れないように
+    let closed = false;
+    const pad = () => {
+      const h = bar.classList.contains("out") ? 0 : bar.offsetHeight;
+      if (inApp) document.documentElement.style.setProperty("--tsab", h + "px");
+      else document.body.style.paddingBottom = h ? h + "px" : "";
+    };
+    // /app/ では、記事・プロフィールを開いている間だけ出す（ホームでは下のタブと重なるため）
+    const sync = () => {
+      if (closed) return;
+      const on = !inApp || /^#(a|u)-/.test(location.hash);
+      bar.classList.toggle("out", !on);
+      pad();
+    };
+    if (inApp) {
+      const st2 = document.createElement("style");
+      st2.textContent = "#app .act,#app .pfoot{bottom:var(--tsab,0px)!important}";
+      document.head.appendChild(st2);
+      window.addEventListener("hashchange", sync);
+    }
+    requestAnimationFrame(sync);
     window.addEventListener("resize", pad);
 
     bar.querySelector(".go").addEventListener("click", () => {
@@ -86,8 +109,9 @@
 
     bar.querySelector(".x").addEventListener("click", () => {
       try { localStorage.setItem(OFF_KEY, String(Date.now())); } catch (e) {}
+      closed = true;
       bar.classList.add("out");
-      document.body.style.paddingBottom = "";
+      pad();
       setTimeout(() => bar.remove(), 450);
     });
   }

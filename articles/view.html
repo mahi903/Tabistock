@@ -2,6 +2,8 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
+<script>/* スマホで開いたら、アプリと同じ画面（/app/）へ。今までのリンクもそのまま使える。?web=1 で従来のページのまま */
+(function(){try{if(window.top!==window.self)return;var q=new URLSearchParams(location.search),v=q.get("id");if(!v||q.get("web")==="1")return;if(!/iPhone|iPod|Android.+Mobile/.test(navigator.userAgent))return;location.replace("/app/"+(q.get("appbar")==="1"?"?appbar=1":"")+"#a-"+encodeURIComponent(v));}catch(e){}})();</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
