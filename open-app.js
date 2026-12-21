@@ -38,6 +38,7 @@
   }
 
   const css = `
+.ts-appbar,.ts-appbar *{box-sizing:border-box}
 .ts-appbar{position:fixed;left:0;right:0;bottom:0;z-index:9999;display:flex;align-items:center;gap:12px;
   padding:12px 14px calc(14px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e6e2d8;
   box-shadow:0 -6px 20px rgba(0,0,0,.06);font-family:inherit;color:#1b2330;
@@ -73,9 +74,10 @@
     // バーで記事の最後（フッター）や、/app/ の下のボタン（いいね・保存など）が隠れないように
     let closed = false;
     const pad = () => {
-      const h = bar.classList.contains("out") ? 0 : bar.offsetHeight;
-      if (inApp) document.documentElement.style.setProperty("--tsab", h + "px");
-      else document.body.style.paddingBottom = h ? h + "px" : "";
+      const on = !bar.classList.contains("out");
+      // /app/：高さは測らずに決まった値でずらす（Instagramの中のブラウザでは測った高さがおかしくなることがあるため）
+      if (inApp) document.documentElement.classList.toggle("tsab-on", on);
+      else document.body.style.paddingBottom = on ? bar.offsetHeight + "px" : "";
     };
     // /app/ では、記事・プロフィールを開いている間だけ出す（ホームでは下のタブと重なるため）
     const sync = () => {
@@ -86,7 +88,7 @@
     };
     if (inApp) {
       const st2 = document.createElement("style");
-      st2.textContent = "#app .act,#app .pfoot{bottom:var(--tsab,0px)!important}";
+      st2.textContent = "html.tsab-on #app .act,html.tsab-on #app .pfoot{bottom:calc(71px + env(safe-area-inset-bottom, 0px))!important}";
       document.head.appendChild(st2);
       window.addEventListener("hashchange", sync);
     }
