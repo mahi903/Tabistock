@@ -1233,7 +1233,8 @@ function pushPage(h) {
   if (viaCircle) ppTabHold = 1; else $("tab").classList.add("hide");
   $("aiCmp").hidden = true; syncNativeTab(); bookSync();
   swipeBack(el);
-  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("open")));
+  if (document.documentElement.classList.contains("deep")) el.classList.add("open");   // 直接リンク：すべらせずにそのまま出す
+  else requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("open")));
   const m = h.match(/^#(a|ge|g|c|u|dm|w|fare|pass|f|x|n|p|t)-?(.*)$/);
   const kind = m[1], arg = decodeURIComponent(m[2] || "");
   if (kind === "a") pageArticle(el, arg);
@@ -3286,7 +3287,11 @@ async function refreshNow() {
 })();
 
 renderTab();
-loadAll().then(route).finally(hideSplash);
+loadAll().then(route).finally(() => {
+  hideSplash();
+  // 直接リンクの目隠しを外す（記事はもう開いている）。外したあとの操作は、いつもどおりすべる
+  requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove("deep")));
+});
 countView("t-home");
 // 起動画面を閉じる：ロゴアニメーションが終わり、ホームの最初に見える写真（ピックアップと新着の先頭）を読み込み終えてから、ふわっと消す。
 // 通信が遅くても、起動から最大4.5秒で閉じる
