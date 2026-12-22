@@ -2381,3 +2381,41 @@ html.deep .page{transition:none}
 .sologo{position:absolute;left:16px;top:calc(var(--st) + 10px);height:40px;padding:0 12px 0 8px;display:flex;align-items:center;gap:6px;background:rgba(251,249,244,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:var(--r,4px);text-decoration:none}
 .sologo img:first-child{width:24px;height:24px;object-fit:contain}
 .sologo img:last-child{height:15px;width:auto}
+
+/* ---- カバー写真とSNSアイコン（2026-12-22） ----
+   カバー写真は設定した人だけ。画面の端から端まで、下はまっすぐ切る（角丸の面は重ねない）。
+   プロフィール画像は写真の下の端に半分のせて、数字は1行、名前はその下に大きく出す */
+.ucov{position:relative;height:calc(var(--st) + 122px);overflow:hidden;background:var(--fill)}
+.ucov img{display:block;width:100%;height:100%;object-fit:cover}
+.ucov::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,0) 64%);pointer-events:none}
+#me .ucov{margin-top:calc(-1*(var(--st) + 18px))}
+.mehead.nm0.oncov{position:absolute;left:0;right:0;top:calc(var(--st) + 18px);z-index:2;margin:0;color:#fff}
+.mehead.nm0.oncov .hb{color:#fff}
+.page .ps.under2.covps{padding-top:0}
+.bar2.covbar{transition:background var(--fast) var(--ease)}
+.bar2.covbar b{transition:opacity var(--fast) var(--ease)}
+.bar2.covbar:not(.solid){background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom-color:transparent}
+.bar2.covbar:not(.solid) b{opacity:0}
+.bar2.covbar:not(.solid) .bk2,.bar2.covbar:not(.solid) .mo{color:#fff}
+.uhead.cov,.under2 .uhead.cov{position:relative;z-index:1;margin-top:-43px;padding-top:0}
+.uhead.cov .row{display:grid;grid-template-columns:auto 1fr;column-gap:18px;align-items:end}
+.uhead.cov .side{display:contents}
+.uhead.cov .row>img,.uhead.cov .row>.ppav{grid-column:1;grid-row:1}
+#app .uhead.cov .row>img,#app .uhead.cov .row>.ppav>img{box-shadow:0 0 0 3px var(--bg),0 4px 14px rgba(27,35,48,.22)}
+.uhead.cov .side .st{grid-column:2;grid-row:1;display:flex;gap:14px;max-width:none;padding-bottom:7px}
+.uhead.cov .side .st>*{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
+.uhead.cov .side .st b{display:inline;font-size:16px}
+.uhead.cov .side .st span{font-size:12px;color:var(--muted)}
+.uhead.cov .nmrow{grid-column:1/-1;grid-row:2;margin-top:4px}
+.uhead.cov .side .nmrow h1{font-size:20px;font-weight:900}
+.nmrow{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.uhead.cov .nmrow{margin-bottom:0}
+.uhead .side .nmrow h1{margin:0;flex:1;min-width:0}
+.snsi{display:flex;align-items:center;gap:14px;flex:none}
+.snsi a{display:block;line-height:0;padding:3px 0}
+#app .uhead .row .snsi img{width:19px;height:19px;display:block;border-radius:0;box-shadow:none}
+.pfcov{height:120px;margin-bottom:10px;background:var(--fill);border-radius:var(--r);overflow:hidden;display:grid;place-items:center}
+.pfcov img{width:100%;height:100%;object-fit:cover;display:block}
+.pfcov span{font-size:12px;color:var(--muted)}
+.pfcovb{display:flex;gap:8px;margin-bottom:22px}
+.pfcovb .btn-g{font-size:12px;padding:6px 12px}

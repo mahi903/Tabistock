@@ -1816,7 +1816,10 @@ function tagChips(p, own) {
   if (!t.length && !own) return "";
   return `<div class="utags">${t.map((x) => `<span>${esc(x)}</span>`).join("")}${own && t.length < TAG_MAX ? `<a href="#x-profile" class="add" aria-label="タグを追加">＋${t.length ? "" : " 旅のスタイルを追加"}</a>` : ""}</div>`;
 }
-function snsLinks(p) { const a = SNS.map(([k, l]) => { const u = snsUrl(k, p[k]); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${l} ↗</a>` : ""; }).filter(Boolean); return a.length ? `<div class="sns">${a.join("")}</div>` : ""; }
+// SNSは名前の右にアイコンで並べる（登録したものだけ）。アイコンは app/img/sns/ にある
+function snsLinks(p) { const a = SNS.map(([k, l]) => { const u = snsUrl(k, p[k]); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener" aria-label="${l}"><img src="img/sns/${k}.svg" alt="${l}"></a>` : ""; }).filter(Boolean); return a.length ? `<div class="snsi">${a.join("")}</div>` : ""; }
+// カバー写真（プロフィールの一番上）。設定した人だけに出る
+const coverHtml = (p) => (p.coverURL ? `<div class="ucov"><img src="${esc(p.coverURL)}" alt=""></div>` : "");
 
 // ---------- プロフィール ----------
 async function pageUser(el, uid) {
@@ -1827,9 +1830,9 @@ async function pageUser(el, uid) {
   const ig = String(p.instagram || "").trim();
   const igUrl = ig ? (/^https?:\/\//.test(ig) ? ig : "https://www.instagram.com/" + ig.replace(/^@/, "") + "/") : "";
   const isMe = uid === me;
-  el.innerHTML = bar(p.nickname || "旅人", isMe ? "" : '<button class="mo" data-umore>…</button>') + `<div class="ps under2">
-    <div class="uhead"><div class="row"><img src="${esc(p.photoURL || DEF_AV)}" alt=""><div class="side"><h1>${esc(p.nickname || "旅人")}${vmark(uid)}</h1><div class="st"><div><b>${posts.length}</b><span>投稿</span></div><a href="#f-followers-${esc(uid)}"><b data-fc>—</b><span>フォロワー</span></a><a href="#f-following-${esc(uid)}"><b data-gc>—</b><span>フォロー中</span></a></div></div></div>
-      ${p.bio ? `<p>${esc(p.bio)}</p>` : ""}${nextTripLine(p)}${tagChips(p, false)}${snsLinks(p)}
+  el.innerHTML = bar(p.nickname || "旅人", isMe ? "" : '<button class="mo" data-umore>…</button>') + `<div class="ps under2${p.coverURL ? " covps" : ""}">${coverHtml(p)}
+    <div class="uhead${p.coverURL ? " cov" : ""}"><div class="row"><img src="${esc(p.photoURL || DEF_AV)}" alt=""><div class="side"><div class="nmrow"><h1>${esc(p.nickname || "旅人")}${vmark(uid)}</h1>${snsLinks(p)}</div><div class="st"><div><b>${posts.length}</b><span>投稿</span></div><a href="#f-followers-${esc(uid)}"><b data-fc>—</b><span>フォロワー</span></a><a href="#f-following-${esc(uid)}"><b data-gc>—</b><span>フォロー中</span></a></div></div></div>
+      ${p.bio ? `<p>${esc(p.bio)}</p>` : ""}${nextTripLine(p)}${tagChips(p, false)}
       <div class="ub" data-ub></div></div>
     <div class="mtabs itabs" style="margin-top:26px"><button class="on" data-ut="posts" aria-label="投稿">${TI.grid}</button><button data-ut="photos" aria-label="写真">${TI.photo}</button>${tagged.length ? `<button data-ut="tagged" aria-label="タグ付けされた旅">${TI.tagged}</button>` : ""}</div>
     <div data-upane="posts" class="ug3">${posts.length ? `<div class="ogrid">${posts.map(gridCard).join("")}</div>` : '<p class="empty">まだ公開された投稿はありません</p>'}</div>
@@ -1841,6 +1844,8 @@ async function pageUser(el, uid) {
     try { el.querySelector("[data-gc]").textContent = (await getCountFromServer(collection(db, "users", uid, "following"))).data().count; } catch (e) {}
   };
   cnt();
+  // カバー写真があるとき：上のバーは写真の上に透明で重ね、スクロールしたらいつものバーに戻す
+  if (p.coverURL) { const b2 = el.querySelector(".bar2"), sc = el.querySelector(".ps"); b2.classList.add("covbar"); sc.addEventListener("scroll", () => b2.classList.toggle("solid", sc.scrollTop > 70), { passive: true }); }
   el.querySelectorAll("[data-ut]").forEach((b) => (b.onclick = () => { el.querySelectorAll("[data-ut]").forEach((x) => x.classList.toggle("on", x === b)); el.querySelectorAll("[data-upane]").forEach((x) => (x.hidden = x.dataset.upane !== b.dataset.ut)); haptic(); }));
   const ub = el.querySelector("[data-ub]");
   if (isMe) { ub.innerHTML = '<a class="btn-g" href="#x-profile">プロフィールを編集</a>'; return; }
@@ -2193,10 +2198,10 @@ function renderMe() {
   const igUrl = ig ? (/^https?:\/\//.test(ig) ? ig : "https://www.instagram.com/" + ig.replace(/^@/, "") + "/") : "";
   const tgN = taggedOf(me).length;
   myTab = ["trips", "folders", "photos", "sodan"].includes(myTab) || (myTab === "tagged" && tgN) ? myTab : "trips";
-  box.innerHTML = `<div class="mehead nm0"><b>マイページ</b><button class="hb" id="meMenu" aria-label="メニュー"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
-    <div class="uhead"><div class="row"><img src="${esc(p.photoURL || DEF_AV)}" alt="">
-      <div class="side"><h1>${esc(p.nickname || "旅人")}${vmark(me)}</h1><div class="st"><div><b>${mine.length}</b><span>投稿</span></div><a href="#f-followers-${esc(me)}"><b data-mfc>—</b><span>フォロワー</span></a><a href="#f-following-${esc(me)}"><b data-mgc>—</b><span>フォロー中</span></a></div></div></div>
-      ${p.bio ? `<p>${esc(p.bio)}</p>` : ""}${nextTripLine(p)}${tagChips(p, true)}${snsLinks(p)}
+  box.innerHTML = `${coverHtml(p)}<div class="mehead nm0${p.coverURL ? " oncov" : ""}"><b>マイページ</b><button class="hb" id="meMenu" aria-label="メニュー"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
+    <div class="uhead${p.coverURL ? " cov" : ""}"><div class="row"><img src="${esc(p.photoURL || DEF_AV)}" alt="">
+      <div class="side"><div class="nmrow"><h1>${esc(p.nickname || "旅人")}${vmark(me)}</h1>${snsLinks(p)}</div><div class="st"><div><b>${mine.length}</b><span>投稿</span></div><a href="#f-followers-${esc(me)}"><b data-mfc>—</b><span>フォロワー</span></a><a href="#f-following-${esc(me)}"><b data-mgc>—</b><span>フォロー中</span></a></div></div></div>
+      ${p.bio ? `<p>${esc(p.bio)}</p>` : ""}${nextTripLine(p)}${tagChips(p, true)}
       <div class="ub mub"><a class="btn-g" href="#x-profile">プロフィールを編集</a><a class="btn-g" href="#x-saved">保存した旅</a></div></div>
     <div class="mtabs itabs" id="mtabs"><button class="${myTab === "trips" ? "on" : ""}" data-mt="trips" aria-label="旅程">${TI.grid}<i id="invDot" hidden></i></button><button class="${myTab === "folders" ? "on" : ""}" data-mt="folders" aria-label="フォルダ">${TI.folder}</button><button class="${myTab === "photos" ? "on" : ""}" data-mt="photos" aria-label="写真">${TI.photo}</button><button class="${myTab === "sodan" ? "on" : ""}" data-mt="sodan" aria-label="旅ひろば">${TI.sodan}</button>${tgN ? `<button class="${myTab === "tagged" ? "on" : ""}" data-mt="tagged" aria-label="タグ付けされた旅">${TI.tagged}</button>` : ""}</div>
     <div id="myPosts"><p class="loading">読み込み中…</p></div>`;
@@ -2968,6 +2973,8 @@ async function pageProfileEdit(el) {
   await loadProfiles([me]);
   const p = PROF[me] || {};
   el.innerHTML = bar("プロフィールを編集", '<button class="mo" id="pfSave" style="font-size:15px;font-weight:700;color:var(--green);padding:0 4px">保存</button>') + `<div class="ps under2 nb"><div class="pfe">
+    <div class="pfcov" id="pfCov">${p.coverURL ? `<img src="${esc(p.coverURL)}" alt="">` : "<span>カバー写真はまだありません</span>"}</div>
+    <div class="pfcovb"><label class="btn-g">カバー写真を${p.coverURL ? "変更" : "追加"}<input type="file" accept="image/*" id="pfCovFile" hidden></label><button class="btn-g" id="pfCovDel" type="button" ${p.coverURL ? "" : "hidden"}>カバー写真を削除</button></div>
     <div class="pfav"><img id="pfImg" src="${esc(p.photoURL || DEF_AV)}" alt=""><label class="btn-g">写真を変更<input type="file" accept="image/*" id="pfFile" hidden></label></div>
     <label class="pfl">ユーザーネーム<input id="pfNick" maxlength="30" value="${esc(p.nickname || "")}"></label>
     <label class="pfl">自己紹介<textarea id="pfBio" rows="2" maxlength="300">${esc(p.bio || "")}</textarea></label>
@@ -3027,6 +3034,42 @@ async function pageProfileEdit(el) {
       msg("アイコンを更新しました", true);
     } catch (err) { msg("アップロードに失敗しました"); }
   };
+  // カバー写真：横2:1に切って（真ん中を使う）上げる。毎回ちがうファイル名にして、古い写真が残って見えないようにする
+  const saveCover = async (url) => {
+    await setDoc(doc(db, "publicProfiles", me), { coverURL: url }, { merge: true });
+    await setDoc(doc(db, "users", me), { coverURL: url }, { merge: true });
+    PROF[me] = { ...(PROF[me] || {}), coverURL: url }; p.coverURL = url;
+    el.querySelector("#pfCov").innerHTML = url ? `<img src="${esc(url)}" alt="">` : "<span>カバー写真はまだありません</span>";
+    el.querySelector("#pfCovDel").hidden = !url;
+    el.querySelector("#pfCovFile").parentNode.firstChild.textContent = "カバー写真を" + (url ? "変更" : "追加");
+  };
+  const dropCover = async (S, storage, url) => { if (!url) return; try { await S.deleteObject(S.ref(storage, url)); } catch (e) {} };
+  el.querySelector("#pfCovFile").onchange = async (e) => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    msg("カバー写真をアップロード中…", true);
+    try {
+      const blob = await coverJpeg(f, 1200, 600);
+      const S = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js");
+      const { storage } = await import("../firebase-config.js");
+      const old = p.coverURL || "";
+      const r = S.ref(storage, `avatars/${me}/cover-${Date.now()}.jpg`);
+      await S.uploadBytes(r, blob, { contentType: "image/jpeg", cacheControl: "public, max-age=31536000" });
+      await saveCover(await S.getDownloadURL(r));
+      dropCover(S, storage, old);
+      msg("カバー写真を更新しました", true);
+    } catch (err) { msg("アップロードに失敗しました"); }
+  };
+  el.querySelector("#pfCovDel").onclick = async () => {
+    msg("カバー写真を削除中…", true);
+    try {
+      const S = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js");
+      const { storage } = await import("../firebase-config.js");
+      const old = p.coverURL || "";
+      await saveCover("");
+      dropCover(S, storage, old);
+      msg("カバー写真を削除しました", true);
+    } catch (err) { msg("削除に失敗しました"); }
+  };
   el.querySelector("#pfSave").onclick = async () => {
     const nick = el.querySelector("#pfNick").value.trim(), bio = el.querySelector("#pfBio").value.trim();
     const sns = {}; el.querySelectorAll("[data-sns]").forEach((i) => (sns[i.dataset.sns] = i.value.trim()));
@@ -3051,6 +3094,15 @@ async function pageProfileEdit(el) {
       back();
     } catch (err) { msg("保存に失敗しました"); }
   };
+}
+// 決まった縦横比に、真ん中で切ってJPEGにする（カバー写真用）
+function coverJpeg(file, w, h) {
+  return new Promise((ok, ng) => {
+    const img = new Image();
+    img.onload = () => { const k = Math.max(w / img.width, h / img.height), sw = w / k, sh = h / k; const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, w, h); c.toBlob((b) => (b ? ok(b) : ng(new Error("変換失敗"))), "image/jpeg", 0.86); };
+    img.onerror = () => ng(new Error("読み込み失敗"));
+    img.src = URL.createObjectURL(file);
+  });
 }
 function squareJpeg(file, size) {
   return new Promise((ok, ng) => {
