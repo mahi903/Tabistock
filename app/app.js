@@ -1424,7 +1424,7 @@ async function pageArticle(el, id, opt = {}) {
         const mark = ph[0]
           ? `<div class="th" style="background-image:url('${esc(ph[0])}')"></div>`
           : `<div class="tl${i && emp[i - 1] ? " up" : ""}${i < days.length - 1 && emp[i + 1] ? " dn" : ""}"><i></i></div>`;
-        return `<div class="day${ph[0] ? "" : " nd"}"><button ${has ? "data-day" : ""}>${mark}<div><small>DAY ${i + 1}${x.date ? "　" + esc(x.date) : ""}</small><p>${esc(x.summary || "")}</p></div>${has ? '<span class="pm">＋</span>' : ""}</button>
+        return `<div class="day${ph[0] ? "" : " nd" + (i < days.length - 1 && emp[i + 1] ? " ln" : "")}"><button ${has ? "data-day" : ""}>${mark}<div><small>DAY ${i + 1}${x.date ? "　" + esc(x.date) : ""}</small><p>${esc(x.summary || "")}</p></div>${has ? '<span class="pm">＋</span>' : ""}</button>
           <div class="body"><div class="bin">${ph.length ? `<div class="dpw"><div class="dphotos">${ph.map((u, k) => `<img src="${esc(u)}" alt="" loading="lazy" data-dv="${i}" data-k="${k}">`).join("")}</div>${ph.length > 1 ? `<span class="dpc">1/${ph.length}</span>` : ""}</div>` : ""}${String(x.text || "").trim() ? `<p class="ph">${placeLinks(para(x.text), x.places, i + 1, hasRoute)}</p>` : ""}</div></div></div>`;
       }).join("")}</div>`; })()}` : ""}
       ${d.comment ? `<div class="dh"><h2>投稿者のコメント</h2></div><p class="ph2">${para(d.comment)}</p>` : ""}

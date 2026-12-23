@@ -1784,6 +1784,14 @@ a[href^="#"],a[href^="#"] *{-webkit-touch-callout:none;-webkit-user-drag:none}
 .day .tl.up:before,.day .tl.dn:after{display:block}
 .day .tl i{width:13px;height:13px;border-radius:50%;background:var(--green);position:relative;z-index:1;box-shadow:0 0 0 4px var(--bg)}
 .day .tl.up i,.day .tl.dn i{box-shadow:none}
+/* 文章だけの日：開いた文章はタイトルと同じ左端にそろえ、左の線は次の日まで切らさずに続ける（.ln＝次の日も写真なし） */
+.day.nd:not(.lvd) .body{padding-left:64px;opacity:1}
+.day.nd:not(.lvd):not(:last-child) .body{background:none}
+.day.nd:not(.lvd) .body .bin{opacity:0;transition:opacity .35s}
+.day.nd:not(.lvd).open .body .bin{opacity:1;padding-bottom:0}
+.day.nd:not(.lvd).ln .body:before{content:'';position:absolute;left:24.5px;top:0;bottom:0;width:3px;background:var(--green)}
+.day.nd:not(.lvd) .body .ph{font-size:14px;font-weight:400;line-height:1.85;padding:0 28px 8px 0}
+.day.nd:not(.lvd)>button>div:not(.tl){padding:9px 0}
 
 /* ==== 旅の計画（試験中・いまは管理者にだけ出す）。角は --r、押せるものは黒い線1.5px、区切りは薄い線1px ==== */
 .plbeta{font-size:11px;font-weight:700;color:var(--muted);margin-left:6px}
