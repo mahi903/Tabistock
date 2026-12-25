@@ -1,7 +1,8 @@
 // 旅ひろば（コミュニティ）
 // sodan/{id}                       投稿：uid, kind, area, text, likeCount, replyCount, createdAt, lastReplyAt
 // sodan/{id}/likes/{uid}           投稿へのいいね
-// sodan/{id}/replies/{rid}         回答・コメント：uid, text, articleId, replyToUid, replyToName, likeCount, createdAt
+// sodan/{id}/replies/{rid}         回答・コメント：uid, text, articleId, parentId, replyToId, replyToUid, replyToName, likeCount, createdAt
+//   parentId＝まとまりの先頭の回答、replyToId＝直接の返信先。先頭の回答は parentId が空
 // sodan/{id}/replies/{rid}/likes/{uid}
 // sodanPins/{種類_エリア}          ルームの固定コメント（管理者だけが書ける）：text, updatedAt。ルーム＝種類×エリア（「すべて」「全エリア」も1つの値）
 // 一覧は新しい順に最大200件を読み、種類・エリア・並び順は手元で絞り込む（複合インデックスを使わない）
@@ -188,6 +189,23 @@ function editText(kind, p, r) {
   };
 }
 
+// 回答を「先頭の回答＋その下の返信」にまとめる（reps は古い順）
+// parentId が無い昔の返信は、返信先の人がそれより前に書いた、いちばん新しい回答の下に入れる
+// OLD＝自動ではずれる昔の返信を、手で正しい回答に結びつけたもの
+const OLD = { LWzGTUNZC9rtyYfvXzKE: "r466LwUy4XDnUtf4YDfu", HFlVaWZXd6B3MIBto7bk: "1kLuegmzYzncU89URvUM" };
+function threadsOf(reps, blocked) {
+  const root = new Map(), last = new Map();
+  reps.forEach((r) => {
+    const pid = r.parentId || OLD[r.id] || (r.replyToUid && last.has(r.replyToUid) ? root.get(last.get(r.replyToUid)) : "");
+    root.set(r.id, pid || r.id); last.set(r.uid, r.id);
+  });
+  const map = new Map();
+  // 先頭の回答が消えていたら、残った中でいちばん古い返信を先頭にする
+  reps.filter((r) => !blocked.has(r.uid)).forEach((r) => { const k = root.get(r.id); if (map.has(k)) map.get(k).kids.push(r); else map.set(k, { key: k, top: r, kids: [] }); });
+  return [...map.values()];
+}
+let JUST = "";                      // 今送った回答のID（開き直したあと、そこを見せる）
+
 // ---------- 投稿のページ（#c-ID） ----------
 export async function pageSodan(el, id) {
   el.innerHTML = C.bar("投稿") + '<div class="ps under2 sdp"><p class="loading">読み込み中…</p></div>';
@@ -198,6 +216,7 @@ export async function pageSodan(el, id) {
   let reps = [];
   try { (await getDocs(query(collection(db, "sodan", id, "replies"), orderBy("createdAt", "asc"), limit(300)))).forEach((d) => reps.push({ id: d.id, ...d.data() })); } catch (e) {}
   let blocked = new Set(); if (C.me()) { try { blocked = await (await C.mod()).getBlocked(); } catch (e) {} }
+  const ths = threadsOf(reps, blocked);
   reps = reps.filter((r) => !blocked.has(r.uid));
   await C.loadProfiles([p.uid, ...reps.map((r) => r.uid)]);
   // 回答に付いた記事
@@ -208,16 +227,24 @@ export async function pageSodan(el, id) {
   const likedR = new Set();
   if (me) await Promise.all(reps.map(async (r) => { try { if ((await getDoc(doc(db, "sodan", id, "replies", r.id, "likes", me))).exists()) likedR.add(r.id); } catch (e) {} }));
 
+  const row = (r, key, kid) => `<div class="srep${kid ? " kid" : ""}" data-rid="${C.esc(r.id)}">${avatar(r.uid, kid ? 26 : 34)}<div class="sb">
+      <div class="shd">${who(r.uid)}</div>
+      <p class="stx" data-rtx="${C.esc(r.id)}">${r.replyToName && !(r.replyToId && r.replyToId === key) ? `<span class="sto">@${C.esc(r.replyToName)}</span> ` : ""}${C.para(r.text)}${r.editedAt ? '<span class="sed">（編集済み）</span>' : ""}</p>
+      ${r.articleId && arts[r.articleId] ? C.artCard(arts[r.articleId]) : ""}
+      <div class="sft"><span>${C.ago(secOf(r.createdAt))}</span><button class="slk${likedR.has(r.id) ? " on" : ""}" data-rlike="${C.esc(r.id)}">${HEART}<i>${r.likeCount || 0}</i></button><button class="srb" data-rto="${C.esc(r.id)}" data-key="${C.esc(key)}">${BUB}返信</button><button class="smore" data-rmore="${C.esc(r.id)}" aria-label="その他">${DOTS}</button></div>
+    </div></div>`;
+  // 返信が4件以上のときは、2件だけ見せて残りはたたむ（今送った返信があるまとまりは開いておく）
+  const thread = (t) => {
+    const n = t.kids.length > 3 && !t.kids.some((r) => r.id === JUST) ? 2 : t.kids.length, rest = t.kids.slice(n);
+    return `<div class="sth">${row(t.top, t.key)}${t.kids.slice(0, n).map((r) => row(r, t.key, true)).join("")}${rest.length ? `<button class="sthm" type="button">ほかの返信${rest.length}件を見る</button><div hidden>${rest.map((r) => row(r, t.key, true)).join("")}</div>` : ""}</div>`;
+  };
   ps.innerHTML = `${postRow(p, true)}
     <p class="srh">回答・コメント（${reps.length}）</p>
-    <div class="sreps">${reps.length ? reps.map((r) => `<div class="srep">${avatar(r.uid, 34)}<div class="sb">
-      <div class="shd">${who(r.uid)}</div>
-      <p class="stx" data-rtx="${C.esc(r.id)}">${r.replyToName ? `<span class="sto">@${C.esc(r.replyToName)}</span> ` : ""}${C.para(r.text)}${r.editedAt ? '<span class="sed">（編集済み）</span>' : ""}</p>
-      ${r.articleId && arts[r.articleId] ? C.artCard(arts[r.articleId]) : ""}
-      <div class="sft"><span>${C.ago(secOf(r.createdAt))}</span><button class="slk${likedR.has(r.id) ? " on" : ""}" data-rlike="${C.esc(r.id)}">${HEART}<i>${r.likeCount || 0}</i></button><button class="srb" data-rto="${C.esc(r.uid)}">${BUB}返信</button><button class="smore" data-rmore="${C.esc(r.id)}" aria-label="その他">${DOTS}</button></div>
-    </div></div>`).join("") : '<p class="fol-empty" style="padding:24px 20px">まだ回答はありません。最初に答えてみませんか？</p>'}</div>
+    <div class="sreps">${reps.length ? ths.map(thread).join("") : '<p class="fol-empty" style="padding:24px 20px">まだ回答はありません。最初に答えてみませんか？</p>'}</div>
     <div style="height:140px"></div>`;
   bindPostActions(ps, likedP, [p]);
+  ps.querySelectorAll(".sthm").forEach((b) => (b.onclick = () => { b.nextElementSibling.hidden = false; b.remove(); }));
+  if (JUST) { const j = ps.querySelector(`[data-rid="${CSS.escape(JUST)}"]`); JUST = ""; if (j) j.scrollIntoView({ block: "center" }); }
   ps.querySelectorAll("[data-rlike]").forEach((b) => (b.onclick = async () => {
     if (!me) { C.toast("いいねするにはログインが必要です"); location.hash = "#x-login"; return; }
     const rid = b.dataset.rlike, on = !b.classList.contains("on"), n = b.querySelector("i");
@@ -241,7 +268,7 @@ export async function pageSodan(el, id) {
   const fit = () => { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 140) + "px"; send.disabled = !ta.value.trim(); foot.classList.toggle("hastx", !!ta.value.trim()); };
   ta.oninput = fit;
   ps.querySelectorAll("[data-rto]").forEach((b) => (b.onclick = () => {
-    const uid = b.dataset.rto; replyTo = { uid, name: (C.PROF[uid] || {}).nickname || "旅人" };
+    const r = reps.find((x) => x.id === b.dataset.rto), uid = r.uid; replyTo = { uid, id: r.id, key: b.dataset.key, name: (C.PROF[uid] || {}).nickname || "旅人" };
     toEl.hidden = false; toEl.innerHTML = `@${C.esc(replyTo.name)} さんに返信<button type="button">✕</button>`;
     toEl.querySelector("button").onclick = () => { replyTo = null; toEl.hidden = true; };
     ta.focus();
@@ -260,12 +287,12 @@ export async function pageSodan(el, id) {
     if (M.checkText) { const ng = M.checkText(text); if (ng) { C.toast(ng); return; } }
     send.disabled = true;
     try {
-      await addDoc(collection(db, "sodan", id, "replies"), { uid: me, text: text.slice(0, 1000), articleId: artId || "", replyToUid: replyTo ? replyTo.uid : "", replyToName: replyTo ? replyTo.name : "", likeCount: 0, createdAt: serverTimestamp() });
+      const nr = await addDoc(collection(db, "sodan", id, "replies"), { uid: me, text: text.slice(0, 1000), articleId: artId || "", parentId: replyTo ? replyTo.key : "", replyToId: replyTo ? replyTo.id : "", replyToUid: replyTo ? replyTo.uid : "", replyToName: replyTo ? replyTo.name : "", likeCount: 0, createdAt: serverTimestamp() });
       await updateDoc(doc(db, "sodan", id), { replyCount: increment(1), lastReplyAt: serverTimestamp() }).catch(() => {});
       const ex = p.text.slice(0, 40);
       C.notify({ toUid: p.uid, type: "sodan", articleId: id, articleTitle: ex });
       if (replyTo && replyTo.uid !== p.uid) C.notify({ toUid: replyTo.uid, type: "sodan", articleId: id, articleTitle: ex });
-      invalidate(); C.haptic(); C.reopen();
+      JUST = nr.id; invalidate(); C.haptic(); C.reopen();
     } catch (e) { console.error(e); C.toast("送信できませんでした"); send.disabled = false; }
   };
 }

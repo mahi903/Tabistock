@@ -1306,6 +1306,9 @@ html.ntab .sfab{bottom:calc(env(safe-area-inset-bottom) + 68px)}
 .ssort button{font-size:13px;font-weight:700;color:#a1a8b2;padding:0 0 8px}
 .ssort button.on{color:var(--ink);box-shadow:inset 0 -2px 0 var(--ink)}
 .spost,.srep{display:flex;gap:11px;padding:14px 20px;border-bottom:1px solid var(--line)}
+.sth{border-bottom:1px solid var(--line)}.sth .srep{border-bottom:0}
+.sth .srep.kid{padding:2px 20px 14px 65px;gap:9px}
+.sthm{display:block;margin:0 0 14px 65px;padding:4px 0;font-size:12.5px;font-weight:700;color:var(--green)}
 .spost{cursor:pointer}.spost.full{cursor:default;border-bottom:6px solid #f1ece2;padding-top:16px}
 .sav{flex:none;border-radius:50%;overflow:hidden;display:block;background:#ddd}.sav img{width:100%;height:100%;object-fit:cover;display:block}
 .spost .sb,.srep .sb{flex:1;min-width:0}
