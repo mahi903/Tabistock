@@ -1,3 +1,4 @@
+import { costHead } from "./stay-cost.js";
 // Tabistock 共有レンダリング（記事本文・検索カード）。view/search/index から import。
 // 検索の語彙と完全一致させること（search.html の data-* と同じ値）。
 
@@ -449,7 +450,7 @@ ${services.map(s=>`  <div class="service-item">
 
   // 旅の概要：カードはボタン→中央モーダルで1枚ずつ表示（高さが揃わない／周遊で全部長くならない）
   const costCard=`<div class="info-card cost-card">
-  <h2>費用内訳</h2>
+  <h2>${costHead(d)}</h2>
 
 ${costRows}
 

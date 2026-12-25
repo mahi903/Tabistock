@@ -8,7 +8,7 @@
 //   - HTML（ページ遷移）はネット優先＋失敗時キャッシュ（更新を即反映）。
 //   - CSS/JS/画像は stale-while-revalidate（まず表示→裏で更新）。
 
-const VERSION = 'tabistock-v546';
+const VERSION = 'tabistock-v547';
 const CACHE = VERSION;
 
 // ---- プッシュ通知（FCM）----
@@ -67,6 +67,7 @@ const PRECACHE = [
   '/style.css',
   '/firebase-config.js',
   '/tabistock-render.js',
+  '/stay-cost.js',
   '/auth-status.js',
   '/notify.js',
   '/moderation.js',

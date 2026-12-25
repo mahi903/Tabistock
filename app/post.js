@@ -9,6 +9,7 @@ import {
 import {
   SERVICE_CATS, COUNTRY_YOMI, acNorm, airlineMatches, daysVOf, nightsOf, currencyOf, languageOf, saveArticle, loadMyTransits, saveTransit, loadMyTrips
 } from "../post-core.js";
+import { costHead } from "../stay-cost.js";
 import { collab, initCollabBox, loadCollabFrom, isMember, sameMembers, currentMembers, membersOf } from "../collab.js";
 
 let C = null;          // app.js から渡される道具（bar / back / toast / haptic / シート / Leaflet など）
@@ -553,7 +554,7 @@ function liveHtml() {
       <textarea class="lvin lvlead pfauto" data-f="lead" data-lk="lead" rows="1" placeholder="リード文（この旅を短い一言で）">${esc(F.lead)}</textarea>
       <div class="sau"><b>${esc(S.nickname || "")}</b><span>${esc(dom ? "" : livePeriod())}</span></div>
       <div class="facts" style="grid-template-columns:repeat(${facts.length},1fr)">${facts.map((f) => `<div><small>${f[0]}</small>${esc(f[1] || "—")}</div>`).join("")}</div>
-      ${t > 0 ? `<div class="cost lvtap" data-lopen="cost"><div class="h"><span>この旅にかかった費用</span><b>${yen(t)}</b></div>
+      ${t > 0 ? `<div class="cost lvtap" data-lopen="cost"><div class="h"><span>${d.flights.length ? costHead(d) : "この旅の費用"}</span><b>${yen(t)}</b></div>
         <div class="bar">${crow.map((c, i) => `<span style="flex:${c[1]};background:${LCOL[i % LCOL.length]}"></span>`).join("")}</div>
         <div class="lg">${crow.map((c, i) => `<button tabindex="-1"><i style="background:${LCOL[i % LCOL.length]}"></i>${esc(c[0])}<b>${yen(c[1])}</b></button>`).join("")}</div></div>`
         : `<div class="lvgap"></div>${lvAdd("cost", "かかった費用を入れる", true)}`}
