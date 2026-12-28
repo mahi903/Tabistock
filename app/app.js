@@ -11,7 +11,7 @@ import {
   STYLES, COST_ITEMS, DAYS_OPT, REGION_JP, REGION_EN, COUNTRY_LL, COUNTRY_ISO, COUNTRIES, PREF_GROUPS
 } from "../tabistock-render.js";
 import { costHead } from "../stay-cost.js";
-import { campOn, campSlide, campBand, campState, pageCamp } from "./camp.js?v=202612090110";
+import { campOn, campSlide, campBand, campState, pageCamp } from "./camp.js?v=202612281415";
 import { ILL, BOARD_CATS, BOARD_GROUPS, groupOf, BOARD_SEED, JIKEN, normBoard } from "./board.js?v=202611291050";
 import { modelHtml, wireModels } from "./models.js?v=202611291050";
 import { attachTripReal } from "./real3d.js?v=202611291050";
